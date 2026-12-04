@@ -19,7 +19,7 @@ OUT_NAMES = {
     'CHANNEL_TITLE': 'radio_guide_channel.png',
     'VFO_TITLE': 'radio_guide_vfo.png',
     'BAND_SCOPE': 'radio_guide_scope.png',
-    'MODES_TITLE': 'radio_guide_modes.png',
+    'GENERAL_TITLE': 'radio_guide_modes.png',
     'APRS_TITLE': 'radio_guide_aprs.png',
     'QUICKKEYS_TITLE': 'radio_guide_quickkeys.png',
     'QUICKKEY_ASSIGNMENTS': 'radio_guide_assignments.png',
@@ -48,11 +48,18 @@ FIXED_KEYS = {
     'SK1_9': 'SK1+9',
     'SK1_RED': 'SK1+RED',
     'LONG_HASH': 'LONG #',
+    'FRONT_UP_DOWN': 'FRONT U/D',
+    'LONG_0': 'LONG 0',
+    'STAR_FM': '* FM',
+    'STAR_DMR': '* DMR',
+    'LONG_STAR': 'LONG *',
+    'MENU_STAR': 'MENU *',
+    'MENU_HASH': 'MENU #',
+    'SK2_STAR': 'SK2+*',
+    'LONG_FRONT_UP': 'LONG UP',
     'WHEEL_ARROWS': 'WHEEL/AR',
     'SCOPE_STAR': 'SCOPE *',
     'SCOPE_TUNE': 'SK1+0/+3',
-    'CHANNEL_RED': 'CH / RED',
-    'VFO_RED': 'VFO/RED',
     'OPTIONS': 'OPT',
     'HOLD_GREEN': 'HOLD G',
     'CHANNEL': 'CH',
@@ -114,10 +121,7 @@ def render(title, rows, footer, path):
         s.text(64, y, description, 1, R.DARK['fg'])
 
     s.fill(0, 111, 160, 17, R.DARK['bar'])
-    s.text(2, 112, 'UP/DN', 1, R.DARK['barFg'])
-    s.text(74, 112, footer['PAGE_NAVIGATION'], 1, R.DARK['barFg'])
-    s.text(2, 120, 'GREEN/RED', 1, R.DARK['barFg'])
-    s.text(74, 120, footer['EXIT'], 1, R.DARK['barFg'])
+    s.text(2, 116, f"UP/DN:{footer['PAGE_NAVIGATION']} GREEN/RED:{footer['EXIT']}", 1, R.DARK['barFg'])
     s.png(os.path.join(HERE, path))
 
 

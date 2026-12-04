@@ -426,18 +426,18 @@ series, `--bgr` if red and blue are swapped).
 
 ### Radio guide — *Options → Radio guide*
 
-The RT3S radio guide follows the selected radio language and covers mode
-switching, APRS beacons, quickkeys, band-scope controls, and Channel and VFO
-shortcuts.
+The RT3S radio guide follows the selected radio language and covers general
+radio shortcuts, APRS beacons, quickkeys, band-scope controls, and Channel and
+VFO shortcuts.
 Its final page reads the radio's current SK2+digit assignments.
 From Channel or VFO, hold **GREEN** to open
 the matching shortcuts page directly. In the guide, **▲ / ▼** move between
 pages, and **GREEN** or **RED** exits. These tables are kept in sync with
 the guide pages shown on the radio:
 
-| Options entry | Mode switching |
+| Options entry | General shortcuts |
 |---|---|
-| ![Radio guide in Options](docs/screens/menu_options_guide.png) | ![Mode switching guide page](docs/screens/radio_guide_modes.png) |
+| ![Radio guide in Options](docs/screens/menu_options_guide.png) | ![General shortcuts guide page](docs/screens/radio_guide_modes.png) |
 
 | Channel shortcuts | VFO shortcuts |
 |---|---|
@@ -497,14 +497,21 @@ from the guide layout in `menuShortcutHelp.c` and the English language table.
 | in scope: * | switch bars / waterfall |
 | in scope: SK1 + 0 / + 3 | tune to peak / next band preset |
 
-**Mode switching**
+**General shortcuts**
 
 | Key | Action |
 |---|---|
-| RED on Channel | switch to VFO |
-| RED on VFO | return to Channel |
+| RED | switch between VFO and Channel |
 | GREEN | open the main menu |
-| hold GREEN | open the current screen’s shortcut page |
+| hold GREEN | open the current screen’s shortcut guide |
+| front up/down | adjust FM squelch; in DMR, step through RX Group contacts |
+| long 0 | mute / unmute audio |
+| * in FM | switch between FM and FMN bandwidth |
+| * in DMR | toggle timeslot 1 / 2 |
+| long * in DMR | clear the manual timeslot override |
+| main menu * | lock the keypad; press SK2 + * to unlock |
+| main menu # | toggle the PTT lock |
+| long up | start scanning |
 
 **APRS beacons**
 
