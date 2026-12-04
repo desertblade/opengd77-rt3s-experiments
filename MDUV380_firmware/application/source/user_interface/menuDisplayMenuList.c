@@ -141,6 +141,9 @@ static uiIcon_t menuIcon(int menuNum)
 #endif
 		case MENU_RESET_CUSTOM_DATA:  return UI_ICON_RESET;
 		case MENU_QUICKKEYS:          return UI_ICON_QUICKKEYS;
+#if defined(PLATFORM_MDUV380)
+		case MENU_SHORTCUT_HELP:      return UI_ICON_INFO;
+#endif
 		default:                      return UI_ICON_DEFAULT;
 	}
 }

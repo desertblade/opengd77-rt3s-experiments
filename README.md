@@ -424,12 +424,28 @@ Event log (`0`) and Last heard (long `#`).
 screen as a PNG (radio on, USB connected; `--count` / `--interval` for a
 series, `--bgr` if red and blue are swapped).
 
-### On-radio shortcut help — *hold GREEN on the channel or VFO screen*
+### Radio guide — *Options → Radio guide*
 
-The RT3S shortcut guide has one page for each operating screen. Hold **GREEN**
-to open the page for the current screen; press **RED** or **GREEN** to return.
-These are the first on-radio key tables, kept in sync with the shortcut rows
-shown on the radio:
+The RT3S radio guide covers mode switching, APRS beacons and quickkeys as well
+as the Channel and VFO shortcuts. From Channel or VFO, hold **GREEN** to open
+the matching shortcuts page directly. In the guide, **▲ / ▼** or **GREEN**
+moves between pages and **RED** returns. These tables are kept in sync with
+the guide pages shown on the radio:
+
+| Options entry | Mode switching |
+|---|---|
+| ![Radio guide in Options](docs/screens/menu_options_guide.png) | ![Mode switching guide page](docs/screens/radio_guide_modes.png) |
+
+| Channel shortcuts | VFO shortcuts |
+|---|---|
+| ![Channel shortcuts guide page](docs/screens/radio_guide_channel.png) | ![VFO shortcuts guide page](docs/screens/radio_guide_vfo.png) |
+
+| APRS beacons | Quickkeys |
+|---|---|
+| ![APRS beacons guide page](docs/screens/radio_guide_aprs.png) | ![Quickkeys guide page](docs/screens/radio_guide_quickkeys.png) |
+
+`docs/screens/render_radio_guide.py` regenerates the five guide-page images
+from the text in `menuShortcutHelp.c`.
 
 **Channel screen**
 
@@ -463,6 +479,36 @@ shown on the radio:
 | long # | start band scope |
 | in scope: * | switch bars / waterfall |
 | in scope: SK1 + 0 / + 3 | tune to peak / next band preset |
+
+**Mode switching**
+
+| Key | Action |
+|---|---|
+| RED on Channel | switch to VFO |
+| RED on VFO | return to Channel |
+| GREEN | open the main menu |
+| hold GREEN | open the current screen’s shortcut page |
+
+**APRS beacons**
+
+| Key or setting | Action |
+|---|---|
+| Options → APRS | choose Manual, Auto or Smart beacon mode |
+| channel APRS config | required to send a beacon |
+| SK1 + 1 | pause / resume beaconing |
+| SK1 + 2 | send a beacon now |
+| SK1 + 4 | toggle background APRS RX |
+| main menu → APRS RX | monitor received frames and stations |
+
+**Quickkeys**
+
+| Key or setting | Action |
+|---|---|
+| Options → Quickkeys | choose a slot and its assignment |
+| UP / DOWN | choose a slot |
+| channel knob | choose an assignment |
+| GREEN / RED | save / cancel |
+| SK2 + digit | run the assigned action |
 
 ### Quickkeys menu — *Options → Quickkeys*
 

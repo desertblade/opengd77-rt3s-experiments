@@ -749,6 +749,9 @@ static const menuItemNewData_t optionsMenuItems[] =
 #endif
 	{ 280, MENU_RESET_CUSTOM_DATA },// stringOffset 280 = .reset_configuration field (added at end of stringsTable_t)
 	{ 281, MENU_QUICKKEYS         },// stringOffset 281 = .quickkeys field
+#if defined(PLATFORM_MDUV380)
+	{ MENU_STRING_RADIO_GUIDE, MENU_SHORTCUT_HELP },
+#endif
 };
 
 const menuItemsList_t menuDataOptions =
@@ -772,6 +775,10 @@ const char *menuItemName(const menuItemNewData_t *item)
 			return "Decoders";
 		case MENU_STRING_DMR_SMS:
 			return "DMR SMS";
+#if defined(PLATFORM_MDUV380)
+		case MENU_STRING_RADIO_GUIDE:
+			return menuShortcutHelpName();
+#endif
 		default:
 			return NULL;
 	}

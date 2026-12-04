@@ -175,6 +175,7 @@ typedef struct
 #define MENU_STRING_NET_CONTROL   (-2)
 #define MENU_STRING_DECODERS      (-3)
 #define MENU_STRING_DMR_SMS       (-4)
+#define MENU_STRING_RADIO_GUIDE   (-5)
 const char *menuItemName(const menuItemNewData_t *item);  // NULL: no name
 void menuItemNamePrompt(const menuItemNewData_t *item);   // voice prompt of the name
 
@@ -560,6 +561,7 @@ menuStatus_t menuResetCustomData(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuQuickkeys(uiEvent_t *event, bool isFirstRun);
 #if defined(PLATFORM_MDUV380)
 menuStatus_t menuShortcutHelp(uiEvent_t *event, bool isFirstRun);
+const char *menuShortcutHelpName(void);
 #endif
 menuStatus_t menuPrivateCall(uiEvent_t *event, bool isFirstRun);
 menuStatus_t uiMessageBox(uiEvent_t *event, bool isFirstRun);
