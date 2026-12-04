@@ -112,9 +112,9 @@ const char *quickkeyActionGetName(quickkeyAction_t action)
 		case QUICKKEY_ACTION_BAND_SCOPE:
 			return currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_BAND_SCOPE];
 		case QUICKKEY_ACTION_SWEEP_TUNE_PEAK:
-			return currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_SCOPE_PEAK_NEXT_BAND];
+			return currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_SCOPE_PEAK];
 		case QUICKKEY_ACTION_APRS_RX_TOGGLE:
-			return currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_APRS_RX_BACKGROUND];
+			return currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_APRS_RX_TOGGLE];
 		case QUICKKEY_ACTION_SOS:
 			return currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_SOS_TWICE];
 		case QUICKKEY_ACTION_BLACKOUT:
