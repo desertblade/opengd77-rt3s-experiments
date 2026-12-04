@@ -356,6 +356,7 @@ const stringsTable_t englishLanguage =
 		[RADIO_GUIDE_TEXT_SOS_TWICE] = "SOS x2",
 		[RADIO_GUIDE_TEXT_DAY_NIGHT] = "Day/night",
 		[RADIO_GUIDE_TEXT_BAND_SCOPE] = "Band scope",
+		[RADIO_GUIDE_TEXT_REVERSE_REPEATER] = "REV: swap RX/TX",
 		[RADIO_GUIDE_TEXT_TUNE_FREQUENCY] = "Tune freq.",
 		[RADIO_GUIDE_TEXT_TO_CHANNEL] = "To channel",
 		[RADIO_GUIDE_TEXT_SCOPE_BARS_WATERFALL] = "Bars/waterfall",

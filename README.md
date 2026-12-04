@@ -227,7 +227,7 @@ aligned:
 | Area | Content |
 |---|---|
 | Status bar | mode / TX / SCAN field, power, CTCSS/DCS or time slot, APRS beacon, GPS fix, volume, battery; RX is shown in the footer |
-| S-meter | 32 segments, S9 and above in amber; mic level while transmitting |
+| S-meterUn | 32 segments, S9 and above in amber; mic level while transmitting |
 | Channel | zone and `CH n/m`, channel number (16x32), name, frequency (`TX`, `REV`, `TA` marks); VFO: the frequency in 16x32 |
 | Panel | FM: offset, RX/TX tone, squelch, bandwidth, TOT; DMR: TG/PC, CC, TS, contact. Receiving FM: level in dBm and S units plus a stable reserved repeater-distance row. Channel scan uses the parameter panel and the same distance row. DMR call: callsign, TG and two-line caller ID. Transmitting: elapsed time in 16x32 and the power level |
 | EMCOM rows | APRS stations heard, unread APRS messages, Maidenhead locator, position (GPS, else the fixed location), last heard (DMR station, or the last APRS station with distance) |
@@ -427,7 +427,8 @@ series, `--bgr` if red and blue are swapped).
 ### Radio guide — *Options → Radio guide*
 
 The RT3S radio guide follows the selected radio language and covers mode
-switching, APRS beacons and quickkeys as well as the Channel and VFO shortcuts.
+switching, APRS beacons, quickkeys, band-scope controls, and Channel and VFO
+shortcuts.
 Its final page reads the radio's current SK2+digit assignments.
 From Channel or VFO, hold **GREEN** to open
 the matching shortcuts page directly. In the guide, **▲ / ▼** move between
@@ -446,12 +447,16 @@ the guide pages shown on the radio:
 |---|---|
 | ![APRS beacons guide page](docs/screens/radio_guide_aprs.png) | ![Quickkeys guide page](docs/screens/radio_guide_quickkeys.png) |
 
+| Band scope |
+|---|
+| ![Band scope guide page](docs/screens/radio_guide_scope.png) |
+
 The SK2 assignments screenshot uses sample values; the radio page displays the
 assignments stored in the current codeplug.
 
 ![SK2 quickkey assignments guide page](docs/screens/radio_guide_assignments.png)
 
-`docs/screens/render_radio_guide.py` regenerates the six guide-page images
+`docs/screens/render_radio_guide.py` regenerates the seven guide-page images
 from the guide layout in `menuShortcutHelp.c` and the English language table.
 
 **Channel screen**
@@ -461,14 +466,13 @@ from the guide layout in `menuShortcutHelp.c` and the English language table.
 | arrows | previous / next channel |
 | GREEN | main menu |
 | RED | switch to VFO |
-| SK2 + digit | assigned quickkey |
 | SK1 + 1 | APRS on / off |
 | SK1 + 2 | send APRS beacon |
 | SK1 + 4 | background APRS RX on / off |
 | SK1 + 5 | blackout on / off |
 | SK1 + 9 twice | start / stop SOS |
 | SK1 + RED | day / night theme |
-| long # | band scope |
+| long # | toggle repeater reverse: swap RX/TX; `REV` marks it on |
 
 **VFO screen**
 
@@ -477,13 +481,19 @@ from the guide layout in `menuShortcutHelp.c` and the English language table.
 | wheel / arrows | tune frequency |
 | GREEN | main menu |
 | RED | return to channel screen |
-| SK2 + digit | assigned quickkey |
 | SK1 + 1 | APRS on / off |
 | SK1 + 2 | send APRS beacon |
 | SK1 + 4 | background APRS RX on / off |
-| SK1 + 5 / SK1 + 9 | blackout / SOS (press twice) |
+| SK1 + 5 | blackout on / off |
+| SK1 + 9 twice | start / stop SOS |
 | SK1 + RED | day / night theme |
 | long # | start band scope |
+
+**Band scope**
+
+| Key | Action |
+|---|---|
+| long # from VFO | open band scope |
 | in scope: * | switch bars / waterfall |
 | in scope: SK1 + 0 / + 3 | tune to peak / next band preset |
 

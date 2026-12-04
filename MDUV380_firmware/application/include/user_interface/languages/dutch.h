@@ -356,6 +356,7 @@ const stringsTable_t dutchLanguage =
 		[RADIO_GUIDE_TEXT_SOS_TWICE] = "SOS 2x",
 		[RADIO_GUIDE_TEXT_DAY_NIGHT] = "Dag/nacht thema",
 		[RADIO_GUIDE_TEXT_BAND_SCOPE] = "Bandscope",
+		[RADIO_GUIDE_TEXT_REVERSE_REPEATER] = "REV: RX/TX ruil",
 		[RADIO_GUIDE_TEXT_TUNE_FREQUENCY] = "Frequentie afst.",
 		[RADIO_GUIDE_TEXT_TO_CHANNEL] = "Naar kanaal",
 		[RADIO_GUIDE_TEXT_SCOPE_BARS_WATERFALL] = "Balken/waterval",

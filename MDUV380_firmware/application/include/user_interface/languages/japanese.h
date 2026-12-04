@@ -356,6 +356,7 @@ const stringsTable_t japaneseLanguage =
 		[RADIO_GUIDE_TEXT_SOS_TWICE] = "SOS 2¶²",
 		[RADIO_GUIDE_TEXT_DAY_NIGHT] = "ËÙ/ÖÙ Ã°Ï",
 		[RADIO_GUIDE_TEXT_BAND_SCOPE] = "ÊÞÝÄÞ½º°Ìß",
+		[RADIO_GUIDE_TEXT_REVERSE_REPEATER] = "REV: RX/TX ”½“]",
 		[RADIO_GUIDE_TEXT_TUNE_FREQUENCY] = "Á­°ÆÝ¸Þ",
 		[RADIO_GUIDE_TEXT_TO_CHANNEL] = "CH Í",
 		[RADIO_GUIDE_TEXT_SCOPE_BARS_WATERFALL] = "ÊÞ°/³«°À°",

@@ -356,6 +356,7 @@ const stringsTable_t italianLanguage =
 		[RADIO_GUIDE_TEXT_SOS_TWICE] = "SOS 2x",
 		[RADIO_GUIDE_TEXT_DAY_NIGHT] = "Tema gio/notte",
 		[RADIO_GUIDE_TEXT_BAND_SCOPE] = "Scope banda",
+		[RADIO_GUIDE_TEXT_REVERSE_REPEATER] = "REV: RX/TX inv.",
 		[RADIO_GUIDE_TEXT_TUNE_FREQUENCY] = "Sintonizza fr.",
 		[RADIO_GUIDE_TEXT_TO_CHANNEL] = "A canale",
 		[RADIO_GUIDE_TEXT_SCOPE_BARS_WATERFALL] = "Barre/cascata",

@@ -356,6 +356,7 @@ const stringsTable_t slovenianLanguage =
 		[RADIO_GUIDE_TEXT_SOS_TWICE] = "SOS 2x",
 		[RADIO_GUIDE_TEXT_DAY_NIGHT] = "Dan/noc tema",
 		[RADIO_GUIDE_TEXT_BAND_SCOPE] = "Pasovni obseg",
+		[RADIO_GUIDE_TEXT_REVERSE_REPEATER] = "REV: menja RX/TX",
 		[RADIO_GUIDE_TEXT_TUNE_FREQUENCY] = "Nastavi freq.",
 		[RADIO_GUIDE_TEXT_TO_CHANNEL] = "V kanal",
 		[RADIO_GUIDE_TEXT_SCOPE_BARS_WATERFALL] = "Crte/slap",

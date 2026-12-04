@@ -356,6 +356,7 @@ const stringsTable_t danishLanguage =
 		[RADIO_GUIDE_TEXT_SOS_TWICE] = "SOS x2",
 		[RADIO_GUIDE_TEXT_DAY_NIGHT] = "Dag/nat tema",
 		[RADIO_GUIDE_TEXT_BAND_SCOPE] = "Bandscope",
+		[RADIO_GUIDE_TEXT_REVERSE_REPEATER] = "REV: byt RX/TX",
 		[RADIO_GUIDE_TEXT_TUNE_FREQUENCY] = "Indstil frek.",
 		[RADIO_GUIDE_TEXT_TO_CHANNEL] = "Til kanal",
 		[RADIO_GUIDE_TEXT_SCOPE_BARS_WATERFALL] = "Sojler/vandfald",

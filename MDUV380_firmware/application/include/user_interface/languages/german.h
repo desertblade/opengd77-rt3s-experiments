@@ -356,6 +356,7 @@ const stringsTable_t germanLanguage =
 		[RADIO_GUIDE_TEXT_SOS_TWICE] = "SOS 2x",
 		[RADIO_GUIDE_TEXT_DAY_NIGHT] = "Tag/Nacht-Design",
 		[RADIO_GUIDE_TEXT_BAND_SCOPE] = "Bandscope",
+		[RADIO_GUIDE_TEXT_REVERSE_REPEATER] = "REV: RX/TX umk.",
 		[RADIO_GUIDE_TEXT_TUNE_FREQUENCY] = "Frequenz abst.",
 		[RADIO_GUIDE_TEXT_TO_CHANNEL] = "Zu Kanal",
 		[RADIO_GUIDE_TEXT_SCOPE_BARS_WATERFALL] = "Balken/Wasserfal",

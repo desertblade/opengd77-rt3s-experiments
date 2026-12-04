@@ -356,6 +356,7 @@ const stringsTable_t croatianLanguage =
 		[RADIO_GUIDE_TEXT_SOS_TWICE] = "SOS 2x",
 		[RADIO_GUIDE_TEXT_DAY_NIGHT] = "Dan/noc tema",
 		[RADIO_GUIDE_TEXT_BAND_SCOPE] = "Band scope",
+		[RADIO_GUIDE_TEXT_REVERSE_REPEATER] = "REV: obrni RX/TX",
 		[RADIO_GUIDE_TEXT_TUNE_FREQUENCY] = "Podesi frekv.",
 		[RADIO_GUIDE_TEXT_TO_CHANNEL] = "Na kanal",
 		[RADIO_GUIDE_TEXT_SCOPE_BARS_WATERFALL] = "Trake/vodopad",

@@ -356,6 +356,7 @@ const stringsTable_t turkishLanguage =
 		[RADIO_GUIDE_TEXT_SOS_TWICE] = "SOS 2x",
 		[RADIO_GUIDE_TEXT_DAY_NIGHT] = "Gunduz/gece",
 		[RADIO_GUIDE_TEXT_BAND_SCOPE] = "Bant kapsami",
+		[RADIO_GUIDE_TEXT_REVERSE_REPEATER] = "REV: RX/TX ters",
 		[RADIO_GUIDE_TEXT_TUNE_FREQUENCY] = "Frekans ayarla",
 		[RADIO_GUIDE_TEXT_TO_CHANNEL] = "Kanala",
 		[RADIO_GUIDE_TEXT_SCOPE_BARS_WATERFALL] = "Cubuk/selale",

@@ -356,6 +356,7 @@ const stringsTable_t polishLanguage =
 		[RADIO_GUIDE_TEXT_SOS_TWICE] = "SOS 2x",
 		[RADIO_GUIDE_TEXT_DAY_NIGHT] = "Dzien/noc",
 		[RADIO_GUIDE_TEXT_BAND_SCOPE] = "Skaner pasma",
+		[RADIO_GUIDE_TEXT_REVERSE_REPEATER] = "REV: zmien RX/TX",
 		[RADIO_GUIDE_TEXT_TUNE_FREQUENCY] = "Stroj czestot.",
 		[RADIO_GUIDE_TEXT_TO_CHANNEL] = "Do kanalu",
 		[RADIO_GUIDE_TEXT_SCOPE_BARS_WATERFALL] = "Slupki/wodospad",

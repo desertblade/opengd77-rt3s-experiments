@@ -356,6 +356,7 @@ const stringsTable_t frenchLanguage =
 		[RADIO_GUIDE_TEXT_SOS_TWICE] = "SOS x2",
 		[RADIO_GUIDE_TEXT_DAY_NIGHT] = "Theme jour/nuit",
 		[RADIO_GUIDE_TEXT_BAND_SCOPE] = "Scope de bande",
+		[RADIO_GUIDE_TEXT_REVERSE_REPEATER] = "REV: RX/TX inv.",
 		[RADIO_GUIDE_TEXT_TUNE_FREQUENCY] = "Regler freq.",
 		[RADIO_GUIDE_TEXT_TO_CHANNEL] = "Vers canal",
 		[RADIO_GUIDE_TEXT_SCOPE_BARS_WATERFALL] = "Barres/cascade",

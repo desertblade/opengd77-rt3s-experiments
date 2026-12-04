@@ -356,6 +356,7 @@ const stringsTable_t hungarianLanguage=
 		[RADIO_GUIDE_TEXT_SOS_TWICE] = "SOS 2x",
 		[RADIO_GUIDE_TEXT_DAY_NIGHT] = "Nappal/ejszaka",
 		[RADIO_GUIDE_TEXT_BAND_SCOPE] = "Savterjedelem",
+		[RADIO_GUIDE_TEXT_REVERSE_REPEATER] = "REV: RX/TX csere",
 		[RADIO_GUIDE_TEXT_TUNE_FREQUENCY] = "Frekv. hangol",
 		[RADIO_GUIDE_TEXT_TO_CHANNEL] = "Csatorna mod",
 		[RADIO_GUIDE_TEXT_SCOPE_BARS_WATERFALL] = "Savok/vizeses",

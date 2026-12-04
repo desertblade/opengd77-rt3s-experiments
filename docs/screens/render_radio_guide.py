@@ -18,6 +18,7 @@ ENGLISH = os.path.join(ROOT, 'MDUV380_firmware', 'application', 'include',
 OUT_NAMES = {
     'CHANNEL_TITLE': 'radio_guide_channel.png',
     'VFO_TITLE': 'radio_guide_vfo.png',
+    'BAND_SCOPE': 'radio_guide_scope.png',
     'MODES_TITLE': 'radio_guide_modes.png',
     'APRS_TITLE': 'radio_guide_aprs.png',
     'QUICKKEYS_TITLE': 'radio_guide_quickkeys.png',
@@ -45,12 +46,11 @@ FIXED_KEYS = {
     'SK1_4': 'SK1+4',
     'SK1_5': 'SK1+5',
     'SK1_9': 'SK1+9',
-    'SK1_5_9': 'SK1+5/9',
     'SK1_RED': 'SK1+RED',
     'LONG_HASH': 'LONG #',
     'WHEEL_ARROWS': 'WHEEL/AR',
     'SCOPE_STAR': 'SCOPE *',
-    'SCOPE_TUNE': 'SCP+0/+3',
+    'SCOPE_TUNE': 'SK1+0/+3',
     'CHANNEL_RED': 'CH / RED',
     'VFO_RED': 'VFO/RED',
     'OPTIONS': 'OPT',
@@ -111,7 +111,7 @@ def render(title, rows, footer, path):
     for i, (key, description) in enumerate(rows):
         y = 15 + i * 8
         s.text(3, y, key, 1, R.DARK['fg'])
-        s.text(58, y, description, 1, R.DARK['fg'])
+        s.text(64, y, description, 1, R.DARK['fg'])
 
     s.fill(0, 111, 160, 17, R.DARK['bar'])
     s.text(2, 112, 'UP/DN', 1, R.DARK['barFg'])

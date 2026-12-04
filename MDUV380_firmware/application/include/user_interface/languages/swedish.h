@@ -356,6 +356,7 @@ const stringsTable_t swedishLanguage =
 		[RADIO_GUIDE_TEXT_SOS_TWICE] = "SOS 2x",
 		[RADIO_GUIDE_TEXT_DAY_NIGHT] = "Dag/natt tema",
 		[RADIO_GUIDE_TEXT_BAND_SCOPE] = "Bandscope",
+		[RADIO_GUIDE_TEXT_REVERSE_REPEATER] = "REV: byt RX/TX",
 		[RADIO_GUIDE_TEXT_TUNE_FREQUENCY] = "Stall frekvens",
 		[RADIO_GUIDE_TEXT_TO_CHANNEL] = "Till kanal",
 		[RADIO_GUIDE_TEXT_SCOPE_BARS_WATERFALL] = "Staplar/fall",

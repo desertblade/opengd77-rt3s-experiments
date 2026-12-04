@@ -356,6 +356,7 @@ const stringsTable_t romanianLanguage =
 		[RADIO_GUIDE_TEXT_SOS_TWICE] = "SOS 2x",
 		[RADIO_GUIDE_TEXT_DAY_NIGHT] = "Tema zi/noapte",
 		[RADIO_GUIDE_TEXT_BAND_SCOPE] = "Domeniu banda",
+		[RADIO_GUIDE_TEXT_REVERSE_REPEATER] = "REV: inv. RX/TX",
 		[RADIO_GUIDE_TEXT_TUNE_FREQUENCY] = "Regleaza freq.",
 		[RADIO_GUIDE_TEXT_TO_CHANNEL] = "La canal",
 		[RADIO_GUIDE_TEXT_SCOPE_BARS_WATERFALL] = "Bare/cascada",

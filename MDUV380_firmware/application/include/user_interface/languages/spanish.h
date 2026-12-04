@@ -356,6 +356,7 @@ const stringsTable_t spanishLanguage =
 		[RADIO_GUIDE_TEXT_SOS_TWICE] = "SOS x2",
 		[RADIO_GUIDE_TEXT_DAY_NIGHT] = "Tema dia/noche",
 		[RADIO_GUIDE_TEXT_BAND_SCOPE] = "Scope de banda",
+		[RADIO_GUIDE_TEXT_REVERSE_REPEATER] = "REV: inv. RX/TX",
 		[RADIO_GUIDE_TEXT_TUNE_FREQUENCY] = "Ajustar freq.",
 		[RADIO_GUIDE_TEXT_TO_CHANNEL] = "A canal",
 		[RADIO_GUIDE_TEXT_SCOPE_BARS_WATERFALL] = "Barras/cascada",
