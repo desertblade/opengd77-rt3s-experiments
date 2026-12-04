@@ -6,9 +6,7 @@
 #include "user_interface/uiLocalisation.h"
 #include "user_interface/menuSystem.h"
 #include "user_interface/uiUtilities.h"
-#if defined(HAS_EMCOM_UI)
 #include "user_interface/uiEmcom.h"
-#endif
 #include <ctype.h>
 
 #if defined(PLATFORM_MDUV380)
