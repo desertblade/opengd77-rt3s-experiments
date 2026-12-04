@@ -338,6 +338,43 @@ const stringsTable_t japaneseLanguage =
 .radio_check			= "Radio check", // MaxLen: 16 - Main menu entry: signal report
 .aprs_comment			= "Comment", // MaxLen: 16 (with ':' + text) - APRS options: beacon comment
 .aprs_replies			= "Replies", // MaxLen: 16 (with ':' + 2 digits) - APRS options: canned message texts
+	.radio_guide = "×¼Þµ ¶Þ²ÄÞ",
+	.radio_guide_text = {
+		[RADIO_GUIDE_TEXT_CHANNEL_TITLE] = "CH ¼®°Ä¶¯Ä",
+		[RADIO_GUIDE_TEXT_VFO_TITLE] = "VFO ¼®°Ä¶¯Ä",
+		[RADIO_GUIDE_TEXT_MODES_TITLE] = "Ó°ÄÞ ·Ø¶´",
+		[RADIO_GUIDE_TEXT_APRS_TITLE] = "APRS ËÞ°ºÝ",
+		[RADIO_GUIDE_TEXT_QUICKKEYS_TITLE] = "¸²¯¸·°",
+		[RADIO_GUIDE_TEXT_PREV_NEXT_CHANNEL] = "Ï´/Â·Þ CH",
+		[RADIO_GUIDE_TEXT_MAIN_MENU] = "Ò²Ý ÒÆ­°",
+		[RADIO_GUIDE_TEXT_TO_VFO] = "VFO Í",
+		[RADIO_GUIDE_TEXT_QUICKKEYS] = "¸²¯¸·°",
+		[RADIO_GUIDE_TEXT_APRS_ON_OFF] = "APRS ON/OFF",
+		[RADIO_GUIDE_TEXT_SEND_BEACON] = "ËÞ°ºÝ ¿³¼Ý",
+		[RADIO_GUIDE_TEXT_APRS_RX_BACKGROUND] = "APRS RX Ê²¹²",
+		[RADIO_GUIDE_TEXT_BLACKOUT] = "ÌÞ×¯¸±³Ä",
+		[RADIO_GUIDE_TEXT_SOS_TWICE] = "SOS 2¶²",
+		[RADIO_GUIDE_TEXT_DAY_NIGHT] = "ËÙ/ÖÙ Ã°Ï",
+		[RADIO_GUIDE_TEXT_BAND_SCOPE] = "ÊÞÝÄÞ½º°Ìß",
+		[RADIO_GUIDE_TEXT_TUNE_FREQUENCY] = "Á­°ÆÝ¸Þ",
+		[RADIO_GUIDE_TEXT_TO_CHANNEL] = "CH Í",
+		[RADIO_GUIDE_TEXT_SCOPE_BARS_WATERFALL] = "ÊÞ°/³«°À°",
+		[RADIO_GUIDE_TEXT_SCOPE_PEAK_NEXT_BAND] = "Ëß°¸/Â·Þ ÊÞÝÄÞ",
+		[RADIO_GUIDE_TEXT_RADIO_SETTINGS] = "×¼Þµ ¾¯Ã²",
+		[RADIO_GUIDE_TEXT_SHORTCUT_HELP] = "¼®°Ä¶¯Ä ÍÙÌß",
+		[RADIO_GUIDE_TEXT_APRS_BEACON_MODE] = "ËÞ°ºÝ Ó°ÄÞ",
+		[RADIO_GUIDE_TEXT_APRS_CONFIG_REQUIRED] = "APRS CH ¾¯Ã²",
+		[RADIO_GUIDE_TEXT_APRS_MODE_CHOICES] = "MAN/AUTO/SMART",
+		[RADIO_GUIDE_TEXT_APRS_RX_SCREEN] = "APRS RX ¶ÞÒÝ",
+		[RADIO_GUIDE_TEXT_SELECT_SLOT] = "½Û¯Ä ¾ÝÀ¸",
+		[RADIO_GUIDE_TEXT_SELECT_ACTION] = "±¸¼®Ý ¾ÝÀ¸",
+		[RADIO_GUIDE_TEXT_SAVE] = "Î¿ÞÝ",
+		[RADIO_GUIDE_TEXT_CANCEL] = "·¬Ý¾Ù",
+		[RADIO_GUIDE_TEXT_RUN_ACTION] = "±¸¼®Ý ¼Þ¯º³",
+		[RADIO_GUIDE_TEXT_NEXT_PAGE] = "Â·Þ Íß°¼Þ",
+		[RADIO_GUIDE_TEXT_BACK] = "ÓÄÞÙ",
+		[RADIO_GUIDE_TEXT_BLACKOUT_SOS] = "ÌÞ×¯¸/SOS 2¶²",
+	},
 };
 /********************************************************************
  *

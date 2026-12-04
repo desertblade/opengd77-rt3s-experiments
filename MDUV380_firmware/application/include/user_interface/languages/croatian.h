@@ -338,6 +338,43 @@ const stringsTable_t croatianLanguage =
 .radio_check			= "Radio check", // MaxLen: 16 - Main menu entry: signal report
 .aprs_comment			= "Comment", // MaxLen: 16 (with ':' + text) - APRS options: beacon comment
 .aprs_replies			= "Replies", // MaxLen: 16 (with ':' + 2 digits) - APRS options: canned message texts
+	.radio_guide = "Radio vodic",
+	.radio_guide_text = {
+		[RADIO_GUIDE_TEXT_CHANNEL_TITLE] = "PRECACI KANAL",
+		[RADIO_GUIDE_TEXT_VFO_TITLE] = "PRECACI VFO",
+		[RADIO_GUIDE_TEXT_MODES_TITLE] = "PROMJENA MODA",
+		[RADIO_GUIDE_TEXT_APRS_TITLE] = "APRS SVJETION.",
+		[RADIO_GUIDE_TEXT_QUICKKEYS_TITLE] = "BRZE TIPKE",
+		[RADIO_GUIDE_TEXT_PREV_NEXT_CHANNEL] = "Preth./sljed.",
+		[RADIO_GUIDE_TEXT_MAIN_MENU] = "Glavni izbornik",
+		[RADIO_GUIDE_TEXT_TO_VFO] = "Na VFO",
+		[RADIO_GUIDE_TEXT_QUICKKEYS] = "Brza tipka",
+		[RADIO_GUIDE_TEXT_APRS_ON_OFF] = "APRS uklj./isk.",
+		[RADIO_GUIDE_TEXT_SEND_BEACON] = "Salji beacon",
+		[RADIO_GUIDE_TEXT_APRS_RX_BACKGROUND] = "APRS RX pozadi",
+		[RADIO_GUIDE_TEXT_BLACKOUT] = "Zatamnjenje",
+		[RADIO_GUIDE_TEXT_SOS_TWICE] = "SOS 2x",
+		[RADIO_GUIDE_TEXT_DAY_NIGHT] = "Dan/noc tema",
+		[RADIO_GUIDE_TEXT_BAND_SCOPE] = "Band scope",
+		[RADIO_GUIDE_TEXT_TUNE_FREQUENCY] = "Podesi frekv.",
+		[RADIO_GUIDE_TEXT_TO_CHANNEL] = "Na kanal",
+		[RADIO_GUIDE_TEXT_SCOPE_BARS_WATERFALL] = "Trake/vodopad",
+		[RADIO_GUIDE_TEXT_SCOPE_PEAK_NEXT_BAND] = "Vrh/sljed. pojas",
+		[RADIO_GUIDE_TEXT_RADIO_SETTINGS] = "Postavke radija",
+		[RADIO_GUIDE_TEXT_SHORTCUT_HELP] = "Pomoc precaca",
+		[RADIO_GUIDE_TEXT_APRS_BEACON_MODE] = "Beacon mod",
+		[RADIO_GUIDE_TEXT_APRS_CONFIG_REQUIRED] = "APRS kanal treba",
+		[RADIO_GUIDE_TEXT_APRS_MODE_CHOICES] = "Rucno/Auto/Smart",
+		[RADIO_GUIDE_TEXT_APRS_RX_SCREEN] = "APRS RX zaslon",
+		[RADIO_GUIDE_TEXT_SELECT_SLOT] = "Odaberi utor",
+		[RADIO_GUIDE_TEXT_SELECT_ACTION] = "Odaberi radnju",
+		[RADIO_GUIDE_TEXT_SAVE] = "Spremi",
+		[RADIO_GUIDE_TEXT_CANCEL] = "Odustani",
+		[RADIO_GUIDE_TEXT_RUN_ACTION] = "Pokreni radnju",
+		[RADIO_GUIDE_TEXT_NEXT_PAGE] = "Sljedeca str.",
+		[RADIO_GUIDE_TEXT_BACK] = "Natrag",
+		[RADIO_GUIDE_TEXT_BLACKOUT_SOS] = "Mrak/SOS 2x",
+	},
 };
 /********************************************************************
  *

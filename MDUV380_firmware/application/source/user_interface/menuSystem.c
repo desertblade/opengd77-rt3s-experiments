@@ -777,7 +777,7 @@ const char *menuItemName(const menuItemNewData_t *item)
 			return "DMR SMS";
 #if defined(PLATFORM_MDUV380)
 		case MENU_STRING_RADIO_GUIDE:
-			return menuShortcutHelpName();
+			return currentLanguage->radio_guide;
 #endif
 		default:
 			return NULL;

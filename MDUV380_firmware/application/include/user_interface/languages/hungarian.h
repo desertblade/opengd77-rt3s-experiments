@@ -338,6 +338,43 @@ const stringsTable_t hungarianLanguage=
 .radio_check			= "Radio check", // MaxLen: 16 - Main menu entry: signal report
 .aprs_comment			= "Comment", // MaxLen: 16 (with ':' + text) - APRS options: beacon comment
 .aprs_replies			= "Replies", // MaxLen: 16 (with ':' + 2 digits) - APRS options: canned message texts
+	.radio_guide = "Radio utmutato",
+	.radio_guide_text = {
+		[RADIO_GUIDE_TEXT_CHANNEL_TITLE] = "CSATORNA GYORS",
+		[RADIO_GUIDE_TEXT_VFO_TITLE] = "VFO GYORS",
+		[RADIO_GUIDE_TEXT_MODES_TITLE] = "MODVALTAS",
+		[RADIO_GUIDE_TEXT_APRS_TITLE] = "APRS JELADOK",
+		[RADIO_GUIDE_TEXT_QUICKKEYS_TITLE] = "GYORSBILLENTYUK",
+		[RADIO_GUIDE_TEXT_PREV_NEXT_CHANNEL] = "Elozo/kov. csat",
+		[RADIO_GUIDE_TEXT_MAIN_MENU] = "Fo menu",
+		[RADIO_GUIDE_TEXT_TO_VFO] = "VFO mod",
+		[RADIO_GUIDE_TEXT_QUICKKEYS] = "Gyorsgomb",
+		[RADIO_GUIDE_TEXT_APRS_ON_OFF] = "APRS be/ki",
+		[RADIO_GUIDE_TEXT_SEND_BEACON] = "Beacon kuldes",
+		[RADIO_GUIDE_TEXT_APRS_RX_BACKGROUND] = "APRS RX hatter",
+		[RADIO_GUIDE_TEXT_BLACKOUT] = "Kijelzo sotet",
+		[RADIO_GUIDE_TEXT_SOS_TWICE] = "SOS 2x",
+		[RADIO_GUIDE_TEXT_DAY_NIGHT] = "Nappal/ejszaka",
+		[RADIO_GUIDE_TEXT_BAND_SCOPE] = "Savterjedelem",
+		[RADIO_GUIDE_TEXT_TUNE_FREQUENCY] = "Frekv. hangol",
+		[RADIO_GUIDE_TEXT_TO_CHANNEL] = "Csatorna mod",
+		[RADIO_GUIDE_TEXT_SCOPE_BARS_WATERFALL] = "Savok/vizeses",
+		[RADIO_GUIDE_TEXT_SCOPE_PEAK_NEXT_BAND] = "Csucs/kov. sav",
+		[RADIO_GUIDE_TEXT_RADIO_SETTINGS] = "Radio beallitas",
+		[RADIO_GUIDE_TEXT_SHORTCUT_HELP] = "Gyorsgomb help",
+		[RADIO_GUIDE_TEXT_APRS_BEACON_MODE] = "Beacon mod",
+		[RADIO_GUIDE_TEXT_APRS_CONFIG_REQUIRED] = "APRS csat. kell",
+		[RADIO_GUIDE_TEXT_APRS_MODE_CHOICES] = "Kezi/Auto/Smart",
+		[RADIO_GUIDE_TEXT_APRS_RX_SCREEN] = "APRS RX keperny",
+		[RADIO_GUIDE_TEXT_SELECT_SLOT] = "Valassz slotot",
+		[RADIO_GUIDE_TEXT_SELECT_ACTION] = "Valassz muvelet",
+		[RADIO_GUIDE_TEXT_SAVE] = "Mentes",
+		[RADIO_GUIDE_TEXT_CANCEL] = "Megsem",
+		[RADIO_GUIDE_TEXT_RUN_ACTION] = "Futtatas",
+		[RADIO_GUIDE_TEXT_NEXT_PAGE] = "Kovetkezo lap",
+		[RADIO_GUIDE_TEXT_BACK] = "Vissza",
+		[RADIO_GUIDE_TEXT_BLACKOUT_SOS] = "Sotet/SOS 2x",
+	},
 };
 /********************************************************************
  *

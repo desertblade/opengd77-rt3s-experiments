@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-# Render the RT3S radio-guide pages using the firmware font and EMCOM palette.
-# The page text and order are read from menuShortcutHelp.c to keep screenshots
-# aligned with the on-radio guide.
+# Render the RT3S radio-guide pages using the English language table, firmware
+# font and EMCOM palette so README screenshots match the on-radio layout.
 import os
 import re
 import sys
@@ -11,51 +10,100 @@ sys.path.insert(0, HERE)
 import render_screens as R
 import render_menus as M
 
-SOURCE = os.path.join(HERE, '..', '..', 'MDUV380_firmware', 'application', 'source',
+ROOT = os.path.join(HERE, '..', '..')
+SOURCE = os.path.join(ROOT, 'MDUV380_firmware', 'application', 'source',
                       'user_interface', 'menuShortcutHelp.c')
+ENGLISH = os.path.join(ROOT, 'MDUV380_firmware', 'application', 'include',
+                       'user_interface', 'languages', 'english.h')
 OUT_NAMES = {
-    'CHANNEL SHORTCUTS': 'radio_guide_channel.png',
-    'VFO SHORTCUTS': 'radio_guide_vfo.png',
-    'MODE SWITCHING': 'radio_guide_modes.png',
-    'APRS BEACONS': 'radio_guide_aprs.png',
-    'QUICKKEYS': 'radio_guide_quickkeys.png',
+    'CHANNEL_TITLE': 'radio_guide_channel.png',
+    'VFO_TITLE': 'radio_guide_vfo.png',
+    'MODES_TITLE': 'radio_guide_modes.png',
+    'APRS_TITLE': 'radio_guide_aprs.png',
+    'QUICKKEYS_TITLE': 'radio_guide_quickkeys.png',
 }
+FIXED_KEYS = {
+    'UP_DOWN': 'UP/DN',
+    'GREEN': 'GREEN',
+    'RED': 'RED',
+    'SK2_DIGIT': 'SK2+N',
+    'SK1_1': 'SK1+1',
+    'SK1_2': 'SK1+2',
+    'SK1_4': 'SK1+4',
+    'SK1_5': 'SK1+5',
+    'SK1_9': 'SK1+9',
+    'SK1_5_9': 'SK1+5/9',
+    'SK1_RED': 'SK1+RED',
+    'LONG_HASH': 'LONG #',
+    'WHEEL_ARROWS': 'WHEEL/AR',
+    'SCOPE_STAR': 'SCOPE *',
+    'SCOPE_TUNE': 'SCP+0/+3',
+    'CHANNEL_RED': 'CH / RED',
+    'VFO_RED': 'VFO/RED',
+    'OPTIONS': 'OPT',
+    'HOLD_GREEN': 'HOLD G',
+    'CHANNEL': 'CH',
+    'MODE': 'MODE',
+    'MENU': 'MENU',
+    'KNOB': 'KNOB',
+}
+
+
+def language_values():
+    source = open(ENGLISH, encoding='latin-1').read()
+    values = dict(re.findall(r'^\.(\w+)\s*=\s*"([^"]*)"', source, re.M))
+    array = re.search(r'\.radio_guide_text\s*=\s*\{(.*?)\n\s*\}', source, re.S)
+    if not array:
+        raise RuntimeError('could not find radio_guide_text in english.h')
+    guide = dict(re.findall(r'\[RADIO_GUIDE_TEXT_(\w+)\]\s*=\s*"([^"]*)"', array.group(1)))
+    return values, guide
 
 
 def read_pages():
     source = open(SOURCE, encoding='utf-8').read()
+    _, guide = language_values()
+    key_labels = dict(FIXED_KEYS)
     block = re.search(r'static const guidePage_t guidePages\[\]\s*=\s*\{(.*?)\n\};', source, re.S)
     if not block:
         raise RuntimeError('could not find guidePages in menuShortcutHelp.c')
 
     pages = []
-    entries = re.findall(r'\{\s*"([^"]+)"\s*,\s*(\w+)\s*,\s*ARRAY_COUNT', block.group(1))
-    for title, array_name in entries:
-        array = re.search(r'static const char \* const ' + re.escape(array_name) +
+    entries = re.findall(r'\{\s*RADIO_GUIDE_TEXT_(\w+)\s*,\s*(\w+)\s*,\s*ARRAY_COUNT', block.group(1))
+    for title_id, array_name in entries:
+        array = re.search(r'static const guideLine_t ' + re.escape(array_name) +
                           r'\[\]\s*=\s*\{(.*?)\n\};', source, re.S)
         if not array:
             raise RuntimeError(f'could not find {array_name} in menuShortcutHelp.c')
-        rows = re.findall(r'"([^"]*)"', array.group(1))
-        pages.append((title, rows))
+        rows = []
+        for key_id, text_id in re.findall(
+                r'\{\s*GUIDE_KEY_(\w+)\s*,\s*RADIO_GUIDE_TEXT_(\w+)\s*\}', array.group(1)):
+            rows.append((key_labels[key_id], guide[text_id]))
+        pages.append((guide[title_id], rows, title_id))
 
     if len(pages) != len(OUT_NAMES):
         raise RuntimeError(f'expected {len(OUT_NAMES)} pages, found {len(pages)}')
-    return pages
+    return pages, guide
 
 
-def render(title, rows, path):
+def render(title, rows, footer, path):
     s = R.Screen(R.DARK['bg'])
     M.title_bar(s, R.DARK, title)
 
-    for i, row in enumerate(rows):
-        s.text(3, 15 + i * 8, row, 1, R.DARK['fg'])
+    for i, (key, description) in enumerate(rows):
+        y = 15 + i * 8
+        s.text(3, y, key, 1, R.DARK['fg'])
+        s.text(58, y, description, 1, R.DARK['fg'])
 
-    s.fill(0, 117, 160, 11, R.DARK['bar'])
-    s.text(2, 118, 'UP/DN/GREEN next  RED back', 1, R.DARK['barFg'])
+    s.fill(0, 111, 160, 17, R.DARK['bar'])
+    s.text(2, 112, 'UP/DN/GREEN', 1, R.DARK['barFg'])
+    s.text(74, 112, footer['NEXT_PAGE'], 1, R.DARK['barFg'])
+    s.text(2, 120, 'RED', 1, R.DARK['barFg'])
+    s.text(74, 120, footer['BACK'], 1, R.DARK['barFg'])
     s.png(os.path.join(HERE, path))
 
 
 if __name__ == '__main__':
-    for title, rows in read_pages():
-        render(title, rows, OUT_NAMES[title])
+    pages, guide = read_pages()
+    for title, rows, title_id in pages:
+        render(title, rows, guide, OUT_NAMES[title_id])
     print('ok')

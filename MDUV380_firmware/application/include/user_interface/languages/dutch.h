@@ -338,6 +338,43 @@ const stringsTable_t dutchLanguage =
 .radio_check			= "Radio check", // MaxLen: 16 - Main menu entry: signal report
 .aprs_comment			= "Comment", // MaxLen: 16 (with ':' + text) - APRS options: beacon comment
 .aprs_replies			= "Replies", // MaxLen: 16 (with ':' + 2 digits) - APRS options: canned message texts
+	.radio_guide = "Radiohulp",
+	.radio_guide_text = {
+		[RADIO_GUIDE_TEXT_CHANNEL_TITLE] = "KANAAL-SNELTST",
+		[RADIO_GUIDE_TEXT_VFO_TITLE] = "VFO-SNELTOETS",
+		[RADIO_GUIDE_TEXT_MODES_TITLE] = "MODUS WISSEL",
+		[RADIO_GUIDE_TEXT_APRS_TITLE] = "APRS-BAKENS",
+		[RADIO_GUIDE_TEXT_QUICKKEYS_TITLE] = "SNELTOETSEN",
+		[RADIO_GUIDE_TEXT_PREV_NEXT_CHANNEL] = "Vorige/volg. kan",
+		[RADIO_GUIDE_TEXT_MAIN_MENU] = "Hoofdmenu",
+		[RADIO_GUIDE_TEXT_TO_VFO] = "Naar VFO",
+		[RADIO_GUIDE_TEXT_QUICKKEYS] = "Sneltoets",
+		[RADIO_GUIDE_TEXT_APRS_ON_OFF] = "APRS aan/uit",
+		[RADIO_GUIDE_TEXT_SEND_BEACON] = "Zend baken",
+		[RADIO_GUIDE_TEXT_APRS_RX_BACKGROUND] = "APRS RX achterg.",
+		[RADIO_GUIDE_TEXT_BLACKOUT] = "Scherm zwart",
+		[RADIO_GUIDE_TEXT_SOS_TWICE] = "SOS 2x",
+		[RADIO_GUIDE_TEXT_DAY_NIGHT] = "Dag/nacht thema",
+		[RADIO_GUIDE_TEXT_BAND_SCOPE] = "Bandscope",
+		[RADIO_GUIDE_TEXT_TUNE_FREQUENCY] = "Frequentie afst.",
+		[RADIO_GUIDE_TEXT_TO_CHANNEL] = "Naar kanaal",
+		[RADIO_GUIDE_TEXT_SCOPE_BARS_WATERFALL] = "Balken/waterval",
+		[RADIO_GUIDE_TEXT_SCOPE_PEAK_NEXT_BAND] = "Piek/volgende b.",
+		[RADIO_GUIDE_TEXT_RADIO_SETTINGS] = "Radio-instelling",
+		[RADIO_GUIDE_TEXT_SHORTCUT_HELP] = "Sneltoets hulp",
+		[RADIO_GUIDE_TEXT_APRS_BEACON_MODE] = "Bakenmodus",
+		[RADIO_GUIDE_TEXT_APRS_CONFIG_REQUIRED] = "APRS kanaal nod.",
+		[RADIO_GUIDE_TEXT_APRS_MODE_CHOICES] = "Hand/Auto/Smart",
+		[RADIO_GUIDE_TEXT_APRS_RX_SCREEN] = "APRS RX-scherm",
+		[RADIO_GUIDE_TEXT_SELECT_SLOT] = "Kies slot",
+		[RADIO_GUIDE_TEXT_SELECT_ACTION] = "Kies actie",
+		[RADIO_GUIDE_TEXT_SAVE] = "Opslaan",
+		[RADIO_GUIDE_TEXT_CANCEL] = "Annuleren",
+		[RADIO_GUIDE_TEXT_RUN_ACTION] = "Actie uitvoeren",
+		[RADIO_GUIDE_TEXT_NEXT_PAGE] = "Volgende pag.",
+		[RADIO_GUIDE_TEXT_BACK] = "Terug",
+		[RADIO_GUIDE_TEXT_BLACKOUT_SOS] = "Zwart/SOS 2x",
+	},
 };
 /********************************************************************
  *

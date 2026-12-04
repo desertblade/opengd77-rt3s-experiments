@@ -338,6 +338,43 @@ const stringsTable_t polishLanguage =
 .radio_check			= "Radio check", // MaxLen: 16 - Main menu entry: signal report
 .aprs_comment			= "Komentarz", // MaxLen: 16 (with ':' + text) - APRS options: beacon comment
 .aprs_replies			= "Odpowiedzi", // MaxLen: 16 (with ':' + 2 digits) - APRS options: canned message texts
+	.radio_guide = "Pomoc skrotow",
+	.radio_guide_text = {
+		[RADIO_GUIDE_TEXT_CHANNEL_TITLE] = "SKROTY KANALU",
+		[RADIO_GUIDE_TEXT_VFO_TITLE] = "SKROTY VFO",
+		[RADIO_GUIDE_TEXT_MODES_TITLE] = "ZMIANA TRYBU",
+		[RADIO_GUIDE_TEXT_APRS_TITLE] = "BEACONY APRS",
+		[RADIO_GUIDE_TEXT_QUICKKEYS_TITLE] = "SKROTY KLAW.",
+		[RADIO_GUIDE_TEXT_PREV_NEXT_CHANNEL] = "Poprz./nastepny",
+		[RADIO_GUIDE_TEXT_MAIN_MENU] = "Menu glowne",
+		[RADIO_GUIDE_TEXT_TO_VFO] = "Do VFO",
+		[RADIO_GUIDE_TEXT_QUICKKEYS] = "Szybki klaw.",
+		[RADIO_GUIDE_TEXT_APRS_ON_OFF] = "APRS wl/wyl",
+		[RADIO_GUIDE_TEXT_SEND_BEACON] = "Wyslij beacon",
+		[RADIO_GUIDE_TEXT_APRS_RX_BACKGROUND] = "APRS RX w tle",
+		[RADIO_GUIDE_TEXT_BLACKOUT] = "Wygaszenie",
+		[RADIO_GUIDE_TEXT_SOS_TWICE] = "SOS 2x",
+		[RADIO_GUIDE_TEXT_DAY_NIGHT] = "Dzien/noc",
+		[RADIO_GUIDE_TEXT_BAND_SCOPE] = "Skaner pasma",
+		[RADIO_GUIDE_TEXT_TUNE_FREQUENCY] = "Stroj czestot.",
+		[RADIO_GUIDE_TEXT_TO_CHANNEL] = "Do kanalu",
+		[RADIO_GUIDE_TEXT_SCOPE_BARS_WATERFALL] = "Slupki/wodospad",
+		[RADIO_GUIDE_TEXT_SCOPE_PEAK_NEXT_BAND] = "Szczyt/nast pas",
+		[RADIO_GUIDE_TEXT_RADIO_SETTINGS] = "Ustawienia radia",
+		[RADIO_GUIDE_TEXT_SHORTCUT_HELP] = "Pomoc skrotow",
+		[RADIO_GUIDE_TEXT_APRS_BEACON_MODE] = "Tryb beaconu",
+		[RADIO_GUIDE_TEXT_APRS_CONFIG_REQUIRED] = "Wymag. kanalu",
+		[RADIO_GUIDE_TEXT_APRS_MODE_CHOICES] = "Rec/Auto/Smart",
+		[RADIO_GUIDE_TEXT_APRS_RX_SCREEN] = "Ekran APRS RX",
+		[RADIO_GUIDE_TEXT_SELECT_SLOT] = "Wybierz slot",
+		[RADIO_GUIDE_TEXT_SELECT_ACTION] = "Wybierz akcje",
+		[RADIO_GUIDE_TEXT_SAVE] = "Zapisz",
+		[RADIO_GUIDE_TEXT_CANCEL] = "Anuluj",
+		[RADIO_GUIDE_TEXT_RUN_ACTION] = "Uruchom akcje",
+		[RADIO_GUIDE_TEXT_NEXT_PAGE] = "Nastepna str.",
+		[RADIO_GUIDE_TEXT_BACK] = "Wstecz",
+		[RADIO_GUIDE_TEXT_BLACKOUT_SOS] = "Wygasz./SOS 2x",
+	},
 };
 /********************************************************************
  *

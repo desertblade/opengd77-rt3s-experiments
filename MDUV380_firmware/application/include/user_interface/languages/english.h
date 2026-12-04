@@ -338,6 +338,43 @@ const stringsTable_t englishLanguage =
 .radio_check			= "Radio check", // MaxLen: 16 - Main menu entry: signal report
 .aprs_comment			= "Comment", // MaxLen: 16 (with ':' + text) - APRS options: beacon comment
 .aprs_replies			= "Replies", // MaxLen: 16 (with ':' + 2 digits) - APRS options: canned message texts
+	.radio_guide = "Radio guide",
+	.radio_guide_text = {
+		[RADIO_GUIDE_TEXT_CHANNEL_TITLE] = "CHANNEL KEYS",
+		[RADIO_GUIDE_TEXT_VFO_TITLE] = "VFO SHORTCUTS",
+		[RADIO_GUIDE_TEXT_MODES_TITLE] = "MODE SWITCHING",
+		[RADIO_GUIDE_TEXT_APRS_TITLE] = "APRS BEACONS",
+		[RADIO_GUIDE_TEXT_QUICKKEYS_TITLE] = "QUICKKEYS",
+		[RADIO_GUIDE_TEXT_PREV_NEXT_CHANNEL] = "Prev/next ch.",
+		[RADIO_GUIDE_TEXT_MAIN_MENU] = "Main menu",
+		[RADIO_GUIDE_TEXT_TO_VFO] = "To VFO",
+		[RADIO_GUIDE_TEXT_QUICKKEYS] = "Quickkeys",
+		[RADIO_GUIDE_TEXT_APRS_ON_OFF] = "APRS on/off",
+		[RADIO_GUIDE_TEXT_SEND_BEACON] = "Send beacon",
+		[RADIO_GUIDE_TEXT_APRS_RX_BACKGROUND] = "APRS RX bgnd",
+		[RADIO_GUIDE_TEXT_BLACKOUT] = "Blackout",
+		[RADIO_GUIDE_TEXT_SOS_TWICE] = "SOS x2",
+		[RADIO_GUIDE_TEXT_DAY_NIGHT] = "Day/night",
+		[RADIO_GUIDE_TEXT_BAND_SCOPE] = "Band scope",
+		[RADIO_GUIDE_TEXT_TUNE_FREQUENCY] = "Tune freq.",
+		[RADIO_GUIDE_TEXT_TO_CHANNEL] = "To channel",
+		[RADIO_GUIDE_TEXT_SCOPE_BARS_WATERFALL] = "Bars/waterfall",
+		[RADIO_GUIDE_TEXT_SCOPE_PEAK_NEXT_BAND] = "Peak/band preset",
+		[RADIO_GUIDE_TEXT_RADIO_SETTINGS] = "Radio settings",
+		[RADIO_GUIDE_TEXT_SHORTCUT_HELP] = "Shortcut help",
+		[RADIO_GUIDE_TEXT_APRS_BEACON_MODE] = "APRS beacon mode",
+		[RADIO_GUIDE_TEXT_APRS_CONFIG_REQUIRED] = "APRS ch required",
+		[RADIO_GUIDE_TEXT_APRS_MODE_CHOICES] = "Man/Auto/Smart",
+		[RADIO_GUIDE_TEXT_APRS_RX_SCREEN] = "APRS RX screen",
+		[RADIO_GUIDE_TEXT_SELECT_SLOT] = "Choose slot",
+		[RADIO_GUIDE_TEXT_SELECT_ACTION] = "Select action",
+		[RADIO_GUIDE_TEXT_SAVE] = "Save",
+		[RADIO_GUIDE_TEXT_CANCEL] = "Cancel",
+		[RADIO_GUIDE_TEXT_RUN_ACTION] = "Run action",
+		[RADIO_GUIDE_TEXT_NEXT_PAGE] = "Next page",
+		[RADIO_GUIDE_TEXT_BACK] = "Back",
+		[RADIO_GUIDE_TEXT_BLACKOUT_SOS] = "Blackout/SOS x2",
+	},
 };
 /********************************************************************
  *

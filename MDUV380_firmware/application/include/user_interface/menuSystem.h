@@ -561,7 +561,6 @@ menuStatus_t menuResetCustomData(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuQuickkeys(uiEvent_t *event, bool isFirstRun);
 #if defined(PLATFORM_MDUV380)
 menuStatus_t menuShortcutHelp(uiEvent_t *event, bool isFirstRun);
-const char *menuShortcutHelpName(void);
 #endif
 menuStatus_t menuPrivateCall(uiEvent_t *event, bool isFirstRun);
 menuStatus_t uiMessageBox(uiEvent_t *event, bool isFirstRun);

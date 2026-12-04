@@ -338,6 +338,43 @@ const stringsTable_t romanianLanguage =
 .radio_check			= "Radio check", // MaxLen: 16 - Main menu entry: signal report
 .aprs_comment			= "Comment", // MaxLen: 16 (with ':' + text) - APRS options: beacon comment
 .aprs_replies			= "Replies", // MaxLen: 16 (with ':' + 2 digits) - APRS options: canned message texts
+	.radio_guide = "Ghid radio",
+	.radio_guide_text = {
+		[RADIO_GUIDE_TEXT_CHANNEL_TITLE] = "SCURTATURI CH",
+		[RADIO_GUIDE_TEXT_VFO_TITLE] = "SCURTATURI VFO",
+		[RADIO_GUIDE_TEXT_MODES_TITLE] = "SCHIMBA MOD",
+		[RADIO_GUIDE_TEXT_APRS_TITLE] = "BALIZE APRS",
+		[RADIO_GUIDE_TEXT_QUICKKEYS_TITLE] = "TASTE RAPIDE",
+		[RADIO_GUIDE_TEXT_PREV_NEXT_CHANNEL] = "Prev./urm. canal",
+		[RADIO_GUIDE_TEXT_MAIN_MENU] = "Meniu principal",
+		[RADIO_GUIDE_TEXT_TO_VFO] = "La VFO",
+		[RADIO_GUIDE_TEXT_QUICKKEYS] = "Tasta rapida",
+		[RADIO_GUIDE_TEXT_APRS_ON_OFF] = "APRS porn/oprit",
+		[RADIO_GUIDE_TEXT_SEND_BEACON] = "Trimite baliza",
+		[RADIO_GUIDE_TEXT_APRS_RX_BACKGROUND] = "APRS RX fundal",
+		[RADIO_GUIDE_TEXT_BLACKOUT] = "Ecran negru",
+		[RADIO_GUIDE_TEXT_SOS_TWICE] = "SOS 2x",
+		[RADIO_GUIDE_TEXT_DAY_NIGHT] = "Tema zi/noapte",
+		[RADIO_GUIDE_TEXT_BAND_SCOPE] = "Domeniu banda",
+		[RADIO_GUIDE_TEXT_TUNE_FREQUENCY] = "Regleaza freq.",
+		[RADIO_GUIDE_TEXT_TO_CHANNEL] = "La canal",
+		[RADIO_GUIDE_TEXT_SCOPE_BARS_WATERFALL] = "Bare/cascada",
+		[RADIO_GUIDE_TEXT_SCOPE_PEAK_NEXT_BAND] = "Varf/banda urm.",
+		[RADIO_GUIDE_TEXT_RADIO_SETTINGS] = "Setari radio",
+		[RADIO_GUIDE_TEXT_SHORTCUT_HELP] = "Ajutor scurtat.",
+		[RADIO_GUIDE_TEXT_APRS_BEACON_MODE] = "Mod baliza",
+		[RADIO_GUIDE_TEXT_APRS_CONFIG_REQUIRED] = "Necesita config",
+		[RADIO_GUIDE_TEXT_APRS_MODE_CHOICES] = "Man/Auto/Smart",
+		[RADIO_GUIDE_TEXT_APRS_RX_SCREEN] = "Ecran APRS RX",
+		[RADIO_GUIDE_TEXT_SELECT_SLOT] = "Alege slot",
+		[RADIO_GUIDE_TEXT_SELECT_ACTION] = "Alege actiunea",
+		[RADIO_GUIDE_TEXT_SAVE] = "Salveaza",
+		[RADIO_GUIDE_TEXT_CANCEL] = "Anuleaza",
+		[RADIO_GUIDE_TEXT_RUN_ACTION] = "Ruleaza actiune",
+		[RADIO_GUIDE_TEXT_NEXT_PAGE] = "Pagina urm.",
+		[RADIO_GUIDE_TEXT_BACK] = "Inapoi",
+		[RADIO_GUIDE_TEXT_BLACKOUT_SOS] = "Negru/SOS 2x",
+	},
 };
 /********************************************************************
  *

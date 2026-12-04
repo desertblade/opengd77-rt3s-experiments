@@ -338,6 +338,43 @@ const stringsTable_t catalanLanguage=
 .radio_check			= "Radio check", // MaxLen: 16 - Main menu entry: signal report
 .aprs_comment			= "Comment", // MaxLen: 16 (with ':' + text) - APRS options: beacon comment
 .aprs_replies			= "Replies", // MaxLen: 16 (with ':' + 2 digits) - APRS options: canned message texts
+	.radio_guide = "Guia de radio",
+	.radio_guide_text = {
+		[RADIO_GUIDE_TEXT_CHANNEL_TITLE] = "DRECERES CANAL",
+		[RADIO_GUIDE_TEXT_VFO_TITLE] = "DRECERES VFO",
+		[RADIO_GUIDE_TEXT_MODES_TITLE] = "CANVI DE MODE",
+		[RADIO_GUIDE_TEXT_APRS_TITLE] = "BALISES APRS",
+		[RADIO_GUIDE_TEXT_QUICKKEYS_TITLE] = "TECLES RAPIDES",
+		[RADIO_GUIDE_TEXT_PREV_NEXT_CHANNEL] = "Ant./seg. canal",
+		[RADIO_GUIDE_TEXT_MAIN_MENU] = "Menu principal",
+		[RADIO_GUIDE_TEXT_TO_VFO] = "A VFO",
+		[RADIO_GUIDE_TEXT_QUICKKEYS] = "Tecla rapida",
+		[RADIO_GUIDE_TEXT_APRS_ON_OFF] = "APRS act./des.",
+		[RADIO_GUIDE_TEXT_SEND_BEACON] = "Envia balisa",
+		[RADIO_GUIDE_TEXT_APRS_RX_BACKGROUND] = "APRS RX fons",
+		[RADIO_GUIDE_TEXT_BLACKOUT] = "Pantalla negra",
+		[RADIO_GUIDE_TEXT_SOS_TWICE] = "SOS 2x",
+		[RADIO_GUIDE_TEXT_DAY_NIGHT] = "Tema dia/nit",
+		[RADIO_GUIDE_TEXT_BAND_SCOPE] = "Abast de banda",
+		[RADIO_GUIDE_TEXT_TUNE_FREQUENCY] = "Ajustar freq.",
+		[RADIO_GUIDE_TEXT_TO_CHANNEL] = "A canal",
+		[RADIO_GUIDE_TEXT_SCOPE_BARS_WATERFALL] = "Barres/cascada",
+		[RADIO_GUIDE_TEXT_SCOPE_PEAK_NEXT_BAND] = "Pic/prox. banda",
+		[RADIO_GUIDE_TEXT_RADIO_SETTINGS] = "Ajustos radio",
+		[RADIO_GUIDE_TEXT_SHORTCUT_HELP] = "Ajuda dreceres",
+		[RADIO_GUIDE_TEXT_APRS_BEACON_MODE] = "Mode balisa",
+		[RADIO_GUIDE_TEXT_APRS_CONFIG_REQUIRED] = "Cal config APRS",
+		[RADIO_GUIDE_TEXT_APRS_MODE_CHOICES] = "Man/Auto/Smart",
+		[RADIO_GUIDE_TEXT_APRS_RX_SCREEN] = "Pantalla APRS",
+		[RADIO_GUIDE_TEXT_SELECT_SLOT] = "Tria ranura",
+		[RADIO_GUIDE_TEXT_SELECT_ACTION] = "Tria accio",
+		[RADIO_GUIDE_TEXT_SAVE] = "Desa",
+		[RADIO_GUIDE_TEXT_CANCEL] = "Cancel",
+		[RADIO_GUIDE_TEXT_RUN_ACTION] = "Executa accio",
+		[RADIO_GUIDE_TEXT_NEXT_PAGE] = "Pagina seg.",
+		[RADIO_GUIDE_TEXT_BACK] = "Enrere",
+		[RADIO_GUIDE_TEXT_BLACKOUT_SOS] = "Fosc/SOS 2x",
+	},
 };
 /********************************************************************
  *

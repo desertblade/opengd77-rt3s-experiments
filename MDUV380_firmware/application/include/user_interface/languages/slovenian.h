@@ -338,6 +338,43 @@ const stringsTable_t slovenianLanguage =
 .radio_check			= "Radio check", // MaxLen: 16 - Main menu entry: signal report
 .aprs_comment			= "Comment", // MaxLen: 16 (with ':' + text) - APRS options: beacon comment
 .aprs_replies			= "Replies", // MaxLen: 16 (with ':' + 2 digits) - APRS options: canned message texts
+	.radio_guide = "Radijski vodic",
+	.radio_guide_text = {
+		[RADIO_GUIDE_TEXT_CHANNEL_TITLE] = "BLJ. KANALA",
+		[RADIO_GUIDE_TEXT_VFO_TITLE] = "BLJ. VFO",
+		[RADIO_GUIDE_TEXT_MODES_TITLE] = "MENJAVA NACINA",
+		[RADIO_GUIDE_TEXT_APRS_TITLE] = "APRS SVETILN.",
+		[RADIO_GUIDE_TEXT_QUICKKEYS_TITLE] = "HITRE TIPKE",
+		[RADIO_GUIDE_TEXT_PREV_NEXT_CHANNEL] = "Prej./nasl. kan",
+		[RADIO_GUIDE_TEXT_MAIN_MENU] = "Glavni meni",
+		[RADIO_GUIDE_TEXT_TO_VFO] = "V VFO",
+		[RADIO_GUIDE_TEXT_QUICKKEYS] = "Hitra tipka",
+		[RADIO_GUIDE_TEXT_APRS_ON_OFF] = "APRS vkl./izkl.",
+		[RADIO_GUIDE_TEXT_SEND_BEACON] = "Poslji beacon",
+		[RADIO_GUIDE_TEXT_APRS_RX_BACKGROUND] = "APRS RX ozadje",
+		[RADIO_GUIDE_TEXT_BLACKOUT] = "Zaslon potemni",
+		[RADIO_GUIDE_TEXT_SOS_TWICE] = "SOS 2x",
+		[RADIO_GUIDE_TEXT_DAY_NIGHT] = "Dan/noc tema",
+		[RADIO_GUIDE_TEXT_BAND_SCOPE] = "Pasovni obseg",
+		[RADIO_GUIDE_TEXT_TUNE_FREQUENCY] = "Nastavi freq.",
+		[RADIO_GUIDE_TEXT_TO_CHANNEL] = "V kanal",
+		[RADIO_GUIDE_TEXT_SCOPE_BARS_WATERFALL] = "Crte/slap",
+		[RADIO_GUIDE_TEXT_SCOPE_PEAK_NEXT_BAND] = "Vrh/nasl. pas",
+		[RADIO_GUIDE_TEXT_RADIO_SETTINGS] = "Nastavitve rad.",
+		[RADIO_GUIDE_TEXT_SHORTCUT_HELP] = "Pomoc blj.",
+		[RADIO_GUIDE_TEXT_APRS_BEACON_MODE] = "Beacon nacin",
+		[RADIO_GUIDE_TEXT_APRS_CONFIG_REQUIRED] = "APRS kanal obv.",
+		[RADIO_GUIDE_TEXT_APRS_MODE_CHOICES] = "Rocno/Auto/Smart",
+		[RADIO_GUIDE_TEXT_APRS_RX_SCREEN] = "Zaslon APRS RX",
+		[RADIO_GUIDE_TEXT_SELECT_SLOT] = "Izberi mesto",
+		[RADIO_GUIDE_TEXT_SELECT_ACTION] = "Izberi dejanje",
+		[RADIO_GUIDE_TEXT_SAVE] = "Shrani",
+		[RADIO_GUIDE_TEXT_CANCEL] = "Preklic",
+		[RADIO_GUIDE_TEXT_RUN_ACTION] = "Zazeni dejanje",
+		[RADIO_GUIDE_TEXT_NEXT_PAGE] = "Naslednja str.",
+		[RADIO_GUIDE_TEXT_BACK] = "Nazaj",
+		[RADIO_GUIDE_TEXT_BLACKOUT_SOS] = "Temno/SOS 2x",
+	},
 };
 /********************************************************************
  *

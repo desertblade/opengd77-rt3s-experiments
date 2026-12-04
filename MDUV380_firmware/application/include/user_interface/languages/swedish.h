@@ -338,6 +338,43 @@ const stringsTable_t swedishLanguage =
 .radio_check			= "Radio check", // MaxLen: 16 - Main menu entry: signal report
 .aprs_comment			= "Comment", // MaxLen: 16 (with ':' + text) - APRS options: beacon comment
 .aprs_replies			= "Replies", // MaxLen: 16 (with ':' + 2 digits) - APRS options: canned message texts
+	.radio_guide = "Radioguide",
+	.radio_guide_text = {
+		[RADIO_GUIDE_TEXT_CHANNEL_TITLE] = "KANAL GENVAGAR",
+		[RADIO_GUIDE_TEXT_VFO_TITLE] = "VFO GENVAGAR",
+		[RADIO_GUIDE_TEXT_MODES_TITLE] = "BYT LAGE",
+		[RADIO_GUIDE_TEXT_APRS_TITLE] = "APRS FYRAR",
+		[RADIO_GUIDE_TEXT_QUICKKEYS_TITLE] = "SNABBKNAPPAR",
+		[RADIO_GUIDE_TEXT_PREV_NEXT_CHANNEL] = "Forgaende/nasta",
+		[RADIO_GUIDE_TEXT_MAIN_MENU] = "Huvudmeny",
+		[RADIO_GUIDE_TEXT_TO_VFO] = "Till VFO",
+		[RADIO_GUIDE_TEXT_QUICKKEYS] = "Snabbknapp",
+		[RADIO_GUIDE_TEXT_APRS_ON_OFF] = "APRS pa/av",
+		[RADIO_GUIDE_TEXT_SEND_BEACON] = "Skicka beacon",
+		[RADIO_GUIDE_TEXT_APRS_RX_BACKGROUND] = "APRS RX bakgrund",
+		[RADIO_GUIDE_TEXT_BLACKOUT] = "Skarm svart",
+		[RADIO_GUIDE_TEXT_SOS_TWICE] = "SOS 2x",
+		[RADIO_GUIDE_TEXT_DAY_NIGHT] = "Dag/natt tema",
+		[RADIO_GUIDE_TEXT_BAND_SCOPE] = "Bandscope",
+		[RADIO_GUIDE_TEXT_TUNE_FREQUENCY] = "Stall frekvens",
+		[RADIO_GUIDE_TEXT_TO_CHANNEL] = "Till kanal",
+		[RADIO_GUIDE_TEXT_SCOPE_BARS_WATERFALL] = "Staplar/fall",
+		[RADIO_GUIDE_TEXT_SCOPE_PEAK_NEXT_BAND] = "Topp/nasta band",
+		[RADIO_GUIDE_TEXT_RADIO_SETTINGS] = "Radioinstalln.",
+		[RADIO_GUIDE_TEXT_SHORTCUT_HELP] = "Genvagshjalp",
+		[RADIO_GUIDE_TEXT_APRS_BEACON_MODE] = "Beaconlage",
+		[RADIO_GUIDE_TEXT_APRS_CONFIG_REQUIRED] = "APRS kanal krav",
+		[RADIO_GUIDE_TEXT_APRS_MODE_CHOICES] = "Man/Auto/Smart",
+		[RADIO_GUIDE_TEXT_APRS_RX_SCREEN] = "APRS RX-skarm",
+		[RADIO_GUIDE_TEXT_SELECT_SLOT] = "Valj slot",
+		[RADIO_GUIDE_TEXT_SELECT_ACTION] = "Valj funktion",
+		[RADIO_GUIDE_TEXT_SAVE] = "Spara",
+		[RADIO_GUIDE_TEXT_CANCEL] = "Avbryt",
+		[RADIO_GUIDE_TEXT_RUN_ACTION] = "Kor handling",
+		[RADIO_GUIDE_TEXT_NEXT_PAGE] = "Nasta sida",
+		[RADIO_GUIDE_TEXT_BACK] = "Tillbaka",
+		[RADIO_GUIDE_TEXT_BLACKOUT_SOS] = "Svart/SOS 2x",
+	},
 };
 /********************************************************************
  *

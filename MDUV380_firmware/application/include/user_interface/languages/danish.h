@@ -338,6 +338,43 @@ const stringsTable_t danishLanguage =
 .radio_check			= "Radio check", // MaxLen: 16 - Main menu entry: signal report
 .aprs_comment			= "Comment", // MaxLen: 16 (with ':' + text) - APRS options: beacon comment
 .aprs_replies			= "Replies", // MaxLen: 16 (with ':' + 2 digits) - APRS options: canned message texts
+	.radio_guide = "Radio guide",
+	.radio_guide_text = {
+		[RADIO_GUIDE_TEXT_CHANNEL_TITLE] = "CH GENVEJE",
+		[RADIO_GUIDE_TEXT_VFO_TITLE] = "VFO GENVEJE",
+		[RADIO_GUIDE_TEXT_MODES_TITLE] = "SKIFT TILSTAND",
+		[RADIO_GUIDE_TEXT_APRS_TITLE] = "APRS-BALISER",
+		[RADIO_GUIDE_TEXT_QUICKKEYS_TITLE] = "HURTIGTASTER",
+		[RADIO_GUIDE_TEXT_PREV_NEXT_CHANNEL] = "Forrige/naeste",
+		[RADIO_GUIDE_TEXT_MAIN_MENU] = "Hovedmenu",
+		[RADIO_GUIDE_TEXT_TO_VFO] = "Til VFO",
+		[RADIO_GUIDE_TEXT_QUICKKEYS] = "Hurtigtast",
+		[RADIO_GUIDE_TEXT_APRS_ON_OFF] = "APRS til/fra",
+		[RADIO_GUIDE_TEXT_SEND_BEACON] = "Send beacon",
+		[RADIO_GUIDE_TEXT_APRS_RX_BACKGROUND] = "APRS RX baggr.",
+		[RADIO_GUIDE_TEXT_BLACKOUT] = "Sort skaerm",
+		[RADIO_GUIDE_TEXT_SOS_TWICE] = "SOS x2",
+		[RADIO_GUIDE_TEXT_DAY_NIGHT] = "Dag/nat tema",
+		[RADIO_GUIDE_TEXT_BAND_SCOPE] = "Bandscope",
+		[RADIO_GUIDE_TEXT_TUNE_FREQUENCY] = "Indstil frek.",
+		[RADIO_GUIDE_TEXT_TO_CHANNEL] = "Til kanal",
+		[RADIO_GUIDE_TEXT_SCOPE_BARS_WATERFALL] = "Sojler/vandfald",
+		[RADIO_GUIDE_TEXT_SCOPE_PEAK_NEXT_BAND] = "Top/naeste band",
+		[RADIO_GUIDE_TEXT_RADIO_SETTINGS] = "Radio indstil.",
+		[RADIO_GUIDE_TEXT_SHORTCUT_HELP] = "Genvejshjaelp",
+		[RADIO_GUIDE_TEXT_APRS_BEACON_MODE] = "Beacon tilstand",
+		[RADIO_GUIDE_TEXT_APRS_CONFIG_REQUIRED] = "APRS kanal krav",
+		[RADIO_GUIDE_TEXT_APRS_MODE_CHOICES] = "Man/Auto/Smart",
+		[RADIO_GUIDE_TEXT_APRS_RX_SCREEN] = "APRS RX skaerm",
+		[RADIO_GUIDE_TEXT_SELECT_SLOT] = "Vaelg plads",
+		[RADIO_GUIDE_TEXT_SELECT_ACTION] = "Vaelg funktion",
+		[RADIO_GUIDE_TEXT_SAVE] = "Gem",
+		[RADIO_GUIDE_TEXT_CANCEL] = "Annuller",
+		[RADIO_GUIDE_TEXT_RUN_ACTION] = "Koer handling",
+		[RADIO_GUIDE_TEXT_NEXT_PAGE] = "Naeste side",
+		[RADIO_GUIDE_TEXT_BACK] = "Tilbage",
+		[RADIO_GUIDE_TEXT_BLACKOUT_SOS] = "Sort/SOS x2",
+	},
 };
 /********************************************************************
  *

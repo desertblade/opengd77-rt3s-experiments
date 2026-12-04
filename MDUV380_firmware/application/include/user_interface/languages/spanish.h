@@ -338,6 +338,43 @@ const stringsTable_t spanishLanguage =
 .radio_check			= "Radio check", // MaxLen: 16 - Main menu entry: signal report
 .aprs_comment			= "Comment", // MaxLen: 16 (with ':' + text) - APRS options: beacon comment
 .aprs_replies			= "Replies", // MaxLen: 16 (with ':' + 2 digits) - APRS options: canned message texts
+	.radio_guide = "Guia de radio",
+	.radio_guide_text = {
+		[RADIO_GUIDE_TEXT_CHANNEL_TITLE] = "ATAJOS CANAL",
+		[RADIO_GUIDE_TEXT_VFO_TITLE] = "ATAJOS VFO",
+		[RADIO_GUIDE_TEXT_MODES_TITLE] = "CAMBIO MODO",
+		[RADIO_GUIDE_TEXT_APRS_TITLE] = "BALIZAS APRS",
+		[RADIO_GUIDE_TEXT_QUICKKEYS_TITLE] = "TECLAS RAPIDAS",
+		[RADIO_GUIDE_TEXT_PREV_NEXT_CHANNEL] = "Ant./sig. canal",
+		[RADIO_GUIDE_TEXT_MAIN_MENU] = "Menu principal",
+		[RADIO_GUIDE_TEXT_TO_VFO] = "A VFO",
+		[RADIO_GUIDE_TEXT_QUICKKEYS] = "Tecla rapida",
+		[RADIO_GUIDE_TEXT_APRS_ON_OFF] = "APRS act./des.",
+		[RADIO_GUIDE_TEXT_SEND_BEACON] = "Enviar baliza",
+		[RADIO_GUIDE_TEXT_APRS_RX_BACKGROUND] = "APRS RX fondo",
+		[RADIO_GUIDE_TEXT_BLACKOUT] = "Pantalla negra",
+		[RADIO_GUIDE_TEXT_SOS_TWICE] = "SOS x2",
+		[RADIO_GUIDE_TEXT_DAY_NIGHT] = "Tema dia/noche",
+		[RADIO_GUIDE_TEXT_BAND_SCOPE] = "Scope de banda",
+		[RADIO_GUIDE_TEXT_TUNE_FREQUENCY] = "Ajustar freq.",
+		[RADIO_GUIDE_TEXT_TO_CHANNEL] = "A canal",
+		[RADIO_GUIDE_TEXT_SCOPE_BARS_WATERFALL] = "Barras/cascada",
+		[RADIO_GUIDE_TEXT_SCOPE_PEAK_NEXT_BAND] = "Pico/banda sig.",
+		[RADIO_GUIDE_TEXT_RADIO_SETTINGS] = "Ajustes radio",
+		[RADIO_GUIDE_TEXT_SHORTCUT_HELP] = "Ayuda atajos",
+		[RADIO_GUIDE_TEXT_APRS_BEACON_MODE] = "Modo de baliza",
+		[RADIO_GUIDE_TEXT_APRS_CONFIG_REQUIRED] = "APRS ch. req.",
+		[RADIO_GUIDE_TEXT_APRS_MODE_CHOICES] = "Man/Auto/Smart",
+		[RADIO_GUIDE_TEXT_APRS_RX_SCREEN] = "Pantalla APRS",
+		[RADIO_GUIDE_TEXT_SELECT_SLOT] = "Elegir ranura",
+		[RADIO_GUIDE_TEXT_SELECT_ACTION] = "Elegir accion",
+		[RADIO_GUIDE_TEXT_SAVE] = "Guardar",
+		[RADIO_GUIDE_TEXT_CANCEL] = "Cancelar",
+		[RADIO_GUIDE_TEXT_RUN_ACTION] = "Ejecutar accion",
+		[RADIO_GUIDE_TEXT_NEXT_PAGE] = "Pagina sig.",
+		[RADIO_GUIDE_TEXT_BACK] = "Atras",
+		[RADIO_GUIDE_TEXT_BLACKOUT_SOS] = "Negro/SOS 2x",
+	},
 };
 /********************************************************************
  *

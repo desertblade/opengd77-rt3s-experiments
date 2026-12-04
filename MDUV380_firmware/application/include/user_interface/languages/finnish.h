@@ -338,6 +338,43 @@ const stringsTable_t finnishLanguage =
 .radio_check			= "Radio check", // MaxLen: 16 - Main menu entry: signal report
 .aprs_comment			= "Comment", // MaxLen: 16 (with ':' + text) - APRS options: beacon comment
 .aprs_replies			= "Replies", // MaxLen: 16 (with ':' + 2 digits) - APRS options: canned message texts
+	.radio_guide = "Radio-opas",
+	.radio_guide_text = {
+		[RADIO_GUIDE_TEXT_CHANNEL_TITLE] = "KANAVA PIKANAP.",
+		[RADIO_GUIDE_TEXT_VFO_TITLE] = "VFO PIKANAP.",
+		[RADIO_GUIDE_TEXT_MODES_TITLE] = "TILAN VAIHTO",
+		[RADIO_GUIDE_TEXT_APRS_TITLE] = "APRS MAJAKAT",
+		[RADIO_GUIDE_TEXT_QUICKKEYS_TITLE] = "PIKANAPPAIMET",
+		[RADIO_GUIDE_TEXT_PREV_NEXT_CHANNEL] = "Edell./seur. kan",
+		[RADIO_GUIDE_TEXT_MAIN_MENU] = "Paavalikko",
+		[RADIO_GUIDE_TEXT_TO_VFO] = "VFO-tilaan",
+		[RADIO_GUIDE_TEXT_QUICKKEYS] = "Pikanappain",
+		[RADIO_GUIDE_TEXT_APRS_ON_OFF] = "APRS paalle/pois",
+		[RADIO_GUIDE_TEXT_SEND_BEACON] = "Laheta majakka",
+		[RADIO_GUIDE_TEXT_APRS_RX_BACKGROUND] = "APRS RX tausta",
+		[RADIO_GUIDE_TEXT_BLACKOUT] = "Naytto pimeaksi",
+		[RADIO_GUIDE_TEXT_SOS_TWICE] = "SOS x2",
+		[RADIO_GUIDE_TEXT_DAY_NIGHT] = "Paiva/yo teema",
+		[RADIO_GUIDE_TEXT_BAND_SCOPE] = "Kaistaskooppi",
+		[RADIO_GUIDE_TEXT_TUNE_FREQUENCY] = "Virit. taajuus",
+		[RADIO_GUIDE_TEXT_TO_CHANNEL] = "Kanavatilaan",
+		[RADIO_GUIDE_TEXT_SCOPE_BARS_WATERFALL] = "Palkit/vesiput.",
+		[RADIO_GUIDE_TEXT_SCOPE_PEAK_NEXT_BAND] = "Huippu/seur.alue",
+		[RADIO_GUIDE_TEXT_RADIO_SETTINGS] = "Radion asetukset",
+		[RADIO_GUIDE_TEXT_SHORTCUT_HELP] = "Pikanappi ohje",
+		[RADIO_GUIDE_TEXT_APRS_BEACON_MODE] = "Majakka tila",
+		[RADIO_GUIDE_TEXT_APRS_CONFIG_REQUIRED] = "APRS kanava vaad",
+		[RADIO_GUIDE_TEXT_APRS_MODE_CHOICES] = "Man/Auto/Smart",
+		[RADIO_GUIDE_TEXT_APRS_RX_SCREEN] = "APRS RX naytto",
+		[RADIO_GUIDE_TEXT_SELECT_SLOT] = "Valitse paikka",
+		[RADIO_GUIDE_TEXT_SELECT_ACTION] = "Valitse toiminto",
+		[RADIO_GUIDE_TEXT_SAVE] = "Tallenna",
+		[RADIO_GUIDE_TEXT_CANCEL] = "Peruuta",
+		[RADIO_GUIDE_TEXT_RUN_ACTION] = "Suorita toiminto",
+		[RADIO_GUIDE_TEXT_NEXT_PAGE] = "Seuraava sivu",
+		[RADIO_GUIDE_TEXT_BACK] = "Takaisin",
+		[RADIO_GUIDE_TEXT_BLACKOUT_SOS] = "Musta/SOS x2",
+	},
 };
 /********************************************************************
  *

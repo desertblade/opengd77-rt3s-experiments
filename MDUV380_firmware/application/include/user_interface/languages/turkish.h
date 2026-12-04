@@ -338,6 +338,43 @@ const stringsTable_t turkishLanguage =
 .radio_check			= "Radio check", // MaxLen: 16 - Main menu entry: signal report
 .aprs_comment			= "Comment", // MaxLen: 16 (with ':' + text) - APRS options: beacon comment
 .aprs_replies			= "Replies", // MaxLen: 16 (with ':' + 2 digits) - APRS options: canned message texts
+	.radio_guide = "Radyo kilavuzu",
+	.radio_guide_text = {
+		[RADIO_GUIDE_TEXT_CHANNEL_TITLE] = "KANAL KISAYOLLAR",
+		[RADIO_GUIDE_TEXT_VFO_TITLE] = "VFO KISAYOLLAR",
+		[RADIO_GUIDE_TEXT_MODES_TITLE] = "MOD DEGISTIR",
+		[RADIO_GUIDE_TEXT_APRS_TITLE] = "APRS ISARETLER",
+		[RADIO_GUIDE_TEXT_QUICKKEYS_TITLE] = "HIZLI TUSLAR",
+		[RADIO_GUIDE_TEXT_PREV_NEXT_CHANNEL] = "Onceki/sonraki",
+		[RADIO_GUIDE_TEXT_MAIN_MENU] = "Ana menu",
+		[RADIO_GUIDE_TEXT_TO_VFO] = "VFO'ya",
+		[RADIO_GUIDE_TEXT_QUICKKEYS] = "Hizli tus",
+		[RADIO_GUIDE_TEXT_APRS_ON_OFF] = "APRS ac/kapat",
+		[RADIO_GUIDE_TEXT_SEND_BEACON] = "Beacon gonder",
+		[RADIO_GUIDE_TEXT_APRS_RX_BACKGROUND] = "APRS RX arka pl",
+		[RADIO_GUIDE_TEXT_BLACKOUT] = "Ekran karart",
+		[RADIO_GUIDE_TEXT_SOS_TWICE] = "SOS 2x",
+		[RADIO_GUIDE_TEXT_DAY_NIGHT] = "Gunduz/gece",
+		[RADIO_GUIDE_TEXT_BAND_SCOPE] = "Bant kapsami",
+		[RADIO_GUIDE_TEXT_TUNE_FREQUENCY] = "Frekans ayarla",
+		[RADIO_GUIDE_TEXT_TO_CHANNEL] = "Kanala",
+		[RADIO_GUIDE_TEXT_SCOPE_BARS_WATERFALL] = "Cubuk/selale",
+		[RADIO_GUIDE_TEXT_SCOPE_PEAK_NEXT_BAND] = "Tepe/sonraki b.",
+		[RADIO_GUIDE_TEXT_RADIO_SETTINGS] = "Telsiz ayarlari",
+		[RADIO_GUIDE_TEXT_SHORTCUT_HELP] = "Kisayol yardim",
+		[RADIO_GUIDE_TEXT_APRS_BEACON_MODE] = "Beacon modu",
+		[RADIO_GUIDE_TEXT_APRS_CONFIG_REQUIRED] = "APRS kanal gerek",
+		[RADIO_GUIDE_TEXT_APRS_MODE_CHOICES] = "Man/Auto/Smart",
+		[RADIO_GUIDE_TEXT_APRS_RX_SCREEN] = "APRS RX ekrani",
+		[RADIO_GUIDE_TEXT_SELECT_SLOT] = "Yuva sec",
+		[RADIO_GUIDE_TEXT_SELECT_ACTION] = "Islem sec",
+		[RADIO_GUIDE_TEXT_SAVE] = "Kaydet",
+		[RADIO_GUIDE_TEXT_CANCEL] = "Iptal",
+		[RADIO_GUIDE_TEXT_RUN_ACTION] = "Islemi calistir",
+		[RADIO_GUIDE_TEXT_NEXT_PAGE] = "Sonraki sayfa",
+		[RADIO_GUIDE_TEXT_BACK] = "Geri",
+		[RADIO_GUIDE_TEXT_BLACKOUT_SOS] = "Ekran/SOS 2x",
+	},
 };
 /********************************************************************
  *

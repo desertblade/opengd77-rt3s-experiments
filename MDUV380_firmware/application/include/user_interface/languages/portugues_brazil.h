@@ -338,6 +338,43 @@ const stringsTable_t portuguesBrazilLanguage =
 .radio_check			= "Radio check", // MaxLen: 16 - Main menu entry: signal report
 .aprs_comment			= "Comment", // MaxLen: 16 (with ':' + text) - APRS options: beacon comment
 .aprs_replies			= "Replies", // MaxLen: 16 (with ':' + 2 digits) - APRS options: canned message texts
+	.radio_guide = "Guia do radio",
+	.radio_guide_text = {
+		[RADIO_GUIDE_TEXT_CHANNEL_TITLE] = "ATALHOS CANAL",
+		[RADIO_GUIDE_TEXT_VFO_TITLE] = "ATALHOS VFO",
+		[RADIO_GUIDE_TEXT_MODES_TITLE] = "TROCAR MODO",
+		[RADIO_GUIDE_TEXT_APRS_TITLE] = "BALIZAS APRS",
+		[RADIO_GUIDE_TEXT_QUICKKEYS_TITLE] = "TECLAS RAPIDAS",
+		[RADIO_GUIDE_TEXT_PREV_NEXT_CHANNEL] = "Ant./prox. canal",
+		[RADIO_GUIDE_TEXT_MAIN_MENU] = "Menu principal",
+		[RADIO_GUIDE_TEXT_TO_VFO] = "Para VFO",
+		[RADIO_GUIDE_TEXT_QUICKKEYS] = "Tecla rapida",
+		[RADIO_GUIDE_TEXT_APRS_ON_OFF] = "APRS ativ./des.",
+		[RADIO_GUIDE_TEXT_SEND_BEACON] = "Enviar beacon",
+		[RADIO_GUIDE_TEXT_APRS_RX_BACKGROUND] = "APRS RX fundo",
+		[RADIO_GUIDE_TEXT_BLACKOUT] = "Tela apagada",
+		[RADIO_GUIDE_TEXT_SOS_TWICE] = "SOS 2x",
+		[RADIO_GUIDE_TEXT_DAY_NIGHT] = "Tema dia/noite",
+		[RADIO_GUIDE_TEXT_BAND_SCOPE] = "Escopo de banda",
+		[RADIO_GUIDE_TEXT_TUNE_FREQUENCY] = "Sintonizar freq",
+		[RADIO_GUIDE_TEXT_TO_CHANNEL] = "Para canal",
+		[RADIO_GUIDE_TEXT_SCOPE_BARS_WATERFALL] = "Barras/cascata",
+		[RADIO_GUIDE_TEXT_SCOPE_PEAK_NEXT_BAND] = "Pico/prox. banda",
+		[RADIO_GUIDE_TEXT_RADIO_SETTINGS] = "Config. do radio",
+		[RADIO_GUIDE_TEXT_SHORTCUT_HELP] = "Ajuda atalhos",
+		[RADIO_GUIDE_TEXT_APRS_BEACON_MODE] = "Modo beacon",
+		[RADIO_GUIDE_TEXT_APRS_CONFIG_REQUIRED] = "Canal APRS req.",
+		[RADIO_GUIDE_TEXT_APRS_MODE_CHOICES] = "Man/Auto/Smart",
+		[RADIO_GUIDE_TEXT_APRS_RX_SCREEN] = "Tela APRS RX",
+		[RADIO_GUIDE_TEXT_SELECT_SLOT] = "Escolher slot",
+		[RADIO_GUIDE_TEXT_SELECT_ACTION] = "Escolher acao",
+		[RADIO_GUIDE_TEXT_SAVE] = "Salvar",
+		[RADIO_GUIDE_TEXT_CANCEL] = "Cancelar",
+		[RADIO_GUIDE_TEXT_RUN_ACTION] = "Executar acao",
+		[RADIO_GUIDE_TEXT_NEXT_PAGE] = "Proxima pagina",
+		[RADIO_GUIDE_TEXT_BACK] = "Voltar",
+		[RADIO_GUIDE_TEXT_BLACKOUT_SOS] = "Tela/SOS 2x",
+	},
 };
 /*********************************************************************
  *

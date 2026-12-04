@@ -338,6 +338,43 @@ const stringsTable_t germanLanguage =
 .radio_check			= "Radio check", // MaxLen: 16 - Main menu entry: signal report
 .aprs_comment			= "Comment", // MaxLen: 16 (with ':' + text) - APRS options: beacon comment
 .aprs_replies			= "Replies", // MaxLen: 16 (with ':' + 2 digits) - APRS options: canned message texts
+	.radio_guide = "Radiohilfe",
+	.radio_guide_text = {
+		[RADIO_GUIDE_TEXT_CHANNEL_TITLE] = "KANAL-KURZBEF.",
+		[RADIO_GUIDE_TEXT_VFO_TITLE] = "VFO-KURZBEF.",
+		[RADIO_GUIDE_TEXT_MODES_TITLE] = "MODUSWECHSEL",
+		[RADIO_GUIDE_TEXT_APRS_TITLE] = "APRS-BAKEN",
+		[RADIO_GUIDE_TEXT_QUICKKEYS_TITLE] = "KURZWAHLTAST.",
+		[RADIO_GUIDE_TEXT_PREV_NEXT_CHANNEL] = "Vor./naechst. K.",
+		[RADIO_GUIDE_TEXT_MAIN_MENU] = "Hauptmenue",
+		[RADIO_GUIDE_TEXT_TO_VFO] = "Zu VFO",
+		[RADIO_GUIDE_TEXT_QUICKKEYS] = "Kurzwahltaste",
+		[RADIO_GUIDE_TEXT_APRS_ON_OFF] = "APRS ein/aus",
+		[RADIO_GUIDE_TEXT_SEND_BEACON] = "Beacon senden",
+		[RADIO_GUIDE_TEXT_APRS_RX_BACKGROUND] = "APRS RX Hinterg.",
+		[RADIO_GUIDE_TEXT_BLACKOUT] = "Bildschirm aus",
+		[RADIO_GUIDE_TEXT_SOS_TWICE] = "SOS 2x",
+		[RADIO_GUIDE_TEXT_DAY_NIGHT] = "Tag/Nacht-Design",
+		[RADIO_GUIDE_TEXT_BAND_SCOPE] = "Bandscope",
+		[RADIO_GUIDE_TEXT_TUNE_FREQUENCY] = "Frequenz abst.",
+		[RADIO_GUIDE_TEXT_TO_CHANNEL] = "Zu Kanal",
+		[RADIO_GUIDE_TEXT_SCOPE_BARS_WATERFALL] = "Balken/Wasserfal",
+		[RADIO_GUIDE_TEXT_SCOPE_PEAK_NEXT_BAND] = "Spitze/naechst B",
+		[RADIO_GUIDE_TEXT_RADIO_SETTINGS] = "Radioeinstell.",
+		[RADIO_GUIDE_TEXT_SHORTCUT_HELP] = "Kurzhilfe",
+		[RADIO_GUIDE_TEXT_APRS_BEACON_MODE] = "Beaconmodus",
+		[RADIO_GUIDE_TEXT_APRS_CONFIG_REQUIRED] = "APRS ch. noetig",
+		[RADIO_GUIDE_TEXT_APRS_MODE_CHOICES] = "Man/Auto/Smart",
+		[RADIO_GUIDE_TEXT_APRS_RX_SCREEN] = "APRS RX-Bild",
+		[RADIO_GUIDE_TEXT_SELECT_SLOT] = "Slot waehlen",
+		[RADIO_GUIDE_TEXT_SELECT_ACTION] = "Aktion waehlen",
+		[RADIO_GUIDE_TEXT_SAVE] = "Speichern",
+		[RADIO_GUIDE_TEXT_CANCEL] = "Abbrechen",
+		[RADIO_GUIDE_TEXT_RUN_ACTION] = "Aktion ausf.",
+		[RADIO_GUIDE_TEXT_NEXT_PAGE] = "Naechste Seite",
+		[RADIO_GUIDE_TEXT_BACK] = "Zurueck",
+		[RADIO_GUIDE_TEXT_BLACKOUT_SOS] = "Aus/SOS 2x",
+	},
 };
 /********************************************************************
  *
