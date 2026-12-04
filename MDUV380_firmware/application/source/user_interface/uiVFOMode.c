@@ -1445,6 +1445,15 @@ static void handleEvent(uiEvent_t *ev)
 	{
 		int keyval = 99;
 
+#if defined(PLATFORM_MDUV380)
+		if ((uiDataGlobal.FreqEnter.index == 0) && KEYCHECK_LONGDOWN(ev->keys, KEY_GREEN)
+				&& (KEYCHECK_LONGDOWN_REPEAT(ev->keys, KEY_GREEN) == false))
+		{
+			menuSystemPushNewMenu(MENU_SHORTCUT_HELP);
+			return;
+		}
+#endif
+
 		if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN))
 		{
 			if (BUTTONCHECK_DOWN(ev, BUTTON_SK2))

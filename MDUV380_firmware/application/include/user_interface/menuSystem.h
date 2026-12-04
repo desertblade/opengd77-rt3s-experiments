@@ -374,6 +374,9 @@ enum MENU_SCREENS
 	MENU_THEME_ITEMS_BROWSER,
 	MENU_COLOUR_PICKER,
 #endif
+#if defined(PLATFORM_MDUV380)
+	MENU_SHORTCUT_HELP,
+#endif
 	NUM_MENU_ENTRIES
 };
 
@@ -555,6 +558,9 @@ menuStatus_t menuContactDetails(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuLanguage(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuResetCustomData(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuQuickkeys(uiEvent_t *event, bool isFirstRun);
+#if defined(PLATFORM_MDUV380)
+menuStatus_t menuShortcutHelp(uiEvent_t *event, bool isFirstRun);
+#endif
 menuStatus_t menuPrivateCall(uiEvent_t *event, bool isFirstRun);
 menuStatus_t uiMessageBox(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuSatelliteScreen(uiEvent_t *ev, bool isFirstRun);

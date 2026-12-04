@@ -424,6 +424,46 @@ Event log (`0`) and Last heard (long `#`).
 screen as a PNG (radio on, USB connected; `--count` / `--interval` for a
 series, `--bgr` if red and blue are swapped).
 
+### On-radio shortcut help — *hold GREEN on the channel or VFO screen*
+
+The RT3S shortcut guide has one page for each operating screen. Hold **GREEN**
+to open the page for the current screen; press **RED** or **GREEN** to return.
+These are the first on-radio key tables, kept in sync with the shortcut rows
+shown on the radio:
+
+**Channel screen**
+
+| Key | Action |
+|---|---|
+| arrows | previous / next channel |
+| GREEN | main menu |
+| RED | switch to VFO |
+| SK2 + digit | assigned quickkey |
+| SK1 + 1 | APRS on / off |
+| SK1 + 2 | send APRS beacon |
+| SK1 + 4 | background APRS RX on / off |
+| SK1 + 5 | blackout on / off |
+| SK1 + 9 twice | start / stop SOS |
+| SK1 + RED | day / night theme |
+| long # | band scope |
+
+**VFO screen**
+
+| Key | Action |
+|---|---|
+| wheel / arrows | tune frequency |
+| GREEN | main menu |
+| RED | return to channel screen |
+| SK2 + digit | assigned quickkey |
+| SK1 + 1 | APRS on / off |
+| SK1 + 2 | send APRS beacon |
+| SK1 + 4 | background APRS RX on / off |
+| SK1 + 5 / SK1 + 9 | blackout / SOS (press twice) |
+| SK1 + RED | day / night theme |
+| long # | start band scope |
+| in scope: * | switch bars / waterfall |
+| in scope: SK1 + 0 / + 3 | tune to peak / next band preset |
+
 ### Quickkeys menu — *Options → Quickkeys*
 
 Upstream already supports ten **SK2 + digit** quickkeys, but there is no screen

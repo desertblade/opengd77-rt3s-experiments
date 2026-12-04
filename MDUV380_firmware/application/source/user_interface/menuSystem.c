@@ -124,6 +124,9 @@ menuDataGlobal_t menuDataGlobal =
 				NULL,// Theme items browser
 				NULL,// Colour picker
 #endif
+#if defined(PLATFORM_MDUV380)
+				NULL,// Shortcut help
+#endif
 		}
 };
 
@@ -197,6 +200,9 @@ static menuFunctionData_t menuFunctions[] =
 #if defined(HAS_COLOURS)
 		{ menuThemeItemsBrowser,    NULL, NULL, 0 },
 		{ menuColourPicker,         NULL, NULL, 0 },
+#endif
+#if defined(PLATFORM_MDUV380)
+		{ menuShortcutHelp,         NULL, NULL, 0 },
 #endif
 };
 
