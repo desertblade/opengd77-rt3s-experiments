@@ -495,7 +495,9 @@ from the guide layout in `menuShortcutHelp.c` and the English language table.
 |---|---|
 | long # from VFO | open band scope |
 | in scope: * | switch bars / waterfall |
-| in scope: SK1 + 0 / + 3 | tune to peak / next band preset |
+| in scope: SK1 + 0 | tune to peak |
+| in scope: SK1 + 3 | next band preset |
+| in scope: knob | adjust frequency |
 
 **General shortcuts**
 
