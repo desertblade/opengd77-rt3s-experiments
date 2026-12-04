@@ -282,12 +282,12 @@ menuStatus_t menuShortcutHelp(uiEvent_t *ev, bool isFirstRun)
 			{
 				menuSystemPopPreviousMenu();
 			}
-			else if (KEYCHECK_SHORTUP(ev->keys, KEY_DOWN))
+			else if (KEYCHECK_SHORTUP(ev->keys, KEY_DOWN) || KEYCHECK_SHORTUP(ev->keys, KEY_RIGHT))
 			{
 				guidePage = (guidePage + 1) % GUIDE_PAGE_COUNT;
 				radioGuideDraw();
 			}
-			else if (KEYCHECK_SHORTUP(ev->keys, KEY_UP))
+			else if (KEYCHECK_SHORTUP(ev->keys, KEY_UP) || KEYCHECK_SHORTUP(ev->keys, KEY_LEFT))
 			{
 				guidePage = ((guidePage == 0) ? (GUIDE_PAGE_COUNT - 1) : (guidePage - 1));
 				radioGuideDraw();
