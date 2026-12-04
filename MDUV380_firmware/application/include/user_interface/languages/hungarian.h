@@ -374,6 +374,7 @@ const stringsTable_t hungarianLanguage=
 		[RADIO_GUIDE_TEXT_NEXT_PAGE] = "Kovetkezo lap",
 		[RADIO_GUIDE_TEXT_BACK] = "Vissza",
 		[RADIO_GUIDE_TEXT_BLACKOUT_SOS] = "Sotet/SOS 2x",
+		[RADIO_GUIDE_TEXT_QUICKKEY_ASSIGNMENTS] = "SK2 KIOSZTAS",
 	},
 };
 /********************************************************************

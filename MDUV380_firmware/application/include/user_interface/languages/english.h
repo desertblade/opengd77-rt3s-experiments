@@ -374,6 +374,7 @@ const stringsTable_t englishLanguage =
 		[RADIO_GUIDE_TEXT_NEXT_PAGE] = "Next page",
 		[RADIO_GUIDE_TEXT_BACK] = "Back",
 		[RADIO_GUIDE_TEXT_BLACKOUT_SOS] = "Blackout/SOS x2",
+		[RADIO_GUIDE_TEXT_QUICKKEY_ASSIGNMENTS] = "SK2 ASSIGNMENTS",
 	},
 };
 /********************************************************************

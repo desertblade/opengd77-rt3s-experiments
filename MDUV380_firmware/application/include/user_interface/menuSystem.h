@@ -466,6 +466,7 @@ typedef enum
 } quickkeyAction_t;
 
 const char *quickkeyActionGetName(quickkeyAction_t action);
+void quickkeyGetSlotDescription(uint8_t slot, char *buffer, uint8_t bufferLength);
 bool quickkeyActionExecute(quickkeyAction_t action, bool isChannelMode);
 quickkeyAction_t quickkeyActionForMenu(int menuId); // menus with an ID >= 32, else QUICKKEY_ACTION_NONE
 

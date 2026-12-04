@@ -374,6 +374,7 @@ const stringsTable_t catalanLanguage=
 		[RADIO_GUIDE_TEXT_NEXT_PAGE] = "Pagina seg.",
 		[RADIO_GUIDE_TEXT_BACK] = "Enrere",
 		[RADIO_GUIDE_TEXT_BLACKOUT_SOS] = "Fosc/SOS 2x",
+		[RADIO_GUIDE_TEXT_QUICKKEY_ASSIGNMENTS] = "SK2 ASSIGNACIONS",
 	},
 };
 /********************************************************************

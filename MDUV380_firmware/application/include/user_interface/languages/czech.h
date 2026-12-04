@@ -374,6 +374,7 @@ const stringsTable_t czechLanguage =
 		[RADIO_GUIDE_TEXT_NEXT_PAGE] = "Dalsi stranka",
 		[RADIO_GUIDE_TEXT_BACK] = "Zpet",
 		[RADIO_GUIDE_TEXT_BLACKOUT_SOS] = "Zhas./SOS 2x",
+		[RADIO_GUIDE_TEXT_QUICKKEY_ASSIGNMENTS] = "SK2 PRIRAZENI",
 	},
 };
 /********************************************************************

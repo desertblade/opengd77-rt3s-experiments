@@ -35,7 +35,7 @@
 #else
 #define LANGUAGE_TAG_MAGIC_NUMBER { 'G', 'D', '7', '7' }, { 'L', 'A', 'N', 'G' } // Never change this tag.
 #endif
-#define LANGUAGE_TAG_VERSION      { 0x00, 0x00, 0x00, 0x09 } // Bump the version each time the language struct is changed
+#define LANGUAGE_TAG_VERSION      { 0x00, 0x00, 0x00, 0x0A } // Bump the version each time the language struct is changed
 
 typedef enum
 {
@@ -73,6 +73,7 @@ typedef enum
 	RADIO_GUIDE_TEXT_NEXT_PAGE,
 	RADIO_GUIDE_TEXT_BACK,
 	RADIO_GUIDE_TEXT_BLACKOUT_SOS,
+	RADIO_GUIDE_TEXT_QUICKKEY_ASSIGNMENTS,
 	RADIO_GUIDE_TEXT_COUNT
 } radioGuideTextIndex_t;
 

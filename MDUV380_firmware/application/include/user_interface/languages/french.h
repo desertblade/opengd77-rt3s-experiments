@@ -374,6 +374,7 @@ const stringsTable_t frenchLanguage =
 		[RADIO_GUIDE_TEXT_NEXT_PAGE] = "Page suivante",
 		[RADIO_GUIDE_TEXT_BACK] = "Retour",
 		[RADIO_GUIDE_TEXT_BLACKOUT_SOS] = "Noir/SOS x2",
+		[RADIO_GUIDE_TEXT_QUICKKEY_ASSIGNMENTS] = "SK2 AFFECTATIONS",
 	},
 };
 /********************************************************************

@@ -374,6 +374,7 @@ const stringsTable_t polishLanguage =
 		[RADIO_GUIDE_TEXT_NEXT_PAGE] = "Nastepna str.",
 		[RADIO_GUIDE_TEXT_BACK] = "Wstecz",
 		[RADIO_GUIDE_TEXT_BLACKOUT_SOS] = "Wygasz./SOS 2x",
+		[RADIO_GUIDE_TEXT_QUICKKEY_ASSIGNMENTS] = "SK2 PRZYPISANIA",
 	},
 };
 /********************************************************************

@@ -374,6 +374,7 @@ const stringsTable_t dutchLanguage =
 		[RADIO_GUIDE_TEXT_NEXT_PAGE] = "Volgende pag.",
 		[RADIO_GUIDE_TEXT_BACK] = "Terug",
 		[RADIO_GUIDE_TEXT_BLACKOUT_SOS] = "Zwart/SOS 2x",
+		[RADIO_GUIDE_TEXT_QUICKKEY_ASSIGNMENTS] = "SK2 TOEWIJZINGEN",
 	},
 };
 /********************************************************************

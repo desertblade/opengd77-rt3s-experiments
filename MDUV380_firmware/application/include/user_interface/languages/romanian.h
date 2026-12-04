@@ -374,6 +374,7 @@ const stringsTable_t romanianLanguage =
 		[RADIO_GUIDE_TEXT_NEXT_PAGE] = "Pagina urm.",
 		[RADIO_GUIDE_TEXT_BACK] = "Inapoi",
 		[RADIO_GUIDE_TEXT_BLACKOUT_SOS] = "Negru/SOS 2x",
+		[RADIO_GUIDE_TEXT_QUICKKEY_ASSIGNMENTS] = "SK2 ATRIBUIRI",
 	},
 };
 /********************************************************************

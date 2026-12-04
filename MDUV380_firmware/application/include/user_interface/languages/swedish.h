@@ -374,6 +374,7 @@ const stringsTable_t swedishLanguage =
 		[RADIO_GUIDE_TEXT_NEXT_PAGE] = "Nasta sida",
 		[RADIO_GUIDE_TEXT_BACK] = "Tillbaka",
 		[RADIO_GUIDE_TEXT_BLACKOUT_SOS] = "Svart/SOS 2x",
+		[RADIO_GUIDE_TEXT_QUICKKEY_ASSIGNMENTS] = "SK2 TILLDELNING",
 	},
 };
 /********************************************************************

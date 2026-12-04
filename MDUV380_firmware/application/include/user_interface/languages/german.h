@@ -374,6 +374,7 @@ const stringsTable_t germanLanguage =
 		[RADIO_GUIDE_TEXT_NEXT_PAGE] = "Naechste Seite",
 		[RADIO_GUIDE_TEXT_BACK] = "Zurueck",
 		[RADIO_GUIDE_TEXT_BLACKOUT_SOS] = "Aus/SOS 2x",
+		[RADIO_GUIDE_TEXT_QUICKKEY_ASSIGNMENTS] = "SK2 BELEGUNGEN",
 	},
 };
 /********************************************************************

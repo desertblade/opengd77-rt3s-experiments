@@ -374,6 +374,7 @@ const stringsTable_t danishLanguage =
 		[RADIO_GUIDE_TEXT_NEXT_PAGE] = "Naeste side",
 		[RADIO_GUIDE_TEXT_BACK] = "Tilbage",
 		[RADIO_GUIDE_TEXT_BLACKOUT_SOS] = "Sort/SOS x2",
+		[RADIO_GUIDE_TEXT_QUICKKEY_ASSIGNMENTS] = "SK2 TILDELINGER",
 	},
 };
 /********************************************************************

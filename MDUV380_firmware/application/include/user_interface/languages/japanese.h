@@ -374,6 +374,7 @@ const stringsTable_t japaneseLanguage =
 		[RADIO_GUIDE_TEXT_NEXT_PAGE] = "Â·Þ Íß°¼Þ",
 		[RADIO_GUIDE_TEXT_BACK] = "ÓÄÞÙ",
 		[RADIO_GUIDE_TEXT_BLACKOUT_SOS] = "ÌÞ×¯¸/SOS 2¶²",
+		[RADIO_GUIDE_TEXT_QUICKKEY_ASSIGNMENTS] = "SK2 ±»²Ý",
 	},
 };
 /********************************************************************

@@ -374,6 +374,7 @@ const stringsTable_t croatianLanguage =
 		[RADIO_GUIDE_TEXT_NEXT_PAGE] = "Sljedeca str.",
 		[RADIO_GUIDE_TEXT_BACK] = "Natrag",
 		[RADIO_GUIDE_TEXT_BLACKOUT_SOS] = "Mrak/SOS 2x",
+		[RADIO_GUIDE_TEXT_QUICKKEY_ASSIGNMENTS] = "SK2 DODJELE",
 	},
 };
 /********************************************************************

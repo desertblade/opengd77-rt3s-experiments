@@ -374,6 +374,7 @@ const stringsTable_t italianLanguage =
 		[RADIO_GUIDE_TEXT_NEXT_PAGE] = "Pagina succ.",
 		[RADIO_GUIDE_TEXT_BACK] = "Indietro",
 		[RADIO_GUIDE_TEXT_BLACKOUT_SOS] = "Nero/SOS 2x",
+		[RADIO_GUIDE_TEXT_QUICKKEY_ASSIGNMENTS] = "SK2 ASSEGNAZIONI",
 	},
 };
 /********************************************************************

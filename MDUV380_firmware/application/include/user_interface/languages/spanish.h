@@ -374,6 +374,7 @@ const stringsTable_t spanishLanguage =
 		[RADIO_GUIDE_TEXT_NEXT_PAGE] = "Pagina sig.",
 		[RADIO_GUIDE_TEXT_BACK] = "Atras",
 		[RADIO_GUIDE_TEXT_BLACKOUT_SOS] = "Negro/SOS 2x",
+		[RADIO_GUIDE_TEXT_QUICKKEY_ASSIGNMENTS] = "SK2 ASIGNACIONES",
 	},
 };
 /********************************************************************

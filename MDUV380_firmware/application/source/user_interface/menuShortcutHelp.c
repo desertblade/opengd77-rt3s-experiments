@@ -22,6 +22,7 @@ enum
 	GUIDE_PAGE_MODES,
 	GUIDE_PAGE_APRS,
 	GUIDE_PAGE_QUICKKEYS,
+	GUIDE_PAGE_QUICKKEY_ASSIGNMENTS,
 	GUIDE_PAGE_COUNT
 };
 
@@ -63,6 +64,7 @@ typedef struct
 	radioGuideTextIndex_t title;
 	const guideLine_t *rows;
 	uint8_t rowCount;
+	bool quickkeyAssignments;
 } guidePage_t;
 
 static uint8_t guidePage = GUIDE_PAGE_MODES;
@@ -131,11 +133,12 @@ static const guideLine_t quickkeyGuide[] =
 
 static const guidePage_t guidePages[] =
 {
-	{ RADIO_GUIDE_TEXT_CHANNEL_TITLE, channelShortcuts, ARRAY_COUNT(channelShortcuts) },
-	{ RADIO_GUIDE_TEXT_VFO_TITLE, vfoShortcuts, ARRAY_COUNT(vfoShortcuts) },
-	{ RADIO_GUIDE_TEXT_MODES_TITLE, modeGuide, ARRAY_COUNT(modeGuide) },
-	{ RADIO_GUIDE_TEXT_APRS_TITLE, aprsGuide, ARRAY_COUNT(aprsGuide) },
-	{ RADIO_GUIDE_TEXT_QUICKKEYS_TITLE, quickkeyGuide, ARRAY_COUNT(quickkeyGuide) }
+	{ RADIO_GUIDE_TEXT_CHANNEL_TITLE, channelShortcuts, ARRAY_COUNT(channelShortcuts), false },
+	{ RADIO_GUIDE_TEXT_VFO_TITLE, vfoShortcuts, ARRAY_COUNT(vfoShortcuts), false },
+	{ RADIO_GUIDE_TEXT_MODES_TITLE, modeGuide, ARRAY_COUNT(modeGuide), false },
+	{ RADIO_GUIDE_TEXT_APRS_TITLE, aprsGuide, ARRAY_COUNT(aprsGuide), false },
+	{ RADIO_GUIDE_TEXT_QUICKKEYS_TITLE, quickkeyGuide, ARRAY_COUNT(quickkeyGuide), false },
+	{ RADIO_GUIDE_TEXT_QUICKKEY_ASSIGNMENTS, NULL, 10, true }
 };
 
 static const char *guideKeyLabel(guideKey_t key)
@@ -179,11 +182,24 @@ static void radioGuideDraw(void)
 
 	for (uint8_t row = 0; row < page->rowCount; row++)
 	{
-		const guideLine_t *line = &page->rows[row];
 		int16_t y = (MENU_HEADER_HEIGHT + 1 + (row * HELP_ROW_HEIGHT));
 
-		displayPrintCore(HELP_KEY_X, y, guideKeyLabel(line->key), FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
-		displayPrintCore(HELP_TEXT_X, y, currentLanguage->radio_guide_text[line->text], FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+		if (page->quickkeyAssignments)
+		{
+			char keyLabel[8];
+			char description[SCREEN_LINE_BUFFER_SIZE];
+
+			snprintf(keyLabel, sizeof(keyLabel), "SK2+%u", (unsigned int)row);
+			quickkeyGetSlotDescription(row, description, sizeof(description));
+			displayPrintCore(HELP_KEY_X, y, keyLabel, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+			displayPrintCore(HELP_TEXT_X, y, description, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+		}
+		else
+		{
+			const guideLine_t *line = &page->rows[row];
+			displayPrintCore(HELP_KEY_X, y, guideKeyLabel(line->key), FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+			displayPrintCore(HELP_TEXT_X, y, currentLanguage->radio_guide_text[line->text], FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+		}
 	}
 
 	int16_t footerY = (DISPLAY_SIZE_Y - HELP_FOOTER_H);

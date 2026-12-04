@@ -374,6 +374,7 @@ const stringsTable_t turkishLanguage =
 		[RADIO_GUIDE_TEXT_NEXT_PAGE] = "Sonraki sayfa",
 		[RADIO_GUIDE_TEXT_BACK] = "Geri",
 		[RADIO_GUIDE_TEXT_BLACKOUT_SOS] = "Ekran/SOS 2x",
+		[RADIO_GUIDE_TEXT_QUICKKEY_ASSIGNMENTS] = "SK2 ATAMALAR",
 	},
 };
 /********************************************************************

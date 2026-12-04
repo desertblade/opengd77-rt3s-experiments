@@ -104,21 +104,21 @@ const char *quickkeyActionGetName(quickkeyAction_t action)
 	switch (action)
 	{
 		case QUICKKEY_ACTION_APRS_BEACON:
-			return "APRS beacon";
+			return currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_SEND_BEACON];
 		case QUICKKEY_ACTION_APRS_TOGGLE:
-			return "APRS on/off";
+			return currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_APRS_ON_OFF];
 		case QUICKKEY_ACTION_DAY_NIGHT:
-			return "Day/Night";
+			return currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_DAY_NIGHT];
 		case QUICKKEY_ACTION_BAND_SCOPE:
-			return "Band scope";
+			return currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_BAND_SCOPE];
 		case QUICKKEY_ACTION_SWEEP_TUNE_PEAK:
-			return "Scope: to peak";
+			return currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_SCOPE_PEAK_NEXT_BAND];
 		case QUICKKEY_ACTION_APRS_RX_TOGGLE:
-			return "APRS RX on/off";
+			return currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_APRS_RX_BACKGROUND];
 		case QUICKKEY_ACTION_SOS:
-			return "SOS (press x2)";
+			return currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_SOS_TWICE];
 		case QUICKKEY_ACTION_BLACKOUT:
-			return "Blackout";
+			return currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_BLACKOUT];
 #if defined(HAS_SSTV_MENU)
 		case QUICKKEY_ACTION_MENU_POSITION:
 			return currentLanguage->position;
@@ -396,6 +396,22 @@ static void quickkeyDescribe(uint16_t value, char *buf, size_t bufLen)
 	{
 		snprintf(buf, bufLen, "%s", title);
 	}
+}
+
+void quickkeyGetSlotDescription(uint8_t slot, char *buffer, uint8_t bufferLength)
+{
+	if (bufferLength == 0)
+	{
+		return;
+	}
+
+	if (slot >= QUICKKEYS_NUM_SLOTS)
+	{
+		snprintf(buffer, bufferLength, "%s", currentLanguage->none);
+		return;
+	}
+
+	quickkeyDescribe(codeplugGetQuickkeyFunctionID('0' + slot), buffer, bufferLength);
 }
 
 // ---------------------------------------------------------------------------

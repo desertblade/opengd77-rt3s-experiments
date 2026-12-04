@@ -374,6 +374,7 @@ const stringsTable_t portuguesLanguage =
 		[RADIO_GUIDE_TEXT_NEXT_PAGE] = "Proxima pagina",
 		[RADIO_GUIDE_TEXT_BACK] = "Voltar",
 		[RADIO_GUIDE_TEXT_BLACKOUT_SOS] = "Escuro/SOS 2x",
+		[RADIO_GUIDE_TEXT_QUICKKEY_ASSIGNMENTS] = "SK2 ATRIBUICOES",
 	},
 };
 /********************************************************************

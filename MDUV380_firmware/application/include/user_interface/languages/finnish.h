@@ -374,6 +374,7 @@ const stringsTable_t finnishLanguage =
 		[RADIO_GUIDE_TEXT_NEXT_PAGE] = "Seuraava sivu",
 		[RADIO_GUIDE_TEXT_BACK] = "Takaisin",
 		[RADIO_GUIDE_TEXT_BLACKOUT_SOS] = "Musta/SOS x2",
+		[RADIO_GUIDE_TEXT_QUICKKEY_ASSIGNMENTS] = "SK2 MAARITYKSET",
 	},
 };
 /********************************************************************

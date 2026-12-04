@@ -374,6 +374,7 @@ const stringsTable_t slovenianLanguage =
 		[RADIO_GUIDE_TEXT_NEXT_PAGE] = "Naslednja str.",
 		[RADIO_GUIDE_TEXT_BACK] = "Nazaj",
 		[RADIO_GUIDE_TEXT_BLACKOUT_SOS] = "Temno/SOS 2x",
+		[RADIO_GUIDE_TEXT_QUICKKEY_ASSIGNMENTS] = "SK2 DODELITVE",
 	},
 };
 /********************************************************************

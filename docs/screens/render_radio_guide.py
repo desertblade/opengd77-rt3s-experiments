@@ -21,7 +21,20 @@ OUT_NAMES = {
     'MODES_TITLE': 'radio_guide_modes.png',
     'APRS_TITLE': 'radio_guide_aprs.png',
     'QUICKKEYS_TITLE': 'radio_guide_quickkeys.png',
+    'QUICKKEY_ASSIGNMENTS': 'radio_guide_assignments.png',
 }
+SAMPLE_QUICKKEYS = [
+    ('SK2+0', 'None'),
+    ('SK2+1', 'Send beacon'),
+    ('SK2+2', 'APRS on/off'),
+    ('SK2+3', 'Day/night'),
+    ('SK2+4', 'Band scope'),
+    ('SK2+5', 'Peak/band preset'),
+    ('SK2+6', 'APRS RX bgnd'),
+    ('SK2+7', 'SOS x2'),
+    ('SK2+8', 'Blackout'),
+    ('SK2+9', 'Radio check'),
+]
 FIXED_KEYS = {
     'UP_DOWN': 'UP/DN',
     'GREEN': 'GREEN',
@@ -68,8 +81,14 @@ def read_pages():
         raise RuntimeError('could not find guidePages in menuShortcutHelp.c')
 
     pages = []
-    entries = re.findall(r'\{\s*RADIO_GUIDE_TEXT_(\w+)\s*,\s*(\w+)\s*,\s*ARRAY_COUNT', block.group(1))
-    for title_id, array_name in entries:
+    entries = re.findall(
+        r'\{\s*RADIO_GUIDE_TEXT_(\w+)\s*,\s*(NULL|\w+)\s*,\s*'
+        r'(?:ARRAY_COUNT\(\w+\)|(\d+))\s*,\s*(true|false)\s*\}',
+        block.group(1))
+    for title_id, array_name, row_count, dynamic in entries:
+        if dynamic == 'true':
+            pages.append((guide[title_id], SAMPLE_QUICKKEYS, title_id))
+            continue
         array = re.search(r'static const guideLine_t ' + re.escape(array_name) +
                           r'\[\]\s*=\s*\{(.*?)\n\};', source, re.S)
         if not array:
