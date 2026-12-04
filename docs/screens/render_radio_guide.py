@@ -121,7 +121,7 @@ def render(title, rows, footer, path):
         s.text(64, y, description, 1, R.DARK['fg'])
 
     s.fill(0, 111, 160, 17, R.DARK['bar'])
-    s.text(2, 116, f"UP/DN:{footer['PAGE_NAVIGATION']} GREEN/RED:{footer['EXIT']}", 1, R.DARK['barFg'])
+    s.text(2, 116, f"UP/DN:{footer['PAGE_NAVIGATION']} RED:{footer['EXIT']}", 1, R.DARK['barFg'])
     s.png(os.path.join(HERE, path))
 
 

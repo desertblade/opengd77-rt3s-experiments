@@ -228,8 +228,8 @@ static void radioGuideDraw(void)
 	}
 
 	int16_t footerY = (DISPLAY_SIZE_Y - HELP_FOOTER_H);
-	char footerLine[SCREEN_LINE_BUFFER_SIZE];
-	snprintf(footerLine, sizeof(footerLine), "UP/DN:%s GREEN/RED:%s",
+	char footerLine[32];
+	snprintf(footerLine, sizeof(footerLine), "UP/DN:%s RED:%s",
 			currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_PAGE_NAVIGATION],
 			currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_EXIT]);
 	displayThemeApply(THEME_ITEM_BG_HEADER_TEXT, THEME_ITEM_BG);
