@@ -206,10 +206,10 @@ static void radioGuideDraw(void)
 	displayThemeApply(THEME_ITEM_BG_HEADER_TEXT, THEME_ITEM_BG);
 	displayFillRect(0, footerY, DISPLAY_SIZE_X, HELP_FOOTER_H, false);
 	displayThemeApply(THEME_ITEM_FG_HEADER_TEXT, THEME_ITEM_BG_HEADER_TEXT);
-	displayPrintCore(2, footerY + 1, "UP/DN/GREEN", FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
-	displayPrintCore(74, footerY + 1, currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_NEXT_PAGE], FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
-	displayPrintCore(2, footerY + 9, "RED", FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
-	displayPrintCore(74, footerY + 9, currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_BACK], FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+	displayPrintCore(2, footerY + 1, "UP/DN", FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+	displayPrintCore(74, footerY + 1, currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_PAGE_NAVIGATION], FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+	displayPrintCore(2, footerY + 9, "GREEN/RED", FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+	displayPrintCore(74, footerY + 9, currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_EXIT], FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
 	displayThemeResetToDefault();
 	displayRender();
 }
@@ -243,11 +243,11 @@ menuStatus_t menuShortcutHelp(uiEvent_t *ev, bool isFirstRun)
 		}
 		else if (ev->events & KEY_EVENT)
 		{
-			if (KEYCHECK_SHORTUP(ev->keys, KEY_RED))
+			if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN) || KEYCHECK_SHORTUP(ev->keys, KEY_RED))
 			{
 				menuSystemPopPreviousMenu();
 			}
-			else if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN) || KEYCHECK_SHORTUP(ev->keys, KEY_DOWN))
+			else if (KEYCHECK_SHORTUP(ev->keys, KEY_DOWN))
 			{
 				guidePage = (guidePage + 1) % GUIDE_PAGE_COUNT;
 				radioGuideDraw();

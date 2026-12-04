@@ -430,8 +430,8 @@ The RT3S radio guide follows the selected radio language and covers mode
 switching, APRS beacons and quickkeys as well as the Channel and VFO shortcuts.
 Its final page reads the radio's current SK2+digit assignments.
 From Channel or VFO, hold **GREEN** to open
-the matching shortcuts page directly. In the guide, **▲ / ▼** or **GREEN**
-moves between pages and **RED** returns. These tables are kept in sync with
+the matching shortcuts page directly. In the guide, **▲ / ▼** move between
+pages, and **GREEN** or **RED** exits. These tables are kept in sync with
 the guide pages shown on the radio:
 
 | Options entry | Mode switching |

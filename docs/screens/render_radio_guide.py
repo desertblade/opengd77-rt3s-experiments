@@ -114,10 +114,10 @@ def render(title, rows, footer, path):
         s.text(58, y, description, 1, R.DARK['fg'])
 
     s.fill(0, 111, 160, 17, R.DARK['bar'])
-    s.text(2, 112, 'UP/DN/GREEN', 1, R.DARK['barFg'])
-    s.text(74, 112, footer['NEXT_PAGE'], 1, R.DARK['barFg'])
-    s.text(2, 120, 'RED', 1, R.DARK['barFg'])
-    s.text(74, 120, footer['BACK'], 1, R.DARK['barFg'])
+    s.text(2, 112, 'UP/DN', 1, R.DARK['barFg'])
+    s.text(74, 112, footer['PAGE_NAVIGATION'], 1, R.DARK['barFg'])
+    s.text(2, 120, 'GREEN/RED', 1, R.DARK['barFg'])
+    s.text(74, 120, footer['EXIT'], 1, R.DARK['barFg'])
     s.png(os.path.join(HERE, path))
 
 
