@@ -427,36 +427,30 @@ series, `--bgr` if red and blue are swapped).
 ### Radio guide — *Options → Radio guide*
 
 The RT3S radio guide follows the selected radio language and covers general
-radio shortcuts, APRS beacons, quickkeys, band-scope controls, and Channel and
-VFO shortcuts.
-Its final page reads the radio's current SK2+digit assignments.
+radio shortcuts, side-key actions, band-scope controls, and Channel and VFO
+shortcuts. Its **QuickKeys** page lists the radio's current SK2+digit
+assignments.
 From Channel or VFO, hold **GREEN** to open
 the matching shortcuts page directly. In the guide, **▲ / ▼** move between
 pages, and **GREEN** or **RED** exits. These tables are kept in sync with
 the guide pages shown on the radio:
 
-| Options entry | General shortcuts |
+| Options entry | Modes & locks |
 |---|---|
-| ![Radio guide in Options](docs/screens/menu_options_guide.png) | ![General shortcuts guide page](docs/screens/radio_guide_modes.png) |
+| ![Radio guide in Options](docs/screens/menu_options_guide.png) | ![Modes and locks guide page](docs/screens/radio_guide_modes_locks.png) |
 
 | Channel shortcuts | VFO shortcuts |
 |---|---|
 | ![Channel shortcuts guide page](docs/screens/radio_guide_channel.png) | ![VFO shortcuts guide page](docs/screens/radio_guide_vfo.png) |
 
-| APRS beacons | Quickkeys |
+| Side keys | QuickKeys |
 |---|---|
-| ![APRS beacons guide page](docs/screens/radio_guide_aprs.png) | ![Quickkeys guide page](docs/screens/radio_guide_quickkeys.png) |
+| ![Side keys guide page](docs/screens/radio_guide_sidekeys.png) | ![QuickKeys guide page](docs/screens/radio_guide_quickkeys.png) |
 
-| Band scope |
-|---|
-| ![Band scope guide page](docs/screens/radio_guide_scope.png) |
-
-The SK2 assignments screenshot uses sample values; the radio page displays the
+The QuickKeys screenshot uses sample values; the radio page displays the
 assignments stored in the current codeplug.
 
-![SK2 quickkey assignments guide page](docs/screens/radio_guide_assignments.png)
-
-`docs/screens/render_radio_guide.py` regenerates the seven guide-page images
+`docs/screens/render_radio_guide.py` regenerates the five guide-page images
 from the guide layout in `menuShortcutHelp.c` and the English language table.
 
 **Channel screen**
@@ -464,83 +458,73 @@ from the guide layout in `menuShortcutHelp.c` and the English language table.
 | Key | Action |
 |---|---|
 | arrows | previous / next channel |
-| GREEN | main menu |
-| RED | switch to VFO |
-| SK1 + 1 | APRS on / off |
-| SK1 + 2 | send APRS beacon |
-| SK1 + 4 | background APRS RX on / off |
-| SK1 + 5 | blackout on / off |
-| SK1 + 9 twice | start / stop SOS |
-| SK1 + RED | day / night theme |
+| knob | previous / next channel |
+| NUMBERS | enter channel number; GREEN selects it |
+| SK2 + GREEN | open channel details |
 | long # | toggle repeater reverse: swap RX/TX; `REV` marks it on |
+| long up | start scanning |
 
 **VFO screen**
 
 | Key | Action |
 |---|---|
-| wheel / arrows | tune frequency |
-| GREEN | main menu |
-| RED | return to channel screen |
-| SK1 + 1 | APRS on / off |
-| SK1 + 2 | send APRS beacon |
-| SK1 + 4 | background APRS RX on / off |
-| SK1 + 5 | blackout on / off |
-| SK1 + 9 twice | start / stop SOS |
-| SK1 + RED | day / night theme |
-| long # | start band scope |
-
-**Band scope**
-
-| Key | Action |
-|---|---|
-| long # from VFO | open band scope |
+| knob | tune frequency |
+| NUMBERS | enter frequency |
+| RED | return to Channel |
+| long # | open band scope |
+| long up | start scanning |
+| **Band scope** | |
 | in scope: * | switch bars / waterfall |
 | in scope: SK1 + 0 | tune to peak |
 | in scope: SK1 + 3 | next band preset |
 | in scope: knob | adjust frequency |
 
-**General shortcuts**
+**Modes & locks**
 
 | Key | Action |
 |---|---|
 | RED | switch between VFO and Channel |
 | GREEN | open the main menu |
 | hold GREEN | open the current screen’s shortcut guide |
-| front up/down | adjust FM squelch; in DMR, step through RX Group contacts |
+| up/down | adjust FM squelch; in DMR, step through RX Group contacts |
 | long 0 | mute / unmute audio |
 | * in FM | switch between FM and FMN bandwidth |
 | * in DMR | toggle timeslot 1 / 2 |
 | long * in DMR | clear the manual timeslot override |
 | main menu * | lock the keypad; press SK2 + * to unlock |
 | main menu # | toggle the PTT lock |
-| long up | start scanning |
 
-**APRS beacons**
+**Side keys**
+
+| Key | Action |
+|---|---|
+| SK1 + GREEN | open the quick menu |
+| SK1 + 1 | APRS on / off |
+| SK1 + 2 | send APRS beacon |
+| SK1 + 4 | background APRS RX on / off |
+| SK1 + 5 | blackout on / off |
+| SK1 + 9 twice | start / stop SOS |
+| SK1 + RED | day / night theme |
+| long SK1 | announce channel details when voice prompts are enabled |
+| long SK2 | enter DMR monitor while held; release to exit |
+
+**APRS reference**
 
 | Key or setting | Action |
 |---|---|
 | Options → APRS | choose Manual, Auto or Smart beacon mode |
 | channel APRS config | required to send a beacon |
-| SK1 + 1 | pause / resume beaconing |
-| SK1 + 2 | send a beacon now |
-| SK1 + 4 | toggle background APRS RX |
 | main menu → APRS RX | monitor received frames and stations |
-
-**Quickkeys**
-
-| Key or setting | Action |
-|---|---|
-| Options → Quickkeys | choose a slot and its assignment |
-| UP / DOWN | choose a slot |
-| channel knob | choose an assignment |
-| GREEN / RED | save / cancel |
-| SK2 + digit | run the assigned action |
 
 ### Quickkeys menu — *Options → Quickkeys*
 
-Upstream already supports ten **SK2 + digit** quickkeys, but there is no screen
-that shows what each slot does. This menu lists slots `0`–`9` with their
-current assignment and lets you change them:
+Upstream already supports ten **SK2 + digit** quickkeys. This menu lists slots
+`0`–`9` with their current assignment and lets you change them. The on-radio
+**QuickKeys** guide page also lists the assignments stored in the current codeplug:
+
+For an APRS RX shortcut, assign the APRS RX menu to a QuickKey slot, then use
+**SK2+digit**; the guide page shows the assigned slot. There is no fixed APRS RX
+key combo.
 
 | Key | Action |
 |---|---|

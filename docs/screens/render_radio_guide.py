@@ -18,11 +18,9 @@ ENGLISH = os.path.join(ROOT, 'MDUV380_firmware', 'application', 'include',
 OUT_NAMES = {
     'CHANNEL_TITLE': 'radio_guide_channel.png',
     'VFO_TITLE': 'radio_guide_vfo.png',
-    'BAND_SCOPE': 'radio_guide_scope.png',
-    'GENERAL_TITLE': 'radio_guide_modes.png',
-    'APRS_TITLE': 'radio_guide_aprs.png',
+    'MODES_LOCKS_TITLE': 'radio_guide_modes_locks.png',
+    'SIDE_KEYS_TITLE': 'radio_guide_sidekeys.png',
     'QUICKKEYS_TITLE': 'radio_guide_quickkeys.png',
-    'QUICKKEY_ASSIGNMENTS': 'radio_guide_assignments.png',
 }
 SAMPLE_QUICKKEYS = [
     ('SK2+0', 'None'),
@@ -47,9 +45,13 @@ FIXED_KEYS = {
     'SK1_5': 'SK1+5',
     'SK1_9': 'SK1+9',
     'SK1_RED': 'SK1+RED',
+    'SK1_GREEN': 'SK1+GREEN',
+    'SK2_GREEN': 'SK2+GREEN',
     'LONG_HASH': 'LONG #',
-    'FRONT_UP_DOWN': 'FRONT U/D',
+    'FRONT_UP_DOWN': 'UP/DOWN',
     'LONG_0': 'LONG 0',
+    'LONG_SK1': 'LONG SK1',
+    'LONG_SK2': 'LONG SK2',
     'STAR_FM': '* FM',
     'STAR_DMR': '* DMR',
     'LONG_STAR': 'LONG *',
@@ -57,7 +59,8 @@ FIXED_KEYS = {
     'MENU_HASH': 'MENU #',
     'SK2_STAR': 'SK2+*',
     'LONG_FRONT_UP': 'LONG UP',
-    'WHEEL_ARROWS': 'WHEEL/AR',
+    'WHEEL_ARROWS': 'KNOB',
+    'NUMBERS': 'NUMBERS',
     'SCOPE_STAR': '*',
     'SCOPE_SK1_0': 'SK1+0',
     'SCOPE_SK1_3': 'SK1+3',
@@ -104,7 +107,12 @@ def read_pages():
         rows = []
         for key_id, text_id in re.findall(
                 r'\{\s*GUIDE_KEY_(\w+)\s*,\s*RADIO_GUIDE_TEXT_(\w+)\s*\}', array.group(1)):
-            rows.append((key_labels[key_id], guide[text_id]))
+            if key_id == 'BLANK':
+                rows.append(('BLANK', ''))
+            elif key_id == 'SECTION_HEADER':
+                rows.append(('SECTION_HEADER', guide[text_id]))
+            else:
+                rows.append((key_labels[key_id], guide[text_id]))
         pages.append((guide[title_id], rows, title_id))
 
     if len(pages) != len(OUT_NAMES):
@@ -118,8 +126,16 @@ def render(title, rows, footer, path):
 
     for i, (key, description) in enumerate(rows):
         y = 15 + i * 8
-        s.text(3, y, key, 1, R.DARK['fg'])
-        s.text(64, y, description, 1, R.DARK['fg'])
+        if key == 'BLANK':
+            continue
+        if key == 'SECTION_HEADER':
+            title = description.upper()
+            x = (160 - (len(title) * 6)) // 2
+            s.text(x, y, title, 1, R.DARK['fg'])
+            s.line(3, y + 7, 157, y + 7, R.DARK['fg'])
+        else:
+            s.text(3, y, key, 1, R.DARK['fg'])
+            s.text(64, y, description, 1, R.DARK['fg'])
 
     s.fill(0, 111, 160, 17, R.DARK['bar'])
     s.text(2, 116, f"UP/DN:{footer['PAGE_NAVIGATION']} RED:{footer['EXIT']}", 1, R.DARK['barFg'])
