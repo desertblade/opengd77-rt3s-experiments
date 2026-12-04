@@ -6,6 +6,9 @@
 #include "user_interface/uiLocalisation.h"
 #include "user_interface/menuSystem.h"
 #include "user_interface/uiUtilities.h"
+#if defined(HAS_EMCOM_UI)
+#include "user_interface/uiEmcom.h"
+#endif
 #include <ctype.h>
 
 #if defined(PLATFORM_MDUV380)
@@ -188,13 +191,67 @@ static const char *guideKeyLabel(guideKey_t key)
 	}
 }
 
+static void radioGuideApplyTheme(themeItem_t fgItem, themeItem_t bgItem, const uint16_t *nightThemeItems)
+{
+	if (nightThemeItems != NULL)
+	{
+		displaySetForegroundAndBackgroundColours(nightThemeItems[fgItem], nightThemeItems[bgItem]);
+	}
+	else
+	{
+		displayThemeApply(fgItem, bgItem);
+	}
+}
+
+static void radioGuideDrawNightTitle(const char *title, const uint16_t *nightThemeItems)
+{
+	char titleBuffer[SCREEN_LINE_BUFFER_SIZE + 1];
+	snprintf(titleBuffer, sizeof(titleBuffer), "%s", title);
+	for (char *c = titleBuffer; *c != '\0'; c++)
+	{
+		*c = (char)toupper((unsigned char)*c);
+	}
+
+	size_t maxChars = (size_t)((DISPLAY_SIZE_X - 8) / 8);
+	if (strlen(titleBuffer) > maxChars)
+	{
+		titleBuffer[maxChars] = '\0';
+	}
+
+	radioGuideApplyTheme(THEME_ITEM_BG_MENU_NAME, THEME_ITEM_BG, nightThemeItems);
+	displayFillRect(0, 0, DISPLAY_SIZE_X, MENU_HEADER_HEIGHT, false);
+	radioGuideApplyTheme(THEME_ITEM_FG_RSSI_BAR, THEME_ITEM_BG, nightThemeItems);
+	displayFillRect(0, 0, 3, (MENU_HEADER_HEIGHT - 1), false);
+	radioGuideApplyTheme(THEME_ITEM_FG_DECORATION, THEME_ITEM_BG, nightThemeItems);
+	displayDrawFastHLine(0, (MENU_HEADER_HEIGHT - 1), DISPLAY_SIZE_X, true);
+	radioGuideApplyTheme(THEME_ITEM_FG_MENU_NAME, THEME_ITEM_BG, nightThemeItems);
+	displayPrintCore(7, 3, titleBuffer, FONT_SIZE_2, TEXT_ALIGN_LEFT, false);
+}
+
 static void radioGuideDraw(void)
 {
 	const guidePage_t *page = &guidePages[guidePage];
+	const uint16_t *nightThemeItems = NULL;
+#if defined(HAS_EMCOM_UI)
+	uint16_t emcomNightThemeItems[THEME_ITEM_MAX];
+	if (emcomStyleEnabled() && (DAYTIME_CURRENT == NIGHT))
+	{
+		emcomThemePreset(true, emcomNightThemeItems);
+		nightThemeItems = emcomNightThemeItems;
+	}
+#endif
 
+	radioGuideApplyTheme(THEME_ITEM_FG_DEFAULT, THEME_ITEM_BG, nightThemeItems);
 	displayClearBuf();
-	menuDisplayTitle(currentLanguage->radio_guide_text[page->title]);
-	displayThemeApply(THEME_ITEM_FG_DEFAULT, THEME_ITEM_BG);
+	if (nightThemeItems != NULL)
+	{
+		radioGuideDrawNightTitle(currentLanguage->radio_guide_text[page->title], nightThemeItems);
+	}
+	else
+	{
+		menuDisplayTitle(currentLanguage->radio_guide_text[page->title]);
+	}
+	radioGuideApplyTheme(THEME_ITEM_FG_DEFAULT, THEME_ITEM_BG, nightThemeItems);
 
 	for (uint8_t row = 0; row < page->rowCount; row++)
 	{
@@ -225,11 +282,15 @@ static void radioGuideDraw(void)
 				{
 					*c = (char)toupper((unsigned char)*c);
 				}
+				radioGuideApplyTheme(THEME_ITEM_FG_DEFAULT, THEME_ITEM_BG, nightThemeItems);
 				displayPrintCore(0, y, sectionTitle, FONT_SIZE_1_BOLD, TEXT_ALIGN_CENTER, false);
+				radioGuideApplyTheme(THEME_ITEM_FG_DECORATION, THEME_ITEM_BG, nightThemeItems);
 				displayDrawFastHLine(HELP_KEY_X, (y + HELP_ROW_HEIGHT - 1), (DISPLAY_SIZE_X - (HELP_KEY_X * 2)), true);
+				radioGuideApplyTheme(THEME_ITEM_FG_DEFAULT, THEME_ITEM_BG, nightThemeItems);
 			}
 			else
 			{
+				radioGuideApplyTheme(THEME_ITEM_FG_DEFAULT, THEME_ITEM_BG, nightThemeItems);
 				displayPrintCore(HELP_KEY_X, y, guideKeyLabel(line->key), FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
 				displayPrintCore(HELP_TEXT_X, y, currentLanguage->radio_guide_text[line->text], FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
 			}
@@ -241,9 +302,9 @@ static void radioGuideDraw(void)
 	snprintf(footerLine, sizeof(footerLine), "UP/DN:%s RED:%s",
 			currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_PAGE_NAVIGATION],
 			currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_EXIT]);
-	displayThemeApply(THEME_ITEM_BG_HEADER_TEXT, THEME_ITEM_BG);
+	radioGuideApplyTheme(THEME_ITEM_BG_HEADER_TEXT, THEME_ITEM_BG, nightThemeItems);
 	displayFillRect(0, footerY, DISPLAY_SIZE_X, HELP_FOOTER_H, false);
-	displayThemeApply(THEME_ITEM_FG_HEADER_TEXT, THEME_ITEM_BG_HEADER_TEXT);
+	radioGuideApplyTheme(THEME_ITEM_FG_HEADER_TEXT, THEME_ITEM_BG_HEADER_TEXT, nightThemeItems);
 	displayPrintCore(2, footerY + 5, footerLine, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
 	displayThemeResetToDefault();
 	displayRender();
