@@ -127,15 +127,15 @@ const char *quickkeyActionGetName(quickkeyAction_t action)
 		case QUICKKEY_ACTION_MENU_RADIO_CHECK:
 			return currentLanguage->radio_check;
 		case QUICKKEY_ACTION_MENU_NET_CONTROL:
-			return "Net control";
+			return currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_NET_CONTROL];
 		case QUICKKEY_ACTION_MENU_WAYPOINTS:
-			return "Waypoints";
+			return currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_WAYPOINTS];
 		case QUICKKEY_ACTION_MENU_SKED:
-			return "Sked";
+			return currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_SKED];
 		case QUICKKEY_ACTION_MENU_DECODERS:
-			return "Decoders";
+			return currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_DECODERS];
 		case QUICKKEY_ACTION_MENU_DMR_SMS:
-			return "DMR SMS";
+			return currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_DMR_SMS];
 #endif
 		default:
 			break;

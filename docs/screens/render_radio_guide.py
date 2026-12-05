@@ -37,10 +37,8 @@ SAMPLE_QUICKKEYS = [
     ('SK2+9', 'Radio check'),
 ]
 FIXED_KEYS = {
-    'UP_DOWN': 'UP/DN',
     'GREEN': 'GREEN',
     'RED': 'RED',
-    'SK2_DIGIT': 'SK2+N',
     'SK1_1': 'SK1+1',
     'SK1_2': 'SK1+2',
     'SK1_4': 'SK1+4',
@@ -61,18 +59,13 @@ FIXED_KEYS = {
     'MENU_HASH': 'MENU #',
     'SK2_STAR': 'SK2+*',
     'LONG_FRONT_UP': 'LONG UP',
-    'WHEEL_ARROWS': 'KNOB',
     'SK2_KNOB': 'SK2+KNOB',
     'SK1_KNOB': 'SK1+KNOB',
     'NUMBERS': 'NUMBERS',
     'SCOPE_STAR': '*',
     'SCOPE_SK1_0': 'SK1+0',
     'SCOPE_SK1_3': 'SK1+3',
-    'OPTIONS': 'OPT',
     'HOLD_GREEN': 'HOLD G',
-    'CHANNEL': 'CH',
-    'MODE': 'MODE',
-    'MENU': 'MENU',
     'KNOB': 'KNOB',
     'LONG_FRONT_DOWN': 'LONG DN',
     'SCAN_UP_KNOB': 'UP/KNOB',
@@ -120,9 +113,7 @@ def read_pages():
         rows = []
         for key_id, text_id in re.findall(
                 r'\{\s*GUIDE_KEY_(\w+)\s*,\s*RADIO_GUIDE_TEXT_(\w+)\s*\}', array.group(1)):
-            if key_id == 'BLANK':
-                rows.append(('BLANK', ''))
-            elif key_id == 'SECTION_HEADER':
+            if key_id == 'SECTION_HEADER':
                 rows.append(('SECTION_HEADER', guide[text_id]))
             else:
                 rows.append((key_labels[key_id], guide[text_id]))
@@ -135,7 +126,7 @@ def read_pages():
         if len(rows) > 11:
             raise RuntimeError(f'{title} has {len(rows)} rows; maximum is 11')
         for key, description in rows:
-            if key not in ('SECTION_HEADER', 'BLANK') and len(key) > 10:
+            if key != 'SECTION_HEADER' and len(key) > 10:
                 raise RuntimeError(f'{title} key label is too wide: {key}')
             if len(description) > max_description_chars:
                 raise RuntimeError(f'{title} description is too wide: {description}')
@@ -148,8 +139,6 @@ def render(title, rows, footer, path, quickkeys=False):
 
     for i, (key, description) in enumerate(rows):
         y = 15 + i * 8
-        if key == 'BLANK':
-            continue
         if key == 'SECTION_HEADER':
             title = description.upper()
             x = (160 - (len(title) * 6)) // 2

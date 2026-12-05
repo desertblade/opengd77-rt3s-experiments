@@ -75,6 +75,12 @@ layout, fonts and icons (`docs/screens/`, example data).
 4. Read the [fork features](#fork-features-rt3s--mduv380) below, or the Polish
    [how-to](PLANS/rt3s_instrukcja_pl.md).
 
+Language packs must match the firmware's table version. This firmware uses
+version `0x11`; install the `.gla` files from the matching
+`OpenGD77_Languages.zip` after updating the radio. Older incompatible packs are
+rejected safely and the radio selects English. After installing the matching
+pack, select it again under **Options → Language**.
+
 **Experimental firmware — flash at your own risk.** Testers welcome: open an
 issue with what works and what doesn't.
 

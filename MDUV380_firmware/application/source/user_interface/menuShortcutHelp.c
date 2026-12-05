@@ -35,8 +35,7 @@ enum
 
 typedef enum
 {
-	GUIDE_KEY_UP_DOWN = 0,
-	GUIDE_KEY_GREEN,
+	GUIDE_KEY_GREEN = 0,
 	GUIDE_KEY_RED,
 	GUIDE_KEY_SK1_1,
 	GUIDE_KEY_SK1_2,
@@ -58,20 +57,14 @@ typedef enum
 	GUIDE_KEY_MENU_HASH,
 	GUIDE_KEY_SK2_STAR,
 	GUIDE_KEY_LONG_FRONT_UP,
-	GUIDE_KEY_WHEEL_ARROWS,
 	GUIDE_KEY_SK2_KNOB,
 	GUIDE_KEY_SK1_KNOB,
-	GUIDE_KEY_BLANK,
 	GUIDE_KEY_SECTION_HEADER,
 	GUIDE_KEY_NUMBERS,
 	GUIDE_KEY_SCOPE_STAR,
 	GUIDE_KEY_SCOPE_SK1_0,
 	GUIDE_KEY_SCOPE_SK1_3,
-	GUIDE_KEY_OPTIONS,
 	GUIDE_KEY_HOLD_GREEN,
-	GUIDE_KEY_CHANNEL,
-	GUIDE_KEY_MODE,
-	GUIDE_KEY_MENU,
 	GUIDE_KEY_KNOB,
 	GUIDE_KEY_LONG_FRONT_DOWN,
 	GUIDE_KEY_SCAN_UP_KNOB,
@@ -197,7 +190,6 @@ static const char *guideKeyLabel(guideKey_t key)
 {
 	switch (key)
 	{
-		case GUIDE_KEY_UP_DOWN:      return "UP/DN";
 		case GUIDE_KEY_GREEN:        return "GREEN";
 		case GUIDE_KEY_RED:          return "RED";
 		case GUIDE_KEY_SK1_1:        return "SK1+1";
@@ -220,20 +212,13 @@ static const char *guideKeyLabel(guideKey_t key)
 		case GUIDE_KEY_MENU_HASH:    return "MENU #";
 		case GUIDE_KEY_SK2_STAR:     return "SK2+*";
 		case GUIDE_KEY_LONG_FRONT_UP:return "LONG UP";
-		case GUIDE_KEY_WHEEL_ARROWS: return "KNOB";
 		case GUIDE_KEY_SK2_KNOB:     return "SK2+KNOB";
 		case GUIDE_KEY_SK1_KNOB:     return "SK1+KNOB";
-		case GUIDE_KEY_BLANK:       return "";
-		case GUIDE_KEY_SECTION_HEADER:return "";
 		case GUIDE_KEY_NUMBERS:     return "NUMBERS";
 		case GUIDE_KEY_SCOPE_STAR:   return "*";
 		case GUIDE_KEY_SCOPE_SK1_0:  return "SK1+0";
 		case GUIDE_KEY_SCOPE_SK1_3:  return "SK1+3";
-		case GUIDE_KEY_OPTIONS:      return "OPT";
 		case GUIDE_KEY_HOLD_GREEN:   return "HOLD G";
-		case GUIDE_KEY_CHANNEL:      return "CH";
-		case GUIDE_KEY_MODE:         return "MODE";
-		case GUIDE_KEY_MENU:         return "MENU";
 		case GUIDE_KEY_KNOB:         return "KNOB";
 		case GUIDE_KEY_LONG_FRONT_DOWN:return "LONG DN";
 		case GUIDE_KEY_SCAN_UP_KNOB:return "UP/KNOB";
@@ -375,11 +360,7 @@ static void radioGuideDraw(void)
 		else
 		{
 			const guideLine_t *line = &page->rows[row];
-			if (line->key == GUIDE_KEY_BLANK)
-			{
-				continue;
-			}
-			else if (line->key == GUIDE_KEY_SECTION_HEADER)
+			if (line->key == GUIDE_KEY_SECTION_HEADER)
 			{
 				char sectionTitle[LANGUAGE_TEXTS_LENGTH];
 				snprintf(sectionTitle, sizeof(sectionTitle), "%s", currentLanguage->radio_guide_text[line->text]);
