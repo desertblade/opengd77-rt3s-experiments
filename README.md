@@ -76,7 +76,7 @@ layout, fonts and icons (`docs/screens/`, example data).
    [how-to](PLANS/rt3s_instrukcja_pl.md).
 
 Language packs must match the firmware's table version. This firmware uses
-version `0x15`; install the `.gla` files from the matching
+version `0x16`; install the `.gla` files from the matching
 `OpenGD77_Languages.zip` after updating the radio. Older incompatible packs are
 rejected safely and the radio selects English. After installing the matching
 pack, select it again under **Options → Language**.
@@ -723,36 +723,91 @@ Watch. Each VFO keeps its own FM or DMR configuration.
 
 **Band Scope**
 
-| Key | Action |
+| Key or state | Action |
 |---|---|
-| LONG # in VFO | start the sweep |
-| * | switch bars / waterfall |
-| SK1+0 | tune to the strongest peak |
-| SK1+3 | select the next band preset |
-| UP/DN | adjust gain; hold SK2 to adjust noise floor |
-| KNOB | tune the scope frequency |
-| SK1+KNOB | adjust sweep resolution |
+| LONG # in VFO | Open Band Scope; an active VFO scan or Dual Watch is stopped and replaced by the sweep |
+| * while in Band Scope | Toggle full-height bars and waterfall |
+| KNOB | Tune the sweep center frequency by the configured VFO Step Freq |
+| SK1+KNOB | Change sweep resolution (measurement width per displayed bar) |
+| SK2+KNOB | Change sweep span (the total range around the center) |
+| UP/DN | Adjust sweep gain |
+| SK2+UP/DN | Adjust the RSSI noise floor |
+| SK1+0 | Tune the VFO to the strongest detected peak, when one is available |
+| SK1+3 | Select the next valid band preset |
+| Any other unhandled keypad key | Stop Band Scope; the stopping key is consumed |
 
-Tuning to a peak or moving the scope changes the displayed VFO frequency. The
-guide shortcut is not available while the sweep is active; stop the sweep first.
+The three tuning controls do different things. The unmodified rotary knob moves
+the center frequency using the VFO's configured step. **SK1+KNOB** changes how
+many pixels share each RSSI measurement, so it changes display resolution but
+not the sweep range. **SK2+KNOB** changes the total sweep span around the
+center; it does not change the VFO tuning step. The resolution starts at 8
+pixels per measurement each time Band Scope opens. To change the center tuning
+step, stop the sweep, then use **SK2+GREEN → Channel Details → Step Freq**.
+
+UP/DN are the MDUV380 front up/down keys in Band Scope. SK2+UP/DN adjusts the
+RSSI noise floor. SK1+0 and SK1+3 work only while the sweep is active. Pressing
+RED or another unhandled key stops the sweep, and that key is consumed. It does
+not also switch modes or open its usual menu. Press the desired key again after
+the display returns to normal VFO operation. LONG # opens Band Scope from VFO
+but does not close it when pressed again inside the scope.
+
+Band Scope has no user pause or resume shortcut and does not stop on an active
+signal like a channel scan. It sweeps continuously until a stopping input is
+received. The generic handler contains a reset branch for SK1+UP/DN or
+SK1+rotary, but those reset combinations are not reachable on the MDUV380
+keypad: its front arrows arrive as `KEY_FRONT_UP/DOWN`, while SK1+rotary is
+handled first as the resolution control. I found no usable on-radio reset for
+gain/noise-floor settings in this target, so the guide does not claim one.
 
 **DMR**
 
 | Key or state | Action |
 |---|---|
-| UP/DN in Channel | step RX Group contacts when the group has multiple contacts |
-| GROUP >1 | required to advance the selected contact |
-| TG override / private call | first Channel UP/DN clears it without advancing the group index |
-| * DMR | toggle timeslot 1 / 2 and set a manual override |
-| LONG * | clear the manual timeslot override |
-| X-LONG SK2 | enter DMR monitor while held; release to exit |
+| # in DMR | Open numeric entry, initially set to TG; press # again to select PC or contact entry |
+| GREEN in numeric entry | Apply the entered TG/private-call ID or selected contact as a temporary operating override |
+| SK2+# in DMR | Open the contact quick list; select with UP/DN and press GREEN to apply the contact temporarily |
+| UP/DN in Channel/VFO | Step RX Group contacts when the current group has more than one entry |
+| UP/DN with a TG/PC override | In Channel, clear the override without advancing; in VFO, TG clearing requires a configured RX Group, while a private-call state can be cleared without one |
+| SHORT SK2 during displayed DMR caller data | On release, adopt a differing received TG/private ID and, when needed, its timeslot and colour code |
+| SK2+RED after a private call | Restore the saved talkgroup when one is available |
+| * in DMR | Toggle timeslot 1/2 and set a manual timeslot override |
+| LONG * in DMR | Clear the manual timeslot override and restore the contact's configured timeslot |
+| XLONG SK2 | Hold to enter DMR monitor from Channel or VFO, including from FM; release SK2 to restore the prior radio mode and receive settings |
+| SK2+GREEN → Channel Details → DMR CC | Edit the colour code; hold SK2 while pressing GREEN to save a channel change to the codeplug |
 
-Channel mode resets a manual talkgroup override on UP/DN. With no usable RX
-Group, those keys cannot select another contact, but still clear an active
-override or private call. In VFO mode, UP/DN cycles RX Group contacts only when
-a group is configured; an active talkgroup override is cleared only when that
-group exists, and a private-call state is cleared. DMR channel and VFO scanning
-keep the configured contact selection rather than cycling every group entry.
+In numeric entry, `#` cycles the selector through TG, PC, and Select Contact.
+Enter the ID with the number keys and press GREEN. Select Contact in this
+screen cycles codeplug contacts with UP/DN; SK2+# instead opens the separate
+contact quick list. In analog FM, `#` opens DTMF entry rather than the DMR
+selector. The number-entry and quick-list paths set the current operating
+destination; they do not rewrite the channel's contact or RX Group in the
+codeplug.
+
+UP/DN only advances an RX Group when it contains multiple contacts and no
+manual destination override is active. In Channel mode, the first arrow press
+clears an active TG/private-call override without advancing. With no usable RX
+Group, Channel arrows still clear the override but cannot select a contact. In
+VFO mode, an RX Group must be configured to step contacts or clear a TG
+override; a private-call state can still be cleared without a group. During
+DMR channel or VFO scanning, the current configured contact is retained rather
+than cycling through the RX Group.
+
+Timeslot and received-caller adoption are also operating overrides. `*` sets a
+manual timeslot; LONG `*` clears it and recalculates the configured contact's
+timeslot. SHORT SK2 applies a displayed caller's different TG/private ID,
+timeslot, or colour code to the current operation. It does not directly save
+that received colour code to the channel's codeplug record. To edit persistent
+channel data, open Channel Details, select DMR CC, then hold SK2 while pressing
+GREEN to write the change to the codeplug. In VFO Details the DMR CC applies to
+the VFO settings, not to a codeplug channel. The DMR CC row is unavailable in
+FM mode. `SK2+RED` restores the TG saved before a private call; it has no action
+when the radio has no saved prior talkgroup.
+
+DMR monitor requires a selected radio mode and is unavailable during tone
+scanning. It can start when ordinary scanning is stopped or paused; in VFO Band
+Scope it pauses the sweep. The radio saves the prior mode, squelch, colour code,
+timeslot, and receive filters, then restores them when SK2 is released. From an
+FM channel or VFO, monitor temporarily switches to DMR autodetection.
 
 **Side keys**
 
@@ -760,9 +815,9 @@ keep the configured contact selection rather than cycling every group entry.
 |---|---|
 | SHORT SK1 | Repeat the current voice prompt; stop playback if a prompt is already playing |
 | HOLD SK1 | Show Channel/VFO details while held; release to return |
-| X-LONG SK1 | Speak details when voice prompts are enabled |
+| XLONG SK1 | Speak details when voice prompts are enabled |
 | SHORT SK2 | During a displayed DMR caller, adopt its TG/private ID and differing TS/CC on release |
-| X-LONG SK2 | Enter DMR monitor while held; release to restore the prior receive settings |
+| XLONG SK2 | Hold for DMR monitor; release to restore the prior mode and receive settings |
 | SK1+GREEN | open the quick menu |
 | SK2+GREEN | open Channel Details |
 | SK1+RED | short press toggles day/night; long press clears the override |
