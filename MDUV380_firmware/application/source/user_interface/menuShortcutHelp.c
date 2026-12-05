@@ -124,6 +124,7 @@ typedef struct
 
 static uint8_t guidePage = GUIDE_PAGE_MODES_LOCKS;
 static bool guideShowingIndex = true;
+static bool guideOpenedFromVFOScan = false;
 
 static const guideLine_t channelShortcuts[] =
 {
@@ -194,7 +195,8 @@ static const guideLine_t vfoScanGuide[] =
 	{ GUIDE_KEY_SCAN_UP_KNOB, RADIO_GUIDE_TEXT_SCAN_STEP_RESUME },
 	{ GUIDE_KEY_FRONT_DOWN, RADIO_GUIDE_TEXT_SCAN_REVERSE },
 	{ GUIDE_KEY_SCAN_STAR, RADIO_GUIDE_TEXT_SCAN_SKIP_PAUSED },
-	{ GUIDE_KEY_ANY_KEY, RADIO_GUIDE_TEXT_SCAN_STOP_ACTIVE }
+	{ GUIDE_KEY_ANY_KEY, RADIO_GUIDE_TEXT_SCAN_STOP_ACTIVE },
+	{ GUIDE_KEY_LONG_RED, RADIO_GUIDE_TEXT_EXIT }
 };
 
 static const guideLine_t dualWatchGuide[] =
@@ -584,14 +586,21 @@ static void radioGuideDraw(void)
 	displayRender();
 }
 
+void menuShortcutHelpSetVFOScanContext(void)
+{
+	guideOpenedFromVFOScan = true;
+}
+
 menuStatus_t menuShortcutHelp(uiEvent_t *ev, bool isFirstRun)
 {
 	if (isFirstRun)
 	{
 		int parentMenu = menuSystemGetPreviousMenuNumber();
+		bool openedFromVFOScan = guideOpenedFromVFOScan;
 		menuDataGlobal.numItems = 0;
 		guidePage = GUIDE_PAGE_MODES_LOCKS;
 		guideShowingIndex = true;
+		guideOpenedFromVFOScan = false;
 
 		if (parentMenu == UI_CHANNEL_MODE)
 		{
@@ -600,7 +609,7 @@ menuStatus_t menuShortcutHelp(uiEvent_t *ev, bool isFirstRun)
 		}
 		else if (parentMenu == UI_VFO_MODE)
 		{
-			guidePage = GUIDE_PAGE_VFO;
+			guidePage = (openedFromVFOScan ? GUIDE_PAGE_VFO_SCAN : GUIDE_PAGE_VFO);
 			guideShowingIndex = false;
 		}
 

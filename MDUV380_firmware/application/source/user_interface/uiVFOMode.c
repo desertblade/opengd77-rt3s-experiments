@@ -1187,6 +1187,18 @@ static void handleEvent(uiEvent_t *ev)
 		return;
 	}
 
+#if defined(PLATFORM_MDUV380)
+	// Keep VFO scan state intact while showing its context-sensitive guide page.
+	if ((ev->events & KEY_EVENT) && (uiDataGlobal.FreqEnter.index == 0) &&
+			KEYCHECK_LONGDOWN(ev->keys, KEY_GREEN) && (KEYCHECK_LONGDOWN_REPEAT(ev->keys, KEY_GREEN) == false) &&
+			uiVFOModeFrequencyScanningIsActiveAndEnabled(NULL, NULL))
+	{
+		menuShortcutHelpSetVFOScanContext();
+		menuSystemPushNewMenu(MENU_SHORTCUT_HELP);
+		return;
+	}
+#endif
+
 	if (uiDataGlobal.Scan.active && (ev->events & KEY_EVENT))
 	{
 		if (BUTTONCHECK_DOWN(ev, BUTTON_SK2) == 0)

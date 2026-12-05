@@ -647,6 +647,7 @@ destination filtering is enabled; **None** accepts any destination.
 | * while fully paused | Add the active frequency to the temporary nuisance list and resume |
 | Any key | Stop the active scan; the first press is consumed |
 | LONG DN when stopped | Exit setup and return to normal VFO mode |
+| LONG RED when stopped | Switch VFO A/B and leave the scan screen |
 
 Scan limits are stored separately for VFO A and VFO B. If either limit is
 unset, setup defaults to the current RX frequency through 1 MHz above it. If
@@ -673,10 +674,12 @@ fully confirmed signal pause and SK2 released. It is available only in normal
 VFO frequency-scan mode, not Dual Watch or Band Scope, and the temporary list
 clears when a new scan starts. SK2 alone allows the backlight. Any other key
 stops the scan and is consumed. While active, LONG DN is also a direction
-change; stop scanning first, then LONG DN exits setup. SK1+GREEN stops the scan
-and opens Quick Menu on release. If LONG # stopped the scan, press LONG # again
-to open Band Scope. Holding SK1+SK2 temporarily swaps the VFO's RX/TX
-frequencies while held; it does not reverse scan direction. PTT stops an active
+change; stop scanning first, then LONG DN exits setup. LONG RED also stops an
+active scan and is consumed; press it again to switch VFO A/B and leave the scan
+screen. SK1+GREEN stops the scan and opens Quick Menu on release. If LONG #
+stopped the scan, press LONG # again to open Band Scope. Holding SK1+SK2
+temporarily swaps the VFO's RX/TX frequencies while held; it does not reverse
+scan direction. PTT stops an active
 scan without starting TX on that same event. Release and press PTT again after
 it stops to transmit on the selected VFO's TX frequency; holding PTT through
 scan shutdown lets TX begin once the scan is inactive.
