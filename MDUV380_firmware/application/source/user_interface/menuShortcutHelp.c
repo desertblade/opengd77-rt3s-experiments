@@ -416,20 +416,42 @@ static void radioGuideClipQuickkeyDescription(char *description, size_t bufferSi
 		return;
 	}
 
-	// Menu descriptions end in an entry number. Preserve it when the title is too
-	// long to fit, so the user can still distinguish assigned menu entries.
-	size_t suffixStart = descriptionLength;
+	// Preserve menu entry/function suffixes when clipping a long localized title.
+	size_t digitEnd = descriptionLength;
+	if ((digitEnd > 0) && ((description[digitEnd - 1] == '<') || (description[digitEnd - 1] == '>')))
+	{
+		digitEnd--;
+		if ((digitEnd > 0) && (description[digitEnd - 1] == ' '))
+		{
+			digitEnd--;
+		}
+	}
+	size_t suffixStart = digitEnd;
 	while ((suffixStart > 0) && isdigit((unsigned char)description[suffixStart - 1]))
 	{
 		suffixStart--;
 	}
-	if ((suffixStart == descriptionLength) || (suffixStart == 0) || (description[suffixStart - 1] != ' '))
+	if ((suffixStart < digitEnd) && (suffixStart > 0) && (description[suffixStart - 1] == 'F') &&
+			(suffixStart > 1) && (description[suffixStart - 2] == ' '))
 	{
-		suffixStart = descriptionLength;
+		suffixStart -= 2;
+		size_t entryEnd = suffixStart;
+		while ((entryEnd > 0) && isdigit((unsigned char)description[entryEnd - 1]))
+		{
+			entryEnd--;
+		}
+		if ((entryEnd < suffixStart) && (entryEnd > 0) && (description[entryEnd - 1] == ' '))
+		{
+			suffixStart = entryEnd - 1;
+		}
+	}
+	else if ((suffixStart < digitEnd) && (suffixStart > 0) && (description[suffixStart - 1] == ' '))
+	{
+		suffixStart--;
 	}
 	else
 	{
-		suffixStart--;
+		suffixStart = descriptionLength;
 	}
 
 	size_t suffixLength = descriptionLength - suffixStart;

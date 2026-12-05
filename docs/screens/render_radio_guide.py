@@ -16,6 +16,10 @@ import render_screens as R
 
 SOURCE = os.path.join(ROOT, "MDUV380_firmware", "application", "source",
                       "user_interface", "menuShortcutHelp.c")
+QUICKKEYS_SOURCE = os.path.join(ROOT, "MDUV380_firmware", "application", "source",
+                                "user_interface", "menuQuickkeys.c")
+APPLICATION_MAIN = os.path.join(ROOT, "MDUV380_firmware", "application", "source",
+                                "applicationMain.c")
 MENU_SYSTEM = os.path.join(ROOT, "MDUV380_firmware", "application", "source",
                            "user_interface", "menuSystem.c")
 ENGLISH = os.path.join(ROOT, "MDUV380_firmware", "application", "include",
@@ -29,21 +33,6 @@ DISPLAY_HEADER = os.path.join(ROOT, "MDUV380_firmware", "application", "include"
 GLOBALS_HEADER = os.path.join(ROOT, "MDUV380_firmware", "application", "include",
                               "user_interface", "uiGlobals.h")
 README = os.path.join(ROOT, "README.md")
-
-# These values are illustrative codeplug assignments for the QuickKeys image.
-# They cover an empty slot, contact, zone, menu entry, and several actions.
-SAMPLE_QUICKKEYS = [
-    "None",
-    "N0CALL",
-    "North America",
-    "Contacts 2",
-    "Send beacon",
-    "Band scope",
-    "Tune to peak",
-    "Day/night",
-    "APRS RX on/off",
-    "Radio check",
-]
 
 THEMES = {
     "day": (R.DARK, True),
@@ -203,6 +192,31 @@ def parse_guide_strings(path):
     return values
 
 
+def parse_language_member(path, member):
+    raw = open(path, "rb").read()
+    pattern = (rb"^\s*\." + re.escape(member.encode("ascii")) +
+               rb"\s*=\s*\"((?:\\.|[^\"\\])*)\"")
+    match = require_match(pattern, raw, f"language member {member}", re.M)
+    return c_string_bytes(match.group(1), path, member).decode("latin-1")
+
+
+def build_sample_quickkeys(guide):
+    # Sample values model real quickkeyDescribe() output while keeping the
+    # screenshot independent of a user's personal codeplug.
+    return [
+        parse_language_member(ENGLISH, "none"),
+        "N0CALL-123456789",               # 16-character contact name
+        "North America 01",               # 16-character zone name
+        parse_language_member(ENGLISH, "contacts") + " 2",  # menu entry ID
+        guide["SEND_BEACON"].decode("latin-1"),
+        guide["BAND_SCOPE"].decode("latin-1"),
+        guide["SCOPE_PEAK"].decode("latin-1"),
+        guide["SOS_TWICE"].decode("latin-1"),
+        parse_language_member(ENGLISH, "display_options") + " 2 >",  # entry + FUNC_RIGHT
+        guide["DMR_SMS"].decode("latin-1"),
+    ]
+
+
 def parse_radio_guide_title(path):
     raw = open(path, "rb").read()
     match = require_match(rb"\.radio_guide\s*=\s*\"((?:\\.|[^\"\\])*)\"", raw,
@@ -286,6 +300,7 @@ def read_pages(source):
         raise RuntimeError("RADIO_GUIDE_TEXT_COUNT is missing")
     text_ids = set(text_enum) - {"COUNT"}
     guide = parse_guide_strings(ENGLISH)
+    sample_quickkeys = build_sample_quickkeys(guide)
     if set(guide) != text_ids:
         raise RuntimeError(
             f"English guide string mismatch; missing={sorted(text_ids - set(guide))}, "
@@ -329,10 +344,10 @@ def read_pages(source):
             raise RuntimeError(
                 f"page {index + 1} title RADIO_GUIDE_TEXT_{title_id} is missing from English")
         if dynamic == "true":
-            if rows_name != "NULL" or fixed_count is None or int(fixed_count) != len(SAMPLE_QUICKKEYS):
+            if rows_name != "NULL" or fixed_count is None or int(fixed_count) != len(sample_quickkeys):
                 raise RuntimeError(f"dynamic QuickKeys page definition is inconsistent at {title_id}")
             rows = [(f"SK2+{slot}", description, None)
-                    for slot, description in enumerate(SAMPLE_QUICKKEYS)]
+                    for slot, description in enumerate(sample_quickkeys)]
             pages.append({"title_id": title_id, "title": guide[title_id].decode("latin-1"),
                           "rows": rows, "quickkeys": True})
             continue
@@ -458,14 +473,28 @@ def parse_languages(layout, guide, pages):
 def clip_quickkey_description(description, maximum):
     if len(description) <= maximum:
         return description
-    suffix_start = len(description)
+    description_length = len(description)
+    digit_end = description_length
+    if description.endswith(("<", ">")):
+        digit_end -= 1
+        if digit_end > 0 and description[digit_end - 1] == " ":
+            digit_end -= 1
+    suffix_start = digit_end
     while suffix_start > 0 and description[suffix_start - 1].isdigit():
         suffix_start -= 1
-    if (suffix_start == len(description) or suffix_start == 0
-            or description[suffix_start - 1] != " "):
-        suffix_start = len(description)
-    else:
+    if (suffix_start < digit_end and suffix_start > 0
+            and description[suffix_start - 1] == "F"
+            and suffix_start > 1 and description[suffix_start - 2] == " "):
+        suffix_start -= 2
+        entry_end = suffix_start
+        while entry_end > 0 and description[entry_end - 1].isdigit():
+            entry_end -= 1
+        if entry_end < suffix_start and entry_end > 0 and description[entry_end - 1] == " ":
+            suffix_start = entry_end - 1
+    elif suffix_start < digit_end and suffix_start > 0 and description[suffix_start - 1] == " ":
         suffix_start -= 1
+    else:
+        suffix_start = description_length
     suffix = description[suffix_start:]
     if suffix and len(suffix) + 3 <= maximum:
         prefix_length = maximum - len(suffix) - 3
@@ -497,6 +526,40 @@ def validate_navigation(source, page_count):
         raise RuntimeError("Radio Guide page-index assertion is missing")
     if page_count != len(parse_enum_names(source, r"enum", r";", "GUIDE_PAGE_")):
         raise RuntimeError("Radio Guide page count does not match its page enum")
+
+
+def validate_quickkey_integration(source):
+    draw_function = require_match(
+        r"static void\s+radioGuideDraw\(void\)\s*\{(.*?)\n\}",
+        source, "radioGuideDraw()", re.S).group(1)
+    if not re.search(r"quickkeyGetSlotDescription\(row,\s*description,\s*sizeof\(description\)\)",
+                     draw_function):
+        raise RuntimeError("QuickKeys guide no longer uses the shared slot description")
+    if re.search(r"quickkeyActionExecute|codeplugSetQuickkeyFunctionID|saveQuickkeyMenuIndex|saveQuickkeyContactIndex",
+                 source):
+        raise RuntimeError("QuickKeys guide must remain read-only")
+
+    quickkeys = read_text(QUICKKEYS_SOURCE)
+    slot_description = require_match(
+        r"void\s+quickkeyGetSlotDescription\(uint8_t\s+slot,\s*char\s*\*buffer,\s*uint8_t\s+bufferLength\)\s*\{(.*?)\n\}",
+        quickkeys, "quickkeyGetSlotDescription()", re.S).group(1)
+    if not re.search(r"quickkeyDescribe\(codeplugGetQuickkeyFunctionID\('0'\s*\+\s*slot\)",
+                     slot_description):
+        raise RuntimeError("QuickKeys guide description no longer reads the saved codeplug slot")
+
+    slot_logic = quickkeys.split("// Slot description", 1)[-1].split("// Choice cycling", 1)[0]
+    for required in ("QUICKKEY_IS_ACTION", "codeplugContactGetDataForIndex",
+                     "codeplugZoneGetDataForNumber", "QUICKKEY_ENTRYID",
+                     "QUICKKEY_FUNCTIONID", "quickkeyMenuTitle", "currentLanguage->none"):
+        if required not in slot_logic:
+            raise RuntimeError(f"QuickKeys descriptions are missing {required}")
+
+    application_main = read_text(APPLICATION_MAIN)
+    if not re.search(
+            r"KEYCHECK_SHORTUP_NUMBER\(keys\).*?BUTTON_SK2.*?currentMenu\s*==\s*UI_VFO_MODE.*?"
+            r"currentMenu\s*==\s*UI_CHANNEL_MODE",
+            application_main, re.S):
+        raise RuntimeError("QuickKey execution is no longer limited to Channel and VFO screens")
 
 
 def validate_layout(layout, pages, languages):
@@ -571,6 +634,10 @@ def validate_layout(layout, pages, languages):
             raise RuntimeError("QuickKeys clipping check exceeded its description column")
     if not clip_quickkey_description("International Contacts 12", quickkey_limit).endswith("12"):
         raise RuntimeError("QuickKeys clipping no longer preserves menu-entry numbers")
+    if not clip_quickkey_description("Long localized menu 12 >", quickkey_limit).endswith("12 >"):
+        raise RuntimeError("QuickKeys clipping no longer preserves menu entry and direction")
+    if not clip_quickkey_description("Long localized menu 12 F17", quickkey_limit).endswith("12 F17"):
+        raise RuntimeError("QuickKeys clipping no longer preserves menu entry and function IDs")
 
     readme = read_text(README)
     linked_images = set(re.findall(r"docs/screens/(radio_guide_[a-z_]+\.png)", readme))
@@ -698,6 +765,7 @@ def run(check_only=False, theme="day", output_dir=HERE):
     pages.insert(0, build_topic_index(source, pages))
     languages = parse_languages(layout, guide, pages)
     validate_navigation(source, topic_count)
+    validate_quickkey_integration(source)
     validate_layout(layout, pages, languages)
 
     # Exercise all firmware theme paths with every page, including the classic

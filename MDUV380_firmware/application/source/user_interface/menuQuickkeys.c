@@ -374,6 +374,11 @@ static void quickkeyDescribe(uint16_t value, char *buf, size_t bufLen)
 			codeplugUtilConvertBufToString(zone.name, nameBuf, 16);
 			snprintf(buf, bufLen, "%s", nameBuf);
 		}
+		else if (zoneEntry > 0)
+		{
+			// Preserve the stored zone number when its codeplug entry is no longer available.
+			snprintf(buf, bufLen, "%s %d", currentLanguage->zones, zoneEntry);
+		}
 		else
 		{
 			snprintf(buf, bufLen, "%s", currentLanguage->zones);
@@ -383,14 +388,32 @@ static void quickkeyDescribe(uint16_t value, char *buf, size_t bufLen)
 
 	const char *title = quickkeyMenuTitle(menuId);
 	int entry = QUICKKEY_ENTRYID(value);
+	int function = QUICKKEY_FUNCTIONID(value);
+	char fallbackTitle[LANGUAGE_TEXTS_LENGTH + 8];
 
 	if (title == NULL)
 	{
-		snprintf(buf, bufLen, "%s %d", currentLanguage->menu, menuId);
+		snprintf(fallbackTitle, sizeof(fallbackTitle), "%s %d", currentLanguage->menu, menuId);
+		title = fallbackTitle;
 	}
-	else if ((entry != 0) || (QUICKKEY_FUNCTIONID(value) != 0))
+
+	if ((entry != 0) || (function != 0))
 	{
-		snprintf(buf, bufLen, "%s %d", title, (entry + 1));
+		int entryNumber = (entry + 1);
+		if ((function == FUNC_LEFT) || (function == FUNC_RIGHT))
+		{
+			// The editor stores left/right as a function ID for option assignments.
+			snprintf(buf, bufLen, "%s %d %c", title, entryNumber, ((function == FUNC_RIGHT) ? '>' : '<'));
+		}
+		else if (function != 0)
+		{
+			// Retain an unfamiliar function ID for diagnosis instead of hiding it.
+			snprintf(buf, bufLen, "%s %d F%d", title, entryNumber, function);
+		}
+		else
+		{
+			snprintf(buf, bufLen, "%s %d", title, entryNumber);
+		}
 	}
 	else
 	{
