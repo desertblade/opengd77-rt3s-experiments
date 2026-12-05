@@ -426,9 +426,10 @@ series, `--bgr` if red and blue are swapped).
 
 ### Radio guide — *Options → Radio guide*
 
-The RT3S radio guide follows the selected radio language and covers general
-radio shortcuts, side-key actions, band-scope controls, and Channel and VFO
-shortcuts. Its **QuickKeys** page lists the radio's current SK2+digit
+The RT3S radio guide follows the selected radio language and covers Channel
+and VFO shortcuts, modes and locks, channel and VFO scanning, side-key actions,
+band-scope controls, and QuickKeys. The scan controls use separate Channel Scan
+and VFO Scan pages. The **QuickKeys** page lists the radio's current SK2+digit
 assignments.
 From Channel, or from VFO when no frequency entry is active, hold **GREEN** to
 open the matching shortcuts page directly. In the guide, **▲ / ▼** move
@@ -436,7 +437,7 @@ between pages, and **GREEN** or **RED** exits. The following tables follow the
 on-radio pages; notes below explain state-dependent behavior and extra VFO
 tuning controls:
 
-| Options entry | Modes & locks |
+| Options entry | Modes & Locks |
 |---|---|
 | ![Radio guide in Options](docs/screens/menu_options_guide.png) | ![Modes and locks guide page](docs/screens/radio_guide_modes_locks.png) |
 
@@ -444,15 +445,22 @@ tuning controls:
 |---|---|
 | ![Channel shortcuts guide page](docs/screens/radio_guide_channel.png) | ![VFO shortcuts guide page](docs/screens/radio_guide_vfo.png) |
 
-| Side keys | QuickKeys |
+| Channel Scan | VFO Scan |
+|---|---|
+| ![Channel scan guide page](docs/screens/radio_guide_channel_scan.png) | ![VFO scan guide page](docs/screens/radio_guide_vfo_scan.png) |
+
+| Side Keys | QuickKeys |
 |---|---|
 | ![Side keys guide page](docs/screens/radio_guide_sidekeys.png) | ![QuickKeys guide page](docs/screens/radio_guide_quickkeys.png) |
 
 The QuickKeys screenshot uses sample values; the radio page displays the
 assignments stored in the current codeplug.
 
-`docs/screens/render_radio_guide.py` regenerates the five guide-page images
-from the guide layout in `menuShortcutHelp.c` and the English language table.
+The page order is Channel shortcuts, VFO shortcuts, Modes & Locks, Channel
+Scan, VFO Scan, Side Keys, and QuickKeys. **Options → Radio guide** opens on
+Modes & Locks; holding GREEN from Channel or VFO still opens that screen's
+shortcut page. `docs/screens/render_radio_guide.py` regenerates the seven
+guide-page images from `menuShortcutHelp.c` and the English language table.
 
 **Channel screen**
 
@@ -472,15 +480,13 @@ UP/DN changes a DMR contact only when the selected RX Group has multiple
 contacts. With a manual talkgroup override or private call active, the first
 UP/DN press clears it and restores the configured contact without advancing
 the RX Group index. With no usable RX Group, UP/DN cannot select another
-contact; it still clears an active override. While scanning, UP/DN follows the
-scan handler instead of changing squelch or contacts. Holding SK2 while
-pressing UP/DN adjusts transmit power. In normal operation, SK1+digit and
+contact; it still clears an active override. In normal operation, holding SK2
+while pressing UP/DN adjusts transmit power. During a scan, those keys follow
+the scan controls on the Channel Scan or VFO Scan page. SK1+digit and
 SK2+digit shortcuts take precedence over channel-number entry. GREEN confirms
 an entered number; without one, GREEN opens the main menu and SK2+GREEN opens
 channel details. RED cancels a pending channel number; SK1+RED changes the
 theme, and SK2+RED can restore the previous talkgroup after a private call.
-Other shortcuts are intercepted while scanning; stop the scan and press them
-again.
 
 **VFO screen**
 
@@ -502,8 +508,8 @@ again.
 
 A valid eight-digit frequency applies as soon as the last digit is entered.
 GREEN completes a shorter entry with trailing zeroes and confirms it; an
-out-of-band frequency is rejected. In scan mode, GREEN completes the current
-six-digit scan boundary. RED cancels a pending frequency entry; SK1+RED changes
+out-of-band frequency is rejected. For lower and upper scan limits, see the
+VFO Scan section below. RED cancels a pending frequency entry; SK1+RED changes
 the theme, SK2+RED can restore the previous talkgroup after a private call, and
 long RED switches between VFO A and VFO B. With no frequency entry, GREEN
 opens the main menu (or SK2+GREEN opens channel details). In normal VFO mode,
@@ -511,9 +517,9 @@ UP/DN also adjusts FM squelch or cycles DMR RX Group contacts. Cycling needs
 multiple group contacts; with an assigned group and a manual override, the
 first press clears the override without advancing the group index. With no RX
 Group, VFO UP/DN does not cycle contacts and does not clear `overrideTG` (it
-clears the private-call state). During scanning, UP/DN follows scan controls;
-in band scope, UP/DN adjusts gain and SK2 changes the noise floor. Other
-shortcuts stop the scan first; press them again after it stops.
+clears the private-call state). During a scan, UP/DN follows the scan page's
+state-dependent controls; in band scope, UP/DN adjusts gain and SK2 changes
+the noise floor.
 
 **Modes & locks**
 
@@ -521,13 +527,103 @@ shortcuts stop the scan first; press them again after it stops.
 |---|---|
 | GREEN | open the main menu |
 | hold GREEN | open the current screen’s shortcut guide |
-| LONG UP | start scanning |
 | LONG 0 | mute / unmute audio |
 | * FM | switch between FM and FMN bandwidth |
 | * DMR | toggle timeslot 1 / 2 |
 | LONG * | clear the manual timeslot override in DMR |
 | MENU * | lock the keypad; press SK2+* to unlock |
 | MENU # | toggle the PTT lock |
+
+**Channel Scan**
+
+| Key | Action |
+|---|---|
+| LONG UP (release SK2) | Start scanning the current zone |
+| UP or clockwise KNOB | While paused, advance one channel in the scan direction and continue |
+| DN | Reverse direction while the scan is moving; while paused, stop the scan |
+| * | Add the paused channel to the temporary nuisance-skip list and resume |
+| Other key | Stop scanning; the first press is consumed, so press again for its normal action |
+| SK2 alone | Allow the backlight without stopping the scan |
+| SK2+UP | Stop the scan instead of manually advancing |
+| SK1 while paused | Show the current channel details while held |
+
+LONG UP starts Channel scanning immediately when the current zone has at least
+two enabled channels. Entries marked Zone Skip, or All Channels Skip in the
+All Channels zone, are omitted. The scanner starts in the forward direction.
+UP and clockwise KNOB manually advance only while the scan is paused or in its
+short signal-check pause; while it is moving, they leave the automatic scan
+running. DN reverses direction only while it is moving. If it is paused on a
+signal, DN stops the scan instead of reversing it. The `*` nuisance skip works
+only after a signal has reached the full paused state, with SK2 released; the
+list is cleared when a new scan starts.
+
+The Scan Pause setting controls a received signal: **Stop** ends scanning,
+**Pause** waits for the configured delay and resumes, and **Hold** stays paused
+until you advance or stop it. Release SK2 for UP, DN, and `*`; holding SK2
+with one of those keys stops the scan instead of running its scan action. SK2
+alone allows backlight. In DMR, channel scanning loads each channel's
+configured RX Group and uses the current channel-mode contact index when valid;
+an out-of-range index resets to zero, and a channel without a usable RX Group
+uses its configured contact. The scanner does not cycle every contact in each
+group. A manual talkgroup override remains active while scanning and can limit
+which DMR traffic is accepted when destination filtering is enabled; the
+**None** filter accepts any destination. Channel skip flags and the scan pause
+setting still apply.
+
+**VFO Scan**
+
+| Key | Action |
+|---|---|
+| LONG UP from normal VFO | Enter scan setup; scanning has not started yet |
+| NUMBERS in scan setup | Enter six digits for the lower limit, then six for the upper |
+| GREEN during a partial limit | Fill the rest of that six-digit limit with zeros; completing both limits saves them |
+| LONG UP in scan setup | Start or resume the frequency scan |
+| UP or clockwise KNOB | Step one frequency in the scan direction and resume scanning |
+| DN | Reverse scan direction, including while paused |
+| * | Add the paused frequency to the temporary nuisance-skip list and resume |
+| Other key | Stop the active scan; the first press is consumed |
+| LONG DN when stopped | Exit scan setup and return to normal VFO mode |
+| SK2 alone | Allow the backlight without stopping the scan |
+| SK2+UP | Stop the scan instead of stepping forward |
+
+If either VFO scan limit is unset, scan setup defaults to the current RX
+frequency through 1 MHz above it. If that upper limit would leave the current
+band, the firmware uses the next configured band's minimum frequency, wrapping
+from the last band to the first; near the last band's upper edge this can create
+a very wide interval. Saved limits are per VFO. The six-digit format is MHz
+with three decimal digits (for example,
+`145000` is 145.000 MHz). GREEN pads a partial current limit with trailing
+zeroes; after the twelfth digit, the firmware validates and stores both limits.
+It sorts reversed endpoints, widens a range narrower than one tuning step, and
+rejects endpoints outside supported bands. Starting a scan moves to the lower
+limit only when the current frequency is outside the saved range.
+
+While VFO scanning is active, DN always reverses direction; even LONG DN is
+handled as a direction change until the scan has stopped. Other keypresses stop
+the scan without performing their usual action. The Orange press stops the
+scan and opens Quick Menu on release; close that menu before using LONG DN to
+exit scan setup. If LONG # was used to stop the scan, press it again to open
+band scope.
+The `*` nuisance skip works only on a fully paused signal and
+only in normal VFO frequency-scan mode; it does not apply to Dual Watch or the
+band-scope sweep. The Scan Pause setting has the same Stop / Pause / Hold
+behavior as Channel scanning. Release SK2 for UP, DN, and `*`; holding SK2
+with one of those keys stops the scan instead of running its scan action. SK2
+alone allows backlight. Holding SK1+SK2 temporarily swaps the VFO's RX/TX
+frequencies while held; this does not reverse scan direction.
+
+In DMR VFO scan, frequency steps keep the VFO's configured contact and RX
+Group selection; scanning does not cycle the group's contacts. A manual
+talkgroup override also remains set. The DMR destination-filter setting
+controls whether that selection limits received calls; **None** accepts any
+destination.
+
+Dual Watch is a separate VFO Quick Menu action. Open the VFO Quick Menu with
+the Orange button, highlight **Dual Watch**, and press GREEN to alternate
+between VFO A and B. While Dual Watch is active, UP/DN and other keypad keys
+stop it; direction reversal and nuisance-frequency deletion are unavailable.
+If a scan is active, an Orange press stops it and opens Quick Menu when the key
+is released.
 
 **Side keys**
 

@@ -19,6 +19,8 @@ OUT_NAMES = {
     'CHANNEL_TITLE': 'radio_guide_channel.png',
     'VFO_TITLE': 'radio_guide_vfo.png',
     'MODES_LOCKS_TITLE': 'radio_guide_modes_locks.png',
+    'CHANNEL_SCAN_TITLE': 'radio_guide_channel_scan.png',
+    'VFO_SCAN_TITLE': 'radio_guide_vfo_scan.png',
     'SIDE_KEYS_TITLE': 'radio_guide_sidekeys.png',
     'QUICKKEYS_TITLE': 'radio_guide_quickkeys.png',
 }
@@ -72,6 +74,15 @@ FIXED_KEYS = {
     'MODE': 'MODE',
     'MENU': 'MENU',
     'KNOB': 'KNOB',
+    'LONG_FRONT_DOWN': 'LONG DN',
+    'SCAN_UP_KNOB': 'UP/KNOB',
+    'FRONT_DOWN': 'DN',
+    'SCAN_STAR': '*',
+    'OTHER': 'OTHER',
+    'SK2_UP': 'SK2+UP',
+    'SK2': 'SK2',
+    'SCAN_SIGNAL': 'SIGNAL',
+    'SK1_HOLD': 'HOLD SK1',
 }
 
 
@@ -119,6 +130,14 @@ def read_pages():
 
     if len(pages) != len(OUT_NAMES):
         raise RuntimeError(f'expected {len(OUT_NAMES)} pages, found {len(pages)}')
+    for title, rows, _ in pages:
+        if len(rows) > 11:
+            raise RuntimeError(f'{title} has {len(rows)} rows; maximum is 11')
+        for key, description in rows:
+            if key not in ('SECTION_HEADER', 'BLANK') and len(key) > 10:
+                raise RuntimeError(f'{title} key label is too wide: {key}')
+            if len(description) > 16:
+                raise RuntimeError(f'{title} description is too wide: {description}')
     return pages, guide
 
 
