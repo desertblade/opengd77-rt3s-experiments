@@ -455,6 +455,8 @@ open the guide through Options when needed.
 |---|---|
 | ![Radio guide in Options](docs/screens/menu_options_guide.png) | ![Radio Guide topic index](docs/screens/radio_guide_index.png) |
 
+Night-theme index example: ![Radio Guide index in the night theme](docs/screens/radio_guide_index_night.png)
+
 | Channel | VFO |
 |---|---|
 | ![Channel guide page](docs/screens/radio_guide_channel.png) | ![VFO guide page](docs/screens/radio_guide_vfo.png) |

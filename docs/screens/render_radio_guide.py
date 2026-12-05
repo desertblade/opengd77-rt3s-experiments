@@ -642,10 +642,11 @@ def validate_layout(layout, pages, languages):
     readme = read_text(README)
     linked_images = set(re.findall(r"docs/screens/(radio_guide_[a-z_]+\.png)", readme))
     generated_images = {output_name(page["title_id"]) for page in pages}
-    if linked_images != generated_images:
+    theme_images = {"radio_guide_index_night.png"}
+    if linked_images != (generated_images | theme_images):
         raise RuntimeError(f"README Radio Guide screenshot inventory mismatch; "
-                           f"missing links={sorted(generated_images - linked_images)}, "
-                           f"unexpected links={sorted(linked_images - generated_images)}")
+                           f"missing links={sorted((generated_images | theme_images) - linked_images)}, "
+                           f"unexpected links={sorted(linked_images - (generated_images | theme_images))}")
     if not languages:
         raise RuntimeError("language completeness validation did not inspect any tables")
 
@@ -782,14 +783,25 @@ def run(check_only=False, theme="day", output_dir=HERE):
             if (width, height) != (expected_width, expected_height) or pixels != expected:
                 raise RuntimeError(
                     f"stale screenshot {os.path.basename(path)}; rerun render_radio_guide.py")
+        night_path = os.path.join(HERE, "radio_guide_index_night.png")
+        width, height, pixels = read_png_pixels(night_path)
+        expected_width = layout["width"] * R.SCALE
+        expected_height = layout["height"] * R.SCALE
+        expected = pixel_bytes(theme_previews[("TOPIC_INDEX", "night")], R.SCALE)
+        if (width, height) != (expected_width, expected_height) or pixels != expected:
+            raise RuntimeError(
+                "stale screenshot radio_guide_index_night.png; rerun render_radio_guide.py")
         print(f"validated the index and {topic_count} topic pages, {len(languages)} language tables, "
-              f"{len(THEMES)} theme layouts, and all README screenshots")
+              f"{len(THEMES)} theme layouts, day/night samples, and all README screenshots")
         return
 
     os.makedirs(output_dir, exist_ok=True)
     for page in pages:
         screen = theme_previews[(page["title_id"], theme)]
         screen.png(os.path.join(output_dir, output_name(page["title_id"])))
+    if os.path.abspath(output_dir) == os.path.abspath(HERE):
+        theme_previews[("TOPIC_INDEX", "night")].png(
+            os.path.join(output_dir, "radio_guide_index_night.png"))
     print(f"rendered the index and {topic_count} topic pages with {theme} theme")
 
 
