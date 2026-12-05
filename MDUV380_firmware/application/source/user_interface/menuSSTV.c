@@ -2,7 +2,7 @@
  * Fork: SSTV picture receive screen (main menu > SSTV), by Marcin SP7TQ.
  *
  * Open it on an FM channel / VFO, or step through the presets with UP / DOWN
- * (the channel / VFO, ISS 145.800, 437.800; RX only, the channel itself is not
+ * (the channel / VFO, ISS 145.800, 437.800, ISS 437.550; RX only, the channel itself is not
  * changed). Opened from a satellite (satellite screen, '9') it keeps the
  * Doppler retune of that satellite running.
  * The RX audio goes to the SSTV decoder (functions/sstvRx.c), the mode comes
@@ -59,6 +59,7 @@ static const struct
 	{ 0U,        NULL  },  // channel / VFO
 	{ 14580000U, "ISS" },  // ISS SSTV events, 2 m
 	{ 43780000U, NULL  },  // ISS 70 cm downlink (cross band repeater, some SSTV events)
+	{ 43755000U, "ISS" },  // ISS SSTV on 70 cm (issue #46; '4' on the satellite screen with the Doppler retune)
 };
 #define SSTV_NUM_PRESETS  (sizeof(SSTV_PRESETS) / sizeof(SSTV_PRESETS[0]))
 

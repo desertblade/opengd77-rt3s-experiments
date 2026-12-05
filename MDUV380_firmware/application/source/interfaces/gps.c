@@ -339,7 +339,8 @@ static
 #endif
 void gpsProcessChar(uint8_t rxchar)
 {
-	if ((rxchar != '\r') && (gpsRxData.charPosition < GPS_LINE_LENGTH))
+	// Keep the last byte for the NULL terminator: an overlong (garbage) line must not write past data[]
+	if ((rxchar != '\r') && (gpsRxData.charPosition < (GPS_LINE_LENGTH - 1U)))
 	{
 		if (rxchar >= '!') // Ignore '\n'
 		{
@@ -835,7 +836,12 @@ void gpsTick(void)
 		lineLength = strlen(gpsLine);
 #else // USE_DUMMY_GPS_DATA
 
-	if (gpsRxData.linesCount > 0U)
+	// A complete line is waiting when the reading index is behind the one the receive interrupt fills.
+	// Pending lines are not counted with linesCount any more: a decrement here racing the interrupt's
+	// increment, or more than 255 unread lines, could leave the reader on the line still being received,
+	// then every sentence was dropped until the GPS was restarted (issue #50).
+	// linesCount now only tells that some data has been received (baud rate detection).
+	if (gpsBufferIndexProcessing != gpsRxData.bufferIndex)
 	{
 #if defined(STM32F405xx)
 		if (detectingBaudRate)
@@ -854,7 +860,6 @@ void gpsTick(void)
 
 		lineLength = gpsRxData.rxBuffers[gpsBufferIndexProcessing].length;
 		memcpy(gpsLine, (uint8_t *)&gpsRxData.rxBuffers[gpsBufferIndexProcessing].data[0], (lineLength + 1));
-		gpsRxData.linesCount--;
 		gpsBufferIndexProcessing = (gpsBufferIndexProcessing + 1) % GPS_RX_BUFFERS_MAX;
 
 #endif // USE_DUMMY_GPS_DATA
@@ -1007,15 +1012,22 @@ void gpsTick(void)
 					gpsData.LongitudeHiRes = -gpsData.LongitudeHiRes;
 				}
 
-				if (((currentMenu != UI_TX_SCREEN) && (currentMenu != MENU_SATELLITE)) &&
-						((nonVolatileSettings.location.lat != gpsData.Latitude) || (nonVolatileSettings.location.lon != gpsData.Longitude)))
+				if ((currentMenu != UI_TX_SCREEN) && (currentMenu != MENU_SATELLITE))
 				{
-					settingsSet(nonVolatileSettings.location.lat, gpsData.Latitude);
-					settingsSet(nonVolatileSettings.location.lon, gpsData.Longitude);
+					if ((nonVolatileSettings.location.lat != gpsData.Latitude) || (nonVolatileSettings.location.lon != gpsData.Longitude))
+					{
+						settingsSet(nonVolatileSettings.location.lat, gpsData.Latitude);
+						settingsSet(nonVolatileSettings.location.lon, gpsData.Longitude);
 
-					menuSatelliteScreenClearPredictions(false);
+						menuSatelliteScreenClearPredictions(false);
 
-					gpsData.Status |= (GPS_STATUS_POSITION_UPDATED | GPS_STATUS_HAS_POSITION);
+						gpsData.Status |= (GPS_STATUS_POSITION_UPDATED | GPS_STATUS_HAS_POSITION);
+					}
+					else if ((gpsData.Status & GPS_STATUS_HAS_POSITION) == 0)
+					{
+						// Fix regained where the last one was stored: still a valid position
+						gpsData.Status |= (GPS_STATUS_POSITION_UPDATED | GPS_STATUS_HAS_POSITION);
+					}
 				}
 
 				getParam(gpsLine, line, 8, 20);

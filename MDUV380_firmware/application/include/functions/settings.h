@@ -144,6 +144,8 @@ typedef enum
 	BIT_UI_EMCOM_CONTRAST           = (SETTINGS_BITS_BANK_0 | (1 << 10)), // Fork: EMCOM contrast style (was unused)
 #if defined(PLATFORM_MD9600)
 	BIT_SPEAKER_CLICK_SUPPRESS      = (SETTINGS_BITS_BANK_0 | (1 << 11)),
+#elif defined(HAS_SOFT_VOLUME)
+	BIT_VOLUME_LOCK_OFF             = (SETTINGS_BITS_BANK_0 | (1 << 11)), // Fork: the keypad lock leaves the volume knob working (bit unused without the MD-9600 click suppress), issue #53
 #endif
 	BIT_DMR_CRC_IGNORED             = (SETTINGS_BITS_BANK_0 | (1 << 12)),
 	BIT_APO_WITH_RF                 = (SETTINGS_BITS_BANK_0 | (1 << 13)),

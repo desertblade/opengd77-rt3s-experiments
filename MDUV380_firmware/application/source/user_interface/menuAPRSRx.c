@@ -31,7 +31,8 @@
 // '*' raw: full TNC2 text + hex dump), stations (distance / bearing / age),
 // radar (north up, own position in the centre) and APRS messages (the DTMF / CW / STQC
 // decoders: menuDecoders.c, SSTV: menuSSTV.c). '0' clears the current view. GREEN on a message / station:
-// reply / new message (canned texts, editable in Options > APRS, or a text typed on the keypad);
+// reply / new message (canned texts, editable in Options > APRS, or a text typed on the keypad;
+// GREEN sends a canned text as it is, RIGHT edits it first);
 // '1': new message to a callsign typed on the keypad; '*' on a station: GPS waypoint, long '*': also
 // saved in the waypoint list (fieldData.h) under the callsign.
 #define APRS_MON_REDRAW_MS      1000U
@@ -1166,10 +1167,11 @@ static void aprsMonDrawReply(void)
 		aprsMonPrintRow((APRS_MON_LIST_Y + ((r + 1) * FONT_SIZE_1_HEIGHT) + 2), line, "", (i == aprsMonReplyIndex));
 	}
 
-	aprsMonFooter("GRN SEND  * TO  RED BACK", NULL, THEME_ITEM_FG_DEFAULT);
+	aprsMonFooter("GRN SEND >EDIT *TO RED", NULL, THEME_ITEM_FG_DEFAULT);
 }
 
-static void aprsMonEditStart(aprsMonEdit_t stage)
+// 'text': the text the editor starts with (a canned reply to edit, issue #44), NULL: empty
+static void aprsMonEditStart(aprsMonEdit_t stage, const char *text)
 {
 	aprsMonEditStage = stage;
 	if (stage == APRS_MON_EDIT_TO)
@@ -1179,14 +1181,19 @@ static void aprsMonEditStart(aprsMonEdit_t stage)
 	}
 	else
 	{
-		aprsMonText[0] = 0;
+		snprintf(aprsMonText, (APRS_TEXT_MSG_MAX + 1), "%s", ((text != NULL) ? text : ""));
 		uiTextEditStart(aprsMonText, APRS_TEXT_MSG_MAX, false);
 	}
 }
 
+// Back to the messages (the new one on top, '?' until the ACK comes) with a notification, as DMR SMS does
 static void aprsMonSend(const char *text)
 {
+	char buf[SCREEN_LINE_BUFFER_SIZE];
+
 	aprsRxSendMessage(aprsMonReplyTo, text);
+	snprintf(buf, sizeof(buf), "Sending to\n%s", aprsMonReplyTo);
+	uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 1500U, buf, false);
 	aprsMonReplyActive = false;
 	aprsMonEditStage = APRS_MON_EDIT_NONE;
 	aprsMonView = APRS_MON_VIEW_MESSAGES;
@@ -1291,10 +1298,23 @@ static void aprsMonDraw(void)
 
 	aprsRxGetStatus(&st);
 
-	displayClearBuf();
-	menuDisplayTitle(aprsMonReplyActive ? "APRS message" : (aprsMonRawView ? "APRS raw" : titles[aprsMonView]));
+	uint32_t unread = aprsRxMessageUnreadCount();
+	const char *title = (aprsMonReplyActive ? "APRS message" : (aprsMonRawView ? "APRS raw" : titles[aprsMonView]));
 
-	// Status strip: state chip, audio level, frames OK / errors, unread messages or dBm
+	displayClearBuf();
+#if defined(HAS_EMCOM_UI)
+	if (emcomStyleEnabled() == false)
+#endif
+	{
+		// Classic style: the title is centred, the MSG field on the right needs the room of "APRS "
+		if ((unread != 0) && (aprsMonRawView == false))
+		{
+			title += 5;
+		}
+	}
+	menuDisplayTitle(title);
+
+	// Status strip: state chip, audio level, frames OK / errors, the RX frequency (issue #45)
 	int16_t sy = (MENU_HEADER_HEIGHT + 2);
 	int16_t x = 2;
 
@@ -1324,11 +1344,26 @@ static void aprsMonDraw(void)
 		x += 26;
 	}
 
-	displayThemeApply(THEME_ITEM_FG_HEADER_TEXT, THEME_ITEM_BG_HEADER_TEXT);
+	// "144.800" (42 px): the frequency the decoder listens on, right aligned
+	uint32_t freq = currentChannelData->rxFreq; // 10 Hz units
+	snprintf(line, sizeof(line), "%u.%03u", (unsigned)(freq / 100000U), (unsigned)((freq % 100000U) / 100U));
+	int16_t freqX = (int16_t)(DISPLAY_SIZE_X - 2 - (int16_t)(strlen(line) * 6));
+	displayThemeApply(THEME_ITEM_FG_RX_FREQ, THEME_ITEM_BG_HEADER_TEXT);
+	displayPrintCore(freqX, sy, line, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+
 	snprintf(line, sizeof(line), "OK%u E%u", (unsigned)st.framesOk, (unsigned)st.crcErrors);
+	if ((x + (int16_t)(strlen(line) * 6)) > (freqX - 4))
+	{
+		snprintf(line, sizeof(line), "%u/%u", (unsigned)st.framesOk, (unsigned)st.crcErrors); // big counts
+	}
+	displayThemeApply(THEME_ITEM_FG_HEADER_TEXT, THEME_ITEM_BG_HEADER_TEXT);
 	displayPrintCore(x, sy, line, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
 
-	uint32_t unread = aprsRxMessageUnreadCount();
+	displayThemeApply(THEME_ITEM_FG_DECORATION, THEME_ITEM_BG);
+	displayDrawFastHLine(0, (APRS_MON_LIST_Y - 2), DISPLAY_SIZE_X, true);
+	displayThemeResetToDefault();
+
+	// Right of the title: the raw frame position, else unread messages, else the view position
 	if (aprsMonRawView)
 	{
 		if (aprsMonRawGone)
@@ -1339,28 +1374,23 @@ static void aprsMonDraw(void)
 		{
 			snprintf(line, sizeof(line), "%u/%u", (unsigned)(aprsMonSelected + 1), (unsigned)aprsRxHistoryCount());
 		}
-		displayPrintCore((DISPLAY_SIZE_X - 2 - (int16_t)(strlen(line) * 6)), sy, line, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
 	}
 	else if (unread)
 	{
 		snprintf(line, sizeof(line), "MSG %u", (unsigned)unread);
-		aprsMonChip((DISPLAY_SIZE_X - 2 - (int16_t)((strlen(line) * 6) + 4)), sy, line, THEME_ITEM_FG_RX_FREQ);
+		aprsMonChip((DISPLAY_SIZE_X - 2 - (int16_t)((strlen(line) * 6) + 4)), 4, line, THEME_ITEM_FG_RX_FREQ);
+		line[0] = 0;
+	}
+	else if (aprsMonReplyActive == false)
+	{
+		snprintf(line, sizeof(line), "%d/%d", (int)(aprsMonView + 1), (int)APRS_MON_VIEW_MAX);
 	}
 	else
 	{
-		snprintf(line, sizeof(line), "%ddBm", trxGetRSSIdBm(RADIO_DEVICE_PRIMARY));
-		displayThemeApply(THEME_ITEM_FG_DECORATION, THEME_ITEM_BG_HEADER_TEXT);
-		displayPrintCore((DISPLAY_SIZE_X - 2 - (int16_t)(strlen(line) * 6)), sy, line, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+		line[0] = 0;
 	}
-
-	displayThemeApply(THEME_ITEM_FG_DECORATION, THEME_ITEM_BG);
-	displayDrawFastHLine(0, (APRS_MON_LIST_Y - 2), DISPLAY_SIZE_X, true);
-	displayThemeResetToDefault();
-
-	// view position in the title bar
-	if ((aprsMonReplyActive == false) && (aprsMonRawView == false))
+	if (line[0] != 0)
 	{
-		snprintf(line, sizeof(line), "%d/%d", (int)(aprsMonView + 1), (int)APRS_MON_VIEW_MAX);
 		displayThemeApply(THEME_ITEM_FG_DECORATION, THEME_ITEM_BG_MENU_NAME);
 		displayPrintCore((DISPLAY_SIZE_X - 3 - (int16_t)(strlen(line) * 6)), 4, line, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
 		displayThemeResetToDefault();
@@ -1433,27 +1463,33 @@ static bool aprsMonHandleEvent(uiEvent_t *ev)
 		{
 			aprsMonReplyIndex++;
 		}
-		else if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN))
+		else if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN) || KEYCHECK_SHORTUP(ev->keys, KEY_RIGHT))
 		{
+			// GREEN sends the canned reply as it is, RIGHT opens it in the editor first (issue #44)
+			char text[APRS_TEXT_MSG_MAX + 1];
+
+			text[0] = 0;
+			if (aprsMonReplyIndex > 0)
+			{
+				fieldAprsReplyGet((int)(aprsMonReplyIndex - 1), text);
+			}
+
 			if (aprsMonReplyTo[0] == 0)
 			{
-				aprsMonEditStart(APRS_MON_EDIT_TO);
+				aprsMonEditStart(APRS_MON_EDIT_TO, NULL);
 			}
-			else if (aprsMonReplyIndex == 0)
+			else if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN) && (text[0] != 0))
 			{
-				aprsMonEditStart(APRS_MON_EDIT_TEXT);
+				aprsMonSend(text);
 			}
 			else
 			{
-				char text[APRS_TEXT_MSG_MAX + 1];
-
-				fieldAprsReplyGet((int)(aprsMonReplyIndex - 1), text);
-				aprsMonSend(text);
+				aprsMonEditStart(APRS_MON_EDIT_TEXT, text);
 			}
 		}
 		else if (KEYCHECK_SHORTUP(ev->keys, KEY_STAR))
 		{
-			aprsMonEditStart(APRS_MON_EDIT_TO);
+			aprsMonEditStart(APRS_MON_EDIT_TO, NULL);
 		}
 		else if (KEYCHECK_SHORTUP(ev->keys, KEY_RED))
 		{
@@ -1554,7 +1590,7 @@ static bool aprsMonHandleEvent(uiEvent_t *ev)
 		aprsMonReplyTo[0] = 0;
 		aprsMonReplyActive = true;
 		aprsMonReplyIndex = 0;
-		aprsMonEditStart(APRS_MON_EDIT_TO);
+		aprsMonEditStart(APRS_MON_EDIT_TO, NULL);
 		aprsMonDraw();
 		return true;
 	}

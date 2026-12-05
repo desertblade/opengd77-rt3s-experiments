@@ -428,6 +428,10 @@ void satelliteCalculateForDateTimeSecs(const satelliteData_t *satelliteData, tim
 	currentSatelliteData->freqs[SATELLITE_OTHER_FREQ].txFreq = satelliteData->freqs[SATELLITE_OTHER_FREQ].txFreq + satelliteGetDoppler(dopplerFactor, satelliteData->freqs[SATELLITE_OTHER_FREQ].txFreq);
 	currentSatelliteData->freqs[SATELLITE_OTHER_FREQ].txCTCSS = currentSatelliteData->freqs[SATELLITE_OTHER_FREQ].armCTCSS = 0;
 
+	// Fork: ISS SSTV downlink (the satellite screen offers it for the ISS only), RX only
+	currentSatelliteData->freqs[SATELLITE_SSTV_FREQ].rxFreq = SATELLITE_ISS_SSTV_FREQ - satelliteGetDoppler(dopplerFactor, SATELLITE_ISS_SSTV_FREQ);
+	currentSatelliteData->freqs[SATELLITE_SSTV_FREQ].txFreq = 0;
+	currentSatelliteData->freqs[SATELLITE_SSTV_FREQ].txCTCSS = currentSatelliteData->freqs[SATELLITE_SSTV_FREQ].armCTCSS = 0;
 }
 
 bool satellitePredictNextPassFromDateTimeSecs(predictionStateMachineData_t *stateData, const satelliteData_t *satelliteData, time_t_custom startDateTimeSecs, time_t_custom limitDateTimeSecs, int maxIterations, satellitePass_t *nextPass)

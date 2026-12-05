@@ -121,13 +121,17 @@ typedef enum
 	SATELLITE_VOICE_FREQ 	= 0,
 	SATELLITE_APRS_FREQ,
 	SATELLITE_OTHER_FREQ,
+	SATELLITE_SSTV_FREQ,  // Fork: ISS SSTV downlink, not in the codeplug (results only, RX only), issue #46
 } satelliteFreq_t;
+
+#define SATELLITE_CODEPLUG_FREQS   3U         // voice, APRS, other: satelliteData_t.freqs[]
+#define SATELLITE_ISS_SSTV_FREQ    437550000U // Hz, FM (ARISS SSTV events)
 
 typedef struct
 {
 	char 				name[17];
 	satelliteKeps_t 	keps;
-	satellite_txRxFreqs freqs[3];
+	satellite_txRxFreqs freqs[SATELLITE_CODEPLUG_FREQS];
     char 				AdditionalData[ADDITION_DATA_SIZE];
     satellitePredictions_t predictions;
 } satelliteData_t;
@@ -164,7 +168,7 @@ typedef struct
 	float		longitude;			// Lon, + East
 	float		latitude;			// Lat, + North
 #endif
-	satellite_txRxFreqs	freqs[3];
+	satellite_txRxFreqs	freqs[SATELLITE_CODEPLUG_FREQS + 1U]; // + SATELLITE_SSTV_FREQ
 } satelliteResults_t;
 
 typedef struct __attribute__((__packed__))

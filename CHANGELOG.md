@@ -5,6 +5,15 @@ This is an independent fork maintained by **Marcin SP7TQ**, based on the
 upstream [OpenGD77](https://www.opengd77.com/) R20260131 source. Features
 marked *(untested)* build and pass host tests but still need on-air checking.
 
+## R20260131-SP7TQ.9 — 2026-12-03
+
+* **APRS messages: edit a canned text before sending** (issue #44), as in DMR SMS: on the text list `GREEN` sends the canned text as it is, `►` opens it in the text editor first. After sending, the screen goes back to the messages with a `Sending to …` notification (the new message on top).
+* **APRS RX shows the frequency it listens on** (issue #45): right in the status strip (`144.800`), in place of the dBm reading. The unread `MSG n` field moved up to the title bar (in place of the view number while there are unread messages), and so did the frame position of the raw view.
+* **ISS SSTV 437.550 MHz** (issue #46): on the satellite screen `4` picks it for the ISS (Doppler corrected, RX only; `9` then opens SSTV on it), and it is the fourth `UP` / `DOWN` preset of the SSTV screen.
+* **Volume lock with the keypad lock** (issue #53), as in the Radiofoundry firmware: while the keypad is locked the volume knob is ignored and turning it shows `Volume locked` (at most every 3 s); unlocking hands the volume back to the knob. On by default, *Options → General → Vol lock* turns it off *(untested on the radio)*.
+* **Quieter FM receive at low volume settings** (PR #29 by desertblade) adds AT1846S audio attenuation over the lower half of the RT3S / MDUV380 volume range, stacked with the existing C6000 gain. DMR volume is unchanged; the AT1846S remains at its stock gain while APRS RX, the tone decoders or SSTV capture audio for the HR-C6000 I2S input.
+* **Fix: GPS could stay without a fix or a position until a restart** (issue #50): the NMEA line queue could get out of step after a long search (every sentence was then dropped), and a fix regained where the last position was stored did not count as a GPS position (APRS, position screen). Overlong noise lines no longer write past the line buffer.
+
 ## R20260131-SP7TQ.8 — 2026-11-27
 
 * **Event log recording can be paused** (issue #32): `#` on the Event log screen switches recording off and on (kept in the settings, the title shows `OFF`). The switch is logged as `log off` / `log on`.

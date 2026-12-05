@@ -78,6 +78,9 @@ enum
 	GENERAL_OPTIONS_GPS,
 #endif
 	GENERAL_CHANNELS_ARE_READ_ONLY,
+#if defined(HAS_SOFT_VOLUME)
+	GENERAL_OPTIONS_VOLUME_LOCK, // Fork: the keypad lock also locks the volume knob (issue #53); last, so saved quickkeys keep their entries
+#endif
 	NUM_GENERAL_OPTIONS_MENU_ITEMS
 };
 
@@ -197,6 +200,12 @@ static void updateScreen(bool isFirstRun)
 					{
 						rightSideConst = currentLanguage->off;
 					}
+					break;
+#endif
+#if defined(HAS_SOFT_VOLUME)
+				case GENERAL_OPTIONS_VOLUME_LOCK:
+					leftSide = "Vol lock";
+					rightSideConst = (settingsIsOptionBitSet(BIT_VOLUME_LOCK_OFF) ? currentLanguage->off : currentLanguage->on);
 					break;
 #endif
 #if defined(PLATFORM_MD2017)
@@ -523,6 +532,11 @@ static void handleEvent(uiEvent_t *ev)
 					}
 					break;
 #endif
+#if defined(HAS_SOFT_VOLUME)
+				case GENERAL_OPTIONS_VOLUME_LOCK:
+					settingsSetOptionBit(BIT_VOLUME_LOCK_OFF, false); // RIGHT: on
+					break;
+#endif
 #if defined(PLATFORM_MD2017)
 				case GENERAL_OPTIONS_TRACKBALL_ENABLED:
 					if (settingsIsOptionBitSet(BIT_TRACKBALL_ENABLED) == false)
@@ -659,6 +673,11 @@ static void handleEvent(uiEvent_t *ev)
 					{
 						settingsDecrement(nonVolatileSettings.autolockTimer, 1);
 					}
+					break;
+#endif
+#if defined(HAS_SOFT_VOLUME)
+				case GENERAL_OPTIONS_VOLUME_LOCK:
+					settingsSetOptionBit(BIT_VOLUME_LOCK_OFF, true); // LEFT: off
 					break;
 #endif
 #if defined(PLATFORM_MD2017)
