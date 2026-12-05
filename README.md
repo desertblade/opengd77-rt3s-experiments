@@ -431,8 +431,9 @@ and VFO shortcuts, modes and locks, channel and VFO scanning, side-key actions,
 band-scope controls, and QuickKeys. The scan controls use separate Channel Scan
 and VFO Scan pages. The **QuickKeys** page lists the radio's current SK2+digit
 assignments.
-From Channel, or from VFO when no frequency entry is active, hold **GREEN** to
-open the matching shortcuts page directly. In the guide, **▲ / ▼** move
+From an idle Channel screen, or from VFO when no frequency entry is active,
+hold **GREEN** to open the matching shortcuts page directly. Holding **GREEN**
+does not interrupt numeric channel or frequency entry. In the guide, **▲ / ▼** move
 between pages, and **GREEN** or **RED** exits. The following tables follow the
 on-radio pages; notes below explain state-dependent behavior and extra VFO
 tuning controls:
@@ -453,8 +454,9 @@ tuning controls:
 |---|---|
 | ![Side keys guide page](docs/screens/radio_guide_sidekeys.png) | ![QuickKeys guide page](docs/screens/radio_guide_quickkeys.png) |
 
-The QuickKeys screenshot uses sample values; the radio page displays the
-assignments stored in the current codeplug.
+The QuickKeys screenshot shows an empty slot, a contact, a zone, a numbered
+menu entry and action assignments; the radio page displays the assignments
+stored in the current codeplug.
 
 The page order is Channel shortcuts, VFO shortcuts, Modes & Locks, Channel
 Scan, VFO Scan, Side Keys, and QuickKeys. **Options → Radio guide** opens on

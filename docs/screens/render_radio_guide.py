@@ -26,14 +26,14 @@ OUT_NAMES = {
 }
 SAMPLE_QUICKKEYS = [
     ('SK2+0', 'None'),
-    ('SK2+1', 'Send beacon'),
-    ('SK2+2', 'APRS on/off'),
-    ('SK2+3', 'Day/night'),
-    ('SK2+4', 'Band scope'),
-    ('SK2+5', 'Tune to peak'),
-    ('SK2+6', 'APRS RX on/off'),
-    ('SK2+7', 'SOS x2'),
-    ('SK2+8', 'Blackout'),
+    ('SK2+1', 'N0CALL'),
+    ('SK2+2', 'North America'),
+    ('SK2+3', 'Contacts 2'),
+    ('SK2+4', 'Send beacon'),
+    ('SK2+5', 'Band scope'),
+    ('SK2+6', 'Tune to peak'),
+    ('SK2+7', 'Day/night'),
+    ('SK2+8', 'APRS RX on/off'),
     ('SK2+9', 'Radio check'),
 ]
 FIXED_KEYS = {
@@ -130,18 +130,19 @@ def read_pages():
 
     if len(pages) != len(OUT_NAMES):
         raise RuntimeError(f'expected {len(OUT_NAMES)} pages, found {len(pages)}')
-    for title, rows, _ in pages:
+    for title, rows, title_id in pages:
+        max_description_chars = 18 if title_id == 'QUICKKEYS_TITLE' else 16
         if len(rows) > 11:
             raise RuntimeError(f'{title} has {len(rows)} rows; maximum is 11')
         for key, description in rows:
             if key not in ('SECTION_HEADER', 'BLANK') and len(key) > 10:
                 raise RuntimeError(f'{title} key label is too wide: {key}')
-            if len(description) > 16:
+            if len(description) > max_description_chars:
                 raise RuntimeError(f'{title} description is too wide: {description}')
     return pages, guide
 
 
-def render(title, rows, footer, path):
+def render(title, rows, footer, path, quickkeys=False):
     s = R.Screen(R.DARK['bg'])
     M.title_bar(s, R.DARK, title)
 
@@ -156,7 +157,7 @@ def render(title, rows, footer, path):
             s.line(3, y + 7, 157, y + 7, R.DARK['fg'])
         else:
             s.text(3, y, key, 1, R.DARK['fg'])
-            s.text(64, y, description, 1, R.DARK['fg'])
+            s.text(48 if quickkeys else 64, y, description, 1, R.DARK['fg'])
 
     s.fill(0, 111, 160, 17, R.DARK['bar'])
     s.text(2, 116, f"UP/DN:{footer['PAGE_NAVIGATION']} RED:{footer['EXIT']}", 1, R.DARK['barFg'])
@@ -166,5 +167,5 @@ def render(title, rows, footer, path):
 if __name__ == '__main__':
     pages, guide = read_pages()
     for title, rows, title_id in pages:
-        render(title, rows, guide, OUT_NAMES[title_id])
+        render(title, rows, guide, OUT_NAMES[title_id], title_id == 'QUICKKEYS_TITLE')
     print('ok')

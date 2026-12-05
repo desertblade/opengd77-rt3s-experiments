@@ -8,6 +8,7 @@
 #include "user_interface/uiUtilities.h"
 #include "user_interface/uiEmcom.h"
 #include <ctype.h>
+#include <string.h>
 
 #if defined(PLATFORM_MDUV380)
 
@@ -15,6 +16,9 @@
 #define HELP_FOOTER_H    17
 #define HELP_KEY_X       3
 #define HELP_TEXT_X      64
+#define HELP_QUICKKEY_TEXT_X 48
+#define HELP_QUICKKEY_DESCRIPTION_BUFFER_SIZE 64
+#define HELP_FONT_1_WIDTH 6
 #define ARRAY_COUNT(a)   (sizeof(a) / sizeof((a)[0]))
 
 enum
@@ -281,6 +285,53 @@ static void radioGuideDrawNightTitle(const char *title, const uint16_t *nightThe
 	displayPrintCore(7, 3, titleBuffer, FONT_SIZE_2, TEXT_ALIGN_LEFT, false);
 }
 
+static void radioGuideClipQuickkeyDescription(char *description, size_t bufferSize)
+{
+	const size_t maxChars = ((DISPLAY_SIZE_X - HELP_QUICKKEY_TEXT_X) / HELP_FONT_1_WIDTH);
+	size_t descriptionLength = strlen(description);
+
+	if (descriptionLength <= maxChars)
+	{
+		return;
+	}
+
+	// Menu descriptions end in an entry number. Preserve it when the title is too
+	// long to fit, so the user can still distinguish assigned menu entries.
+	size_t suffixStart = descriptionLength;
+	while ((suffixStart > 0) && isdigit((unsigned char)description[suffixStart - 1]))
+	{
+		suffixStart--;
+	}
+	if ((suffixStart == descriptionLength) || (suffixStart == 0) || (description[suffixStart - 1] != ' '))
+	{
+		suffixStart = descriptionLength;
+	}
+	else
+	{
+		suffixStart--;
+	}
+
+	size_t suffixLength = descriptionLength - suffixStart;
+	if ((suffixLength > 0) && (suffixLength + 3 <= maxChars))
+	{
+		size_t prefixLength = maxChars - suffixLength - 3;
+		if (maxChars < bufferSize)
+		{
+			memmove(description + prefixLength + 3, description + suffixStart, suffixLength + 1);
+			description[prefixLength] = '.';
+			description[prefixLength + 1] = '.';
+			description[prefixLength + 2] = '.';
+		}
+	}
+	else if (maxChars < bufferSize)
+	{
+		description[maxChars - 3] = '.';
+		description[maxChars - 2] = '.';
+		description[maxChars - 1] = '.';
+		description[maxChars] = '\0';
+	}
+}
+
 static void radioGuideDraw(void)
 {
 	const guidePage_t *page = &guidePages[guidePage];
@@ -313,12 +364,13 @@ static void radioGuideDraw(void)
 		if (page->quickkeyAssignments)
 		{
 			char keyLabel[8];
-			char description[SCREEN_LINE_BUFFER_SIZE];
+			char description[HELP_QUICKKEY_DESCRIPTION_BUFFER_SIZE];
 
 			snprintf(keyLabel, sizeof(keyLabel), "SK2+%u", (unsigned int)row);
 			quickkeyGetSlotDescription(row, description, sizeof(description));
+			radioGuideClipQuickkeyDescription(description, sizeof(description));
 			displayPrintCore(HELP_KEY_X, y, keyLabel, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
-			displayPrintCore(HELP_TEXT_X, y, description, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+			displayPrintCore(HELP_QUICKKEY_TEXT_X, y, description, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
 		}
 		else
 		{
