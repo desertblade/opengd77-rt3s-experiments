@@ -33,6 +33,9 @@ jobs:
       - name: Run host tests
         run: make -C MDUV380_firmware/tests/aprs_rx
 
+      - name: Validate Radio Guide layouts and screenshots
+        run: python3 docs/screens/render_radio_guide.py --check
+
   build:
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest

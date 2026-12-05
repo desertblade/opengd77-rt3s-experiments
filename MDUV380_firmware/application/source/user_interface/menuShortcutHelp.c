@@ -29,8 +29,7 @@ enum
 	GUIDE_PAGE_CHANNEL_SCAN,
 	GUIDE_PAGE_VFO_SCAN,
 	GUIDE_PAGE_SIDE_KEYS,
-	GUIDE_PAGE_QUICKKEYS,
-	GUIDE_PAGE_COUNT
+	GUIDE_PAGE_QUICKKEYS
 };
 
 typedef enum
@@ -186,50 +185,52 @@ static const guidePage_t guidePages[] =
 	{ RADIO_GUIDE_TEXT_QUICKKEYS_TITLE, NULL, 10, true }
 };
 
+_Static_assert(ARRAY_COUNT(guidePages) == (GUIDE_PAGE_QUICKKEYS + 1), "guide page indexes must match guidePages");
+
 static const char *guideKeyLabel(guideKey_t key)
 {
 	switch (key)
 	{
-		case GUIDE_KEY_GREEN:        return "GREEN";
-		case GUIDE_KEY_RED:          return "RED";
-		case GUIDE_KEY_SK1_1:        return "SK1+1";
-		case GUIDE_KEY_SK1_2:        return "SK1+2";
-		case GUIDE_KEY_SK1_4:        return "SK1+4";
-		case GUIDE_KEY_SK1_5:        return "SK1+5";
-		case GUIDE_KEY_SK1_9:        return "SK1+9";
-		case GUIDE_KEY_SK1_RED:      return "SK1+RED";
-		case GUIDE_KEY_SK1_GREEN:    return "SK1+GREEN";
-		case GUIDE_KEY_SK2_GREEN:    return "SK2+GREEN";
-		case GUIDE_KEY_LONG_HASH:    return "LONG #";
-		case GUIDE_KEY_FRONT_UP_DOWN:return "UP/DN";
-		case GUIDE_KEY_LONG_0:       return "LONG 0";
-		case GUIDE_KEY_LONG_SK1:     return "LONG SK1";
-		case GUIDE_KEY_LONG_SK2:     return "LONG SK2";
-		case GUIDE_KEY_STAR_FM:      return "* FM";
-		case GUIDE_KEY_STAR_DMR:     return "* DMR";
-		case GUIDE_KEY_LONG_STAR:    return "LONG *";
-		case GUIDE_KEY_MENU_STAR:    return "MENU *";
-		case GUIDE_KEY_MENU_HASH:    return "MENU #";
-		case GUIDE_KEY_SK2_STAR:     return "SK2+*";
-		case GUIDE_KEY_LONG_FRONT_UP:return "LONG UP";
-		case GUIDE_KEY_SK2_KNOB:     return "SK2+KNOB";
-		case GUIDE_KEY_SK1_KNOB:     return "SK1+KNOB";
-		case GUIDE_KEY_NUMBERS:     return "NUMBERS";
-		case GUIDE_KEY_SCOPE_STAR:   return "*";
-		case GUIDE_KEY_SCOPE_SK1_0:  return "SK1+0";
-		case GUIDE_KEY_SCOPE_SK1_3:  return "SK1+3";
-		case GUIDE_KEY_HOLD_GREEN:   return "HOLD G";
-		case GUIDE_KEY_KNOB:         return "KNOB";
-		case GUIDE_KEY_LONG_FRONT_DOWN:return "LONG DN";
-		case GUIDE_KEY_SCAN_UP_KNOB:return "UP/KNOB";
-		case GUIDE_KEY_FRONT_DOWN:   return "DN";
-		case GUIDE_KEY_SCAN_STAR:    return "*";
-		case GUIDE_KEY_OTHER:        return "OTHER";
-		case GUIDE_KEY_SK2_UP:       return "SK2+UP";
-		case GUIDE_KEY_SK2:          return "SK2";
-		case GUIDE_KEY_SCAN_SIGNAL:  return "SIGNAL";
-		case GUIDE_KEY_SK1_HOLD:     return "HOLD SK1";
-		default:                    return "";
+		case GUIDE_KEY_GREEN: return "GREEN";
+		case GUIDE_KEY_RED: return "RED";
+		case GUIDE_KEY_SK1_1: return "SK1+1";
+		case GUIDE_KEY_SK1_2: return "SK1+2";
+		case GUIDE_KEY_SK1_4: return "SK1+4";
+		case GUIDE_KEY_SK1_5: return "SK1+5";
+		case GUIDE_KEY_SK1_9: return "SK1+9";
+		case GUIDE_KEY_SK1_RED: return "SK1+RED";
+		case GUIDE_KEY_SK1_GREEN: return "SK1+GREEN";
+		case GUIDE_KEY_SK2_GREEN: return "SK2+GREEN";
+		case GUIDE_KEY_LONG_HASH: return "LONG #";
+		case GUIDE_KEY_FRONT_UP_DOWN: return "UP/DN";
+		case GUIDE_KEY_LONG_0: return "LONG 0";
+		case GUIDE_KEY_LONG_SK1: return "LONG SK1";
+		case GUIDE_KEY_LONG_SK2: return "LONG SK2";
+		case GUIDE_KEY_STAR_FM: return "* FM";
+		case GUIDE_KEY_STAR_DMR: return "* DMR";
+		case GUIDE_KEY_LONG_STAR: return "LONG *";
+		case GUIDE_KEY_MENU_STAR: return "MENU *";
+		case GUIDE_KEY_MENU_HASH: return "MENU #";
+		case GUIDE_KEY_SK2_STAR: return "SK2+*";
+		case GUIDE_KEY_LONG_FRONT_UP: return "LONG UP";
+		case GUIDE_KEY_SK2_KNOB: return "SK2+KNOB";
+		case GUIDE_KEY_SK1_KNOB: return "SK1+KNOB";
+		case GUIDE_KEY_NUMBERS: return "NUMBERS";
+		case GUIDE_KEY_SCOPE_STAR: return "*";
+		case GUIDE_KEY_SCOPE_SK1_0: return "SK1+0";
+		case GUIDE_KEY_SCOPE_SK1_3: return "SK1+3";
+		case GUIDE_KEY_HOLD_GREEN: return "HOLD G";
+		case GUIDE_KEY_KNOB: return "KNOB";
+		case GUIDE_KEY_LONG_FRONT_DOWN: return "LONG DN";
+		case GUIDE_KEY_SCAN_UP_KNOB: return "UP/KNOB";
+		case GUIDE_KEY_FRONT_DOWN: return "DN";
+		case GUIDE_KEY_SCAN_STAR: return "*";
+		case GUIDE_KEY_OTHER: return "OTHER";
+		case GUIDE_KEY_SK2_UP: return "SK2+UP";
+		case GUIDE_KEY_SK2: return "SK2";
+		case GUIDE_KEY_SCAN_SIGNAL: return "SIGNAL";
+		case GUIDE_KEY_SK1_HOLD: return "HOLD SK1";
+		default: return "";
 	}
 }
 
@@ -431,12 +432,12 @@ menuStatus_t menuShortcutHelp(uiEvent_t *ev, bool isFirstRun)
 			}
 			else if (KEYCHECK_SHORTUP(ev->keys, KEY_DOWN) || KEYCHECK_SHORTUP(ev->keys, KEY_RIGHT))
 			{
-				guidePage = (guidePage + 1) % GUIDE_PAGE_COUNT;
+				guidePage = (uint8_t)((guidePage + 1U) % ARRAY_COUNT(guidePages));
 				radioGuideDraw();
 			}
 			else if (KEYCHECK_SHORTUP(ev->keys, KEY_UP) || KEYCHECK_SHORTUP(ev->keys, KEY_LEFT))
 			{
-				guidePage = ((guidePage == 0) ? (GUIDE_PAGE_COUNT - 1) : (guidePage - 1));
+				guidePage = (uint8_t)((guidePage == 0U) ? (ARRAY_COUNT(guidePages) - 1U) : (guidePage - 1U));
 				radioGuideDraw();
 			}
 		}

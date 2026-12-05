@@ -1,160 +1,659 @@
 #!/usr/bin/env python3
-# Render the RT3S radio-guide pages using the English language table, firmware
-# font and EMCOM palette so README screenshots match the on-radio layout.
+"""Render and validate the RT3S Radio Guide from firmware source."""
+
+import argparse
+import ast
 import os
 import re
+import struct
 import sys
+import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, HERE)
 import render_screens as R
-import render_menus as M
 
-ROOT = os.path.join(HERE, '..', '..')
-SOURCE = os.path.join(ROOT, 'MDUV380_firmware', 'application', 'source',
-                      'user_interface', 'menuShortcutHelp.c')
-ENGLISH = os.path.join(ROOT, 'MDUV380_firmware', 'application', 'include',
-                       'user_interface', 'languages', 'english.h')
-OUT_NAMES = {
-    'CHANNEL_TITLE': 'radio_guide_channel.png',
-    'VFO_TITLE': 'radio_guide_vfo.png',
-    'MODES_LOCKS_TITLE': 'radio_guide_modes_locks.png',
-    'CHANNEL_SCAN_TITLE': 'radio_guide_channel_scan.png',
-    'VFO_SCAN_TITLE': 'radio_guide_vfo_scan.png',
-    'SIDE_KEYS_TITLE': 'radio_guide_sidekeys.png',
-    'QUICKKEYS_TITLE': 'radio_guide_quickkeys.png',
-}
+SOURCE = os.path.join(ROOT, "MDUV380_firmware", "application", "source",
+                      "user_interface", "menuShortcutHelp.c")
+MENU_SYSTEM = os.path.join(ROOT, "MDUV380_firmware", "application", "source",
+                           "user_interface", "menuSystem.c")
+ENGLISH = os.path.join(ROOT, "MDUV380_firmware", "application", "include",
+                       "user_interface", "languages", "english.h")
+LANGUAGES = os.path.join(ROOT, "MDUV380_firmware", "application", "include",
+                         "user_interface", "languages")
+LANGUAGE_HEADER = os.path.join(LANGUAGES, "uiLanguage.h")
+LANGUAGE_BUILDER = os.path.join(LANGUAGES, "src", "languages_builder.c")
+DISPLAY_HEADER = os.path.join(ROOT, "MDUV380_firmware", "application", "include",
+                              "hardware", "HX8353E.h")
+GLOBALS_HEADER = os.path.join(ROOT, "MDUV380_firmware", "application", "include",
+                              "user_interface", "uiGlobals.h")
+README = os.path.join(ROOT, "README.md")
+
+# These values are illustrative codeplug assignments for the QuickKeys image.
+# They cover an empty slot, contact, zone, menu entry, and several actions.
 SAMPLE_QUICKKEYS = [
-    ('SK2+0', 'None'),
-    ('SK2+1', 'N0CALL'),
-    ('SK2+2', 'North America'),
-    ('SK2+3', 'Contacts 2'),
-    ('SK2+4', 'Send beacon'),
-    ('SK2+5', 'Band scope'),
-    ('SK2+6', 'Tune to peak'),
-    ('SK2+7', 'Day/night'),
-    ('SK2+8', 'APRS RX on/off'),
-    ('SK2+9', 'Radio check'),
+    "None",
+    "N0CALL",
+    "North America",
+    "Contacts 2",
+    "Send beacon",
+    "Band scope",
+    "Tune to peak",
+    "Day/night",
+    "APRS RX on/off",
+    "Radio check",
 ]
-FIXED_KEYS = {
-    'GREEN': 'GREEN',
-    'RED': 'RED',
-    'SK1_1': 'SK1+1',
-    'SK1_2': 'SK1+2',
-    'SK1_4': 'SK1+4',
-    'SK1_5': 'SK1+5',
-    'SK1_9': 'SK1+9',
-    'SK1_RED': 'SK1+RED',
-    'SK1_GREEN': 'SK1+GREEN',
-    'SK2_GREEN': 'SK2+GREEN',
-    'LONG_HASH': 'LONG #',
-    'FRONT_UP_DOWN': 'UP/DN',
-    'LONG_0': 'LONG 0',
-    'LONG_SK1': 'LONG SK1',
-    'LONG_SK2': 'LONG SK2',
-    'STAR_FM': '* FM',
-    'STAR_DMR': '* DMR',
-    'LONG_STAR': 'LONG *',
-    'MENU_STAR': 'MENU *',
-    'MENU_HASH': 'MENU #',
-    'SK2_STAR': 'SK2+*',
-    'LONG_FRONT_UP': 'LONG UP',
-    'SK2_KNOB': 'SK2+KNOB',
-    'SK1_KNOB': 'SK1+KNOB',
-    'NUMBERS': 'NUMBERS',
-    'SCOPE_STAR': '*',
-    'SCOPE_SK1_0': 'SK1+0',
-    'SCOPE_SK1_3': 'SK1+3',
-    'HOLD_GREEN': 'HOLD G',
-    'KNOB': 'KNOB',
-    'LONG_FRONT_DOWN': 'LONG DN',
-    'SCAN_UP_KNOB': 'UP/KNOB',
-    'FRONT_DOWN': 'DN',
-    'SCAN_STAR': '*',
-    'OTHER': 'OTHER',
-    'SK2_UP': 'SK2+UP',
-    'SK2': 'SK2',
-    'SCAN_SIGNAL': 'SIGNAL',
-    'SK1_HOLD': 'HOLD SK1',
+
+THEMES = {
+    "day": (R.DARK, True),
+    "night": (R.NIGHT, True),
+    "mono": (R.MONO, True),
+    "mono-night": (R.MONO_NIGHT, True),
+    "contrast": (R.CONTRAST, True),
+    "contrast-night": (R.CONTRAST_NIGHT, True),
+    # Classic UI uses menuDisplayTitle's centered title and the active menu theme.
+    "classic": (R.DARK, False),
 }
 
 
-def language_values():
-    source = open(ENGLISH, encoding='latin-1').read()
-    values = dict(re.findall(r'^\.(\w+)\s*=\s*"([^"]*)"', source, re.M))
-    array = re.search(r'\.radio_guide_text\s*=\s*\{(.*?)\n\s*\}', source, re.S)
+def require_match(pattern, text, what, flags=0):
+    match = re.search(pattern, text, flags)
+    if not match:
+        raise RuntimeError(f"cannot parse {what}")
+    return match
+
+
+def read_text(path, encoding="utf-8"):
+    try:
+        with open(path, "r", encoding=encoding) as source:
+            return source.read()
+    except OSError as error:
+        raise RuntimeError(f"cannot read {path}: {error}") from error
+
+
+def define_value(text, name, aliases=None):
+    aliases = aliases or {}
+    matches = re.findall(r"^\s*#define\s+" + re.escape(name) + r"\s+([^\s/]+)",
+                         text, re.M)
+    values = []
+    for expression in matches:
+        if expression.isdigit():
+            values.append(int(expression))
+        elif expression in aliases:
+            values.append(aliases[expression])
+        else:
+            subtract = re.fullmatch(r"\(?\s*(\d+)\s*-\s*DISPLAY_Y_OFFSET\s*\)?", expression)
+            if subtract:
+                values.append(int(subtract.group(1)))
+    if not values:
+        raise RuntimeError(f"cannot parse integer #define {name}")
+    if len(set(values)) != 1:
+        raise RuntimeError(f"conflicting values for #define {name}: {values}")
+    return values[-1]
+
+
+def read_layout(source):
+    display = read_text(DISPLAY_HEADER)
+    globals_header = read_text(GLOBALS_HEADER)
+    language_header = read_text(LANGUAGE_HEADER)
+
+    font_width = R.FONTS[1][1]
+    font_height = R.FONTS[1][2]
+    row_height = define_value(source, "HELP_ROW_HEIGHT",
+                              {"FONT_SIZE_1_HEIGHT": define_value(display, "FONT_SIZE_1_HEIGHT")})
+    if row_height != font_height:
+        raise RuntimeError(f"guide row pitch {row_height} differs from font height {font_height}")
+    if define_value(source, "HELP_FONT_1_WIDTH") != font_width:
+        raise RuntimeError("HELP_FONT_1_WIDTH differs from the firmware 6x8 font")
+
+    layout = {
+        "width": define_value(display, "DISPLAY_SIZE_X"),
+        "height": define_value(display, "DISPLAY_SIZE_Y"),
+        "header_height": define_value(globals_header, "MENU_HEADER_HEIGHT"),
+        "row_height": row_height,
+        "font_width": font_width,
+        "font_height": font_height,
+        "title_width": R.FONTS[2][1],
+        "glyph_first": R.FONTS[1][0],
+        "glyph_count": len(R.FONTS[1][4]) // R.FONTS[1][3],
+        "footer_height": define_value(source, "HELP_FOOTER_H"),
+        "key_x": define_value(source, "HELP_KEY_X"),
+        "text_x": define_value(source, "HELP_TEXT_X"),
+        "quickkey_text_x": define_value(source, "HELP_QUICKKEY_TEXT_X"),
+        "quickkey_buffer_size": define_value(source, "HELP_QUICKKEY_DESCRIPTION_BUFFER_SIZE"),
+        "language_text_size": define_value(language_header, "LANGUAGE_TEXTS_LENGTH"),
+    }
+    layout["body_y"] = layout["header_height"] + 1
+    layout["footer_y"] = layout["height"] - layout["footer_height"]
+    layout["max_rows"] = (layout["footer_y"] - layout["body_y"]) // layout["row_height"]
+    layout["static_chars"] = (layout["width"] - layout["text_x"]) // font_width
+    layout["quickkey_chars"] = (layout["width"] - layout["quickkey_text_x"]) // font_width
+
+    if (layout["width"], layout["height"]) != (160, 128):
+        raise RuntimeError(
+            f"Radio Guide source targets {layout['width']}x{layout['height']}, expected 160x128")
+    if not (layout["key_x"] < layout["quickkey_text_x"] < layout["text_x"] < layout["width"]):
+        raise RuntimeError("guide key and description columns are not ordered within the display")
+    if layout["quickkey_chars"] < 3 or layout["quickkey_buffer_size"] <= layout["quickkey_chars"]:
+        raise RuntimeError("QuickKeys truncation geometry or description buffer is unsafe")
+
+    # Fail if the firmware changes the draw formulas without updating this renderer.
+    require_match(r"MENU_HEADER_HEIGHT\s*\+\s*1\s*\+\s*\(row\s*\*\s*HELP_ROW_HEIGHT\)",
+                  source, "body row origin")
+    require_match(r"DISPLAY_SIZE_Y\s*-\s*HELP_FOOTER_H", source, "footer origin")
+    footer = require_match(r"displayPrintCore\(\s*(\d+)\s*,\s*footerY\s*\+\s*(\d+)\s*,\s*footerLine",
+                           source, "footer text position")
+    layout["footer_x"] = int(footer.group(1))
+    layout["footer_text_offset"] = int(footer.group(2))
+    title = require_match(r"displayPrintCore\(\s*(\d+)\s*,\s*(\d+)\s*,\s*titleBuffer",
+                          source, "night title position")
+    layout["emcom_title_x"] = int(title.group(1))
+    layout["title_y"] = int(title.group(2))
+    accent = require_match(
+        r"displayFillRect\(\s*0\s*,\s*0\s*,\s*(\d+)\s*,\s*\(MENU_HEADER_HEIGHT\s*-\s*1\)",
+        source, "title accent geometry")
+    layout["title_accent_width"] = int(accent.group(1))
+    classic_title = require_match(
+        r"displayPrintCore\(\s*0\s*,\s*(\d+)\s*,\s*title\s*,\s*FONT_SIZE_2\s*,\s*TEXT_ALIGN_CENTER",
+        read_text(MENU_SYSTEM), "classic menu title position")
+    layout["classic_title_y"] = int(classic_title.group(1))
+    return layout
+
+
+def c_string_bytes(raw, source_name, entry_name):
+    try:
+        literal = ast.literal_eval('"' + raw.decode("latin-1") + '"')
+        value = literal.encode("latin-1")
+    except (SyntaxError, UnicodeEncodeError, ValueError) as error:
+        raise RuntimeError(f"invalid C string {entry_name} in {source_name}: {error}") from error
+    if b"\0" in value:
+        raise RuntimeError(f"embedded NUL in {entry_name} in {source_name}")
+    return value
+
+
+def parse_guide_strings(path):
+    raw = open(path, "rb").read()
+    array = re.search(rb"\.radio_guide_text\s*=\s*\{(.*?)\n\s*\}", raw, re.S)
     if not array:
-        raise RuntimeError('could not find radio_guide_text in english.h')
-    guide = dict(re.findall(r'\[RADIO_GUIDE_TEXT_(\w+)\]\s*=\s*"([^"]*)"', array.group(1)))
-    return values, guide
+        raise RuntimeError(f"cannot find radio_guide_text array in {path}")
+    values = {}
+    entries = re.findall(
+        rb"\[RADIO_GUIDE_TEXT_(\w+)\]\s*=\s*\"((?:\\.|[^\"\\])*)\"",
+        array.group(1))
+    for raw_name, raw_value in entries:
+        name = raw_name.decode("ascii")
+        if name in values:
+            raise RuntimeError(f"duplicate RADIO_GUIDE_TEXT_{name} in {path}")
+        values[name] = c_string_bytes(raw_value, path, name)
+    return values
 
 
-def read_pages():
-    source = open(SOURCE, encoding='utf-8').read()
-    _, guide = language_values()
-    key_labels = dict(FIXED_KEYS)
-    block = re.search(r'static const guidePage_t guidePages\[\]\s*=\s*\{(.*?)\n\};', source, re.S)
-    if not block:
-        raise RuntimeError('could not find guidePages in menuShortcutHelp.c')
+def firmware_upper(value):
+    """Match the firmware's byte-preserving ASCII uppercase conversion."""
+    return "".join(chr(ord(char) - 32) if "a" <= char <= "z" else char
+                    for char in value)
+
+
+def parse_enum_names(source, start, end, prefix):
+    block = require_match(start + r"\s*\{(.*?)\}\s*" + end, source,
+                          f"{end} enum", re.S).group(1)
+    return re.findall(r"\b" + re.escape(prefix) + r"(\w+)\b", block)
+
+
+def parse_key_labels(source):
+    function = require_match(
+        r"static const char\s*\*guideKeyLabel\(guideKey_t key\)\s*\{(.*?)\n\}",
+        source, "guideKeyLabel()", re.S).group(1)
+    labels = {}
+    for name, label in re.findall(r'case\s+GUIDE_KEY_(\w+)\s*:\s*return\s+"([^"]*)"\s*;', function):
+        if name in labels:
+            raise RuntimeError(f"duplicate guideKeyLabel() case for GUIDE_KEY_{name}")
+        labels[name] = label
+    return labels
+
+
+def parse_rows(source, array_name, guide, key_labels):
+    array = require_match(
+        r"static const guideLine_t\s+" + re.escape(array_name) +
+        r"\s*\[\]\s*=\s*\{(.*?)\n\};", source,
+        f"row array {array_name}", re.S).group(1)
+    rows = []
+    for name, text_id in re.findall(
+            r"\{\s*GUIDE_KEY_(\w+)\s*,\s*RADIO_GUIDE_TEXT_(\w+)\s*\}", array):
+        if text_id not in guide:
+            raise RuntimeError(f"{array_name} references missing English string {text_id}")
+        if name == "SECTION_HEADER":
+            rows.append((name, guide[text_id].decode("latin-1"), text_id))
+        elif name not in key_labels:
+            raise RuntimeError(f"{array_name} references missing key label GUIDE_KEY_{name}")
+        else:
+            rows.append((key_labels[name], guide[text_id].decode("latin-1"), text_id))
+    initializer_count = len(re.findall(r"^\s*\{", array, re.M))
+    if len(rows) != initializer_count:
+        raise RuntimeError(
+            f"could not parse every row in {array_name}: parsed {len(rows)} of {initializer_count}")
+    return rows
+
+
+def output_name(title_id):
+    stem = title_id[:-6].lower()
+    if stem == "side_keys":
+        stem = "sidekeys"
+    return "radio_guide_" + stem + ".png"
+
+
+def read_pages(source):
+    page_enum = parse_enum_names(source, r"enum", r";", "GUIDE_PAGE_")
+    key_enum = parse_enum_names(source, r"typedef enum", r"guideKey_t;", "GUIDE_KEY_")
+    key_labels = parse_key_labels(source)
+    missing_labels = set(key_enum) - set(key_labels) - {"SECTION_HEADER"}
+    extra_labels = set(key_labels) - set(key_enum)
+    if missing_labels or extra_labels:
+        raise RuntimeError(
+            f"guide key label mismatch; missing={sorted(missing_labels)}, extra={sorted(extra_labels)}")
+
+    text_enum = parse_enum_names(
+        read_text(LANGUAGE_HEADER), r"typedef enum", r"radioGuideTextIndex_t;", "RADIO_GUIDE_TEXT_")
+    if "COUNT" not in text_enum:
+        raise RuntimeError("RADIO_GUIDE_TEXT_COUNT is missing")
+    text_ids = set(text_enum) - {"COUNT"}
+    guide = parse_guide_strings(ENGLISH)
+    if set(guide) != text_ids:
+        raise RuntimeError(
+            f"English guide string mismatch; missing={sorted(text_ids - set(guide))}, "
+            f"extra={sorted(set(guide) - text_ids)}")
+    required_text_ids = {"PAGE_NAVIGATION", "EXIT"}
+    if not required_text_ids <= set(guide):
+        raise RuntimeError(f"missing required footer strings: {sorted(required_text_ids - set(guide))}")
+    quickkey_source = read_text(os.path.join(ROOT, "MDUV380_firmware", "application", "source",
+                                             "user_interface", "menuQuickkeys.c"))
+    referenced_text_ids = set(re.findall(r"RADIO_GUIDE_TEXT_(\w+)", source))
+    referenced_text_ids.update(re.findall(r"RADIO_GUIDE_TEXT_(\w+)", quickkey_source))
+    if referenced_text_ids != text_ids:
+        raise RuntimeError(
+            f"Radio Guide text reference mismatch; unused={sorted(text_ids - referenced_text_ids)}, "
+            f"unknown={sorted(referenced_text_ids - text_ids)}")
+
+    block = require_match(r"static const guidePage_t\s+guidePages\[\]\s*=\s*\{(.*?)\n\};",
+                         source, "guidePages[]", re.S).group(1)
+    pattern = (r"\{\s*RADIO_GUIDE_TEXT_(\w+)\s*,\s*(NULL|\w+)\s*,\s*"
+               r"(?:ARRAY_COUNT\((\w+)\)|(\d+))\s*,\s*(true|false)\s*\}")
+    definitions = re.findall(pattern, block)
+    initializer_count = len(re.findall(r"^\s*\{", block, re.M))
+    if len(definitions) != initializer_count:
+        raise RuntimeError(
+            "could not parse every guidePages[] entry: "
+            f"parsed {len(definitions)} of {initializer_count}")
+    if len(definitions) != len(page_enum):
+        raise RuntimeError(
+            f"page enum has {len(page_enum)} entries but guidePages[] has {len(definitions)}")
 
     pages = []
-    entries = re.findall(
-        r'\{\s*RADIO_GUIDE_TEXT_(\w+)\s*,\s*(NULL|\w+)\s*,\s*'
-        r'(?:ARRAY_COUNT\(\w+\)|(\d+))\s*,\s*(true|false)\s*\}',
-        block.group(1))
-    for title_id, array_name, row_count, dynamic in entries:
-        if dynamic == 'true':
-            pages.append((guide[title_id], SAMPLE_QUICKKEYS, title_id))
+    used_keys = set()
+    for index, (title_id, rows_name, counted_array, fixed_count, dynamic) in enumerate(definitions):
+        counted_array = counted_array or None
+        fixed_count = fixed_count or None
+        enum_title = page_enum[index] + "_TITLE"
+        if title_id != enum_title:
+            raise RuntimeError(
+                f"page {index + 1} is {title_id}, expected {enum_title} from page enum order")
+        if title_id not in guide:
+            raise RuntimeError(
+                f"page {index + 1} title RADIO_GUIDE_TEXT_{title_id} is missing from English")
+        if dynamic == "true":
+            if rows_name != "NULL" or fixed_count is None or int(fixed_count) != len(SAMPLE_QUICKKEYS):
+                raise RuntimeError(f"dynamic QuickKeys page definition is inconsistent at {title_id}")
+            rows = [(f"SK2+{slot}", description, None)
+                    for slot, description in enumerate(SAMPLE_QUICKKEYS)]
+            pages.append({"title_id": title_id, "title": guide[title_id].decode("latin-1"),
+                          "rows": rows, "quickkeys": True})
             continue
-        array = re.search(r'static const guideLine_t ' + re.escape(array_name) +
-                          r'\[\]\s*=\s*\{(.*?)\n\};', source, re.S)
-        if not array:
-            raise RuntimeError(f'could not find {array_name} in menuShortcutHelp.c')
-        rows = []
-        for key_id, text_id in re.findall(
-                r'\{\s*GUIDE_KEY_(\w+)\s*,\s*RADIO_GUIDE_TEXT_(\w+)\s*\}', array.group(1)):
-            if key_id == 'SECTION_HEADER':
-                rows.append(('SECTION_HEADER', guide[text_id]))
-            else:
-                rows.append((key_labels[key_id], guide[text_id]))
-        pages.append((guide[title_id], rows, title_id))
 
-    if len(pages) != len(OUT_NAMES):
-        raise RuntimeError(f'expected {len(OUT_NAMES)} pages, found {len(pages)}')
-    for title, rows, title_id in pages:
-        max_description_chars = 18 if title_id == 'QUICKKEYS_TITLE' else 16
-        if len(rows) > 11:
-            raise RuntimeError(f'{title} has {len(rows)} rows; maximum is 11')
-        for key, description in rows:
-            if key != 'SECTION_HEADER' and len(key) > 10:
-                raise RuntimeError(f'{title} key label is too wide: {key}')
-            if len(description) > max_description_chars:
-                raise RuntimeError(f'{title} description is too wide: {description}')
+        if rows_name == "NULL" or counted_array != rows_name or fixed_count is not None:
+            raise RuntimeError(f"static page {title_id} has malformed row-array count")
+        rows = parse_rows(source, rows_name, guide, key_labels)
+        array = require_match(
+            r"static const guideLine_t\s+" + re.escape(rows_name) +
+            r"\s*\[\]\s*=\s*\{(.*?)\n\};", source, rows_name, re.S).group(1)
+        used_keys.update(re.findall(r"\{\s*GUIDE_KEY_(\w+)\s*,", array))
+        pages.append({"title_id": title_id, "title": guide[title_id].decode("latin-1"),
+                      "rows": rows, "quickkeys": False})
+
+    if used_keys != set(key_enum):
+        raise RuntimeError(f"guide key usage mismatch; unused={sorted(set(key_enum) - used_keys)}, "
+                           f"unknown={sorted(used_keys - set(key_enum))}")
     return pages, guide
 
 
-def render(title, rows, footer, path, quickkeys=False):
-    s = R.Screen(R.DARK['bg'])
-    M.title_bar(s, R.DARK, title)
+def parse_languages(layout, guide, pages):
+    builder = read_text(LANGUAGE_BUILDER)
+    supported = set(re.findall(r'^#include\s+"([\w]+)\.h"', builder, re.M))
+    supported.discard("uiLanguage")
+    if not supported:
+        raise RuntimeError("cannot parse supported language headers from languages_builder.c")
 
-    for i, (key, description) in enumerate(rows):
-        y = 15 + i * 8
-        if key == 'SECTION_HEADER':
-            title = description.upper()
-            x = (160 - (len(title) * 6)) // 2
-            s.text(x, y, title, 1, R.DARK['fg'])
-            s.line(3, y + 7, 157, y + 7, R.DARK['fg'])
+    headers = []
+    for name in sorted(os.listdir(LANGUAGES)):
+        if not name.endswith(".h"):
+            continue
+        path = os.path.join(LANGUAGES, name)
+        try:
+            raw = open(path, "rb").read()
+        except OSError as error:
+            raise RuntimeError(f"cannot read language table {path}: {error}") from error
+        if b".radio_guide_text" in raw:
+            headers.append(path)
+    if not headers:
+        raise RuntimeError("no language headers contain radio_guide_text")
+    found = {os.path.splitext(os.path.basename(path))[0] for path in headers}
+    if found != supported:
+        raise RuntimeError(f"language header inventory mismatch; missing={sorted(supported - found)}, "
+                           f"unexpected={sorted(found - supported)}")
+
+    text_ids = set(guide)
+    for path in headers:
+        values = parse_guide_strings(path)
+        if set(values) != text_ids:
+            raise RuntimeError(f"{os.path.basename(path)} translation mismatch; "
+                               f"missing={sorted(text_ids - set(values))}, "
+                               f"extra={sorted(set(values) - text_ids)}")
+        for name, value in values.items():
+            if not value:
+                raise RuntimeError(f"{os.path.basename(path)} has an empty translation for {name}")
+            if len(value) >= layout["language_text_size"]:
+                raise RuntimeError(f"{os.path.basename(path)} {name} exceeds the encoded byte limit")
+            unsupported = sorted({byte for byte in value
+                                  if byte != 0x20 and not (layout["glyph_first"] <= byte <
+                                                         layout["glyph_first"] + layout["glyph_count"])})
+            if unsupported:
+                raise RuntimeError(f"{os.path.basename(path)} {name} uses unsupported font bytes: "
+                                   f"{unsupported}")
+            if name.endswith("_TITLE") and len(value) > (layout["width"] // layout["title_width"]):
+                raise RuntimeError(f"{os.path.basename(path)} {name} is too wide for the title")
+        for page in pages:
+            for key, _, text_id in page["rows"]:
+                if page["quickkeys"]:
+                    continue
+                value = values[text_id]
+                if key == "SECTION_HEADER":
+                    if len(value) * layout["font_width"] > layout["width"]:
+                        raise RuntimeError(
+                            f"{os.path.basename(path)} section title {text_id} exceeds display width")
+                elif len(value) > layout["static_chars"]:
+                    raise RuntimeError(
+                        f"{os.path.basename(path)} {text_id} exceeds the description column")
+        footer_text = (b"UP/DN:" + values["PAGE_NAVIGATION"] + b" RED:" + values["EXIT"])
+        footer_capacity = (layout["width"] - layout["footer_x"]) // layout["font_width"]
+        if len(footer_text) > footer_capacity or len(footer_text) >= 32:
+            raise RuntimeError(f"{os.path.basename(path)} navigation footer is too wide")
+    return headers
+
+
+def clip_quickkey_description(description, maximum):
+    if len(description) <= maximum:
+        return description
+    suffix_start = len(description)
+    while suffix_start > 0 and description[suffix_start - 1].isdigit():
+        suffix_start -= 1
+    if (suffix_start == len(description) or suffix_start == 0
+            or description[suffix_start - 1] != " "):
+        suffix_start = len(description)
+    else:
+        suffix_start -= 1
+    suffix = description[suffix_start:]
+    if suffix and len(suffix) + 3 <= maximum:
+        prefix_length = maximum - len(suffix) - 3
+        return description[:prefix_length] + "..." + suffix
+    return description[:maximum - 3] + "..."
+
+
+def validate_navigation(source, page_count):
+    function = require_match(
+        r"menuStatus_t\s+menuShortcutHelp\(uiEvent_t\s*\*ev,\s*bool\s+isFirstRun\)\s*\{(.*?)\n\}",
+        source, "menuShortcutHelp()", re.S).group(1)
+    checks = (
+        (r"guidePage\s*=\s*GUIDE_PAGE_MODES_LOCKS", "Options default page"),
+        (r"if\s*\(parentMenu\s*==\s*UI_CHANNEL_MODE\).*?guidePage\s*=\s*GUIDE_PAGE_CHANNEL",
+         "Channel context page"),
+        (r"else if\s*\(parentMenu\s*==\s*UI_VFO_MODE\).*?guidePage\s*=\s*GUIDE_PAGE_VFO",
+         "VFO context page"),
+        (r"\(guidePage\s*\+\s*1U\)\s*%\s*ARRAY_COUNT\(guidePages\)", "forward page wrapping"),
+        (r"ARRAY_COUNT\(guidePages\)\s*-\s*1U", "reverse page wrapping"),
+        (r"KEYCHECK_SHORTUP\(ev->keys,\s*KEY_GREEN\).*?"
+         r"KEYCHECK_SHORTUP\(ev->keys,\s*KEY_RED\).*?menuSystemPopPreviousMenu\(\)",
+         "GREEN/RED guide exit"),
+    )
+    for pattern, description in checks:
+        if not re.search(pattern, function, re.S):
+            raise RuntimeError(f"Radio Guide {description} behavior is missing")
+    if not re.search(r"ARRAY_COUNT\(guidePages\)\s*==\s*\(GUIDE_PAGE_QUICKKEYS\s*\+\s*1\)", source):
+        raise RuntimeError("Radio Guide page-index assertion is missing")
+    if page_count != len(parse_enum_names(source, r"enum", r";", "GUIDE_PAGE_")):
+        raise RuntimeError("Radio Guide page count does not match its page enum")
+
+
+def validate_layout(layout, pages, languages):
+    if not pages:
+        raise RuntimeError("guidePages[] is empty")
+    if len(pages) > layout["max_rows"]:
+        raise RuntimeError("page count exceeds display row capacity")
+    if layout["quickkey_chars"] >= layout["quickkey_buffer_size"]:
+        raise RuntimeError("QuickKeys description buffer does not include a terminator")
+
+    for page in pages:
+        rows = page["rows"]
+        if not rows:
+            raise RuntimeError(f"{page['title_id']} has no rows")
+        if len(rows) > layout["max_rows"]:
+            raise RuntimeError(
+                f"{page['title_id']} has {len(rows)} rows; display capacity is {layout['max_rows']}")
+        first_y = layout["body_y"]
+        last_y = first_y + (len(rows) - 1) * layout["row_height"]
+        if last_y + layout["font_height"] > layout["footer_y"]:
+            raise RuntimeError(f"{page['title_id']} last row overlaps the footer")
+        if first_y < layout["header_height"]:
+            raise RuntimeError(f"{page['title_id']} first row overlaps the header")
+        title_width = len(page["title"]) * layout["title_width"]
+        if title_width > layout["width"]:
+            raise RuntimeError(f"{page['title_id']} title is wider than the display")
+
+        for row_index, (key, description, text_id) in enumerate(rows):
+            y = first_y + row_index * layout["row_height"]
+            if y + layout["font_height"] > layout["footer_y"]:
+                raise RuntimeError(f"{page['title_id']} row {row_index + 1} overlaps the footer")
+            if page["quickkeys"]:
+                clipped = clip_quickkey_description(description, layout["quickkey_chars"])
+                if len(clipped) > layout["quickkey_chars"]:
+                    raise RuntimeError(f"QuickKeys sample row {row_index} exceeds its column")
+                key_right = layout["key_x"] + len(key) * layout["font_width"]
+                if key_right > layout["quickkey_text_x"]:
+                    raise RuntimeError(f"QuickKeys sample key {key!r} overlaps its description")
+                if len(description.encode("latin-1")) >= layout["quickkey_buffer_size"]:
+                    raise RuntimeError(f"QuickKeys sample row {row_index} exceeds its source buffer")
+                continue
+            if key == "SECTION_HEADER":
+                if len(description) * layout["font_width"] > layout["width"]:
+                    raise RuntimeError(f"{page['title_id']} section heading is too wide")
+                if row_index + 1 < len(rows):
+                    divider_y = y + layout["row_height"] - 1
+                    next_y = y + layout["row_height"]
+                    if divider_y >= next_y:
+                        raise RuntimeError(f"{page['title_id']} section divider overlaps the next row")
+            else:
+                key_right = layout["key_x"] + len(key) * layout["font_width"]
+                description_right = layout["text_x"] + len(description) * layout["font_width"]
+                if key_right > layout["text_x"]:
+                    raise RuntimeError(f"{page['title_id']} key label {key!r} overlaps its description")
+                if description_right > layout["width"]:
+                    raise RuntimeError(
+                        f"{page['title_id']} description {text_id} extends beyond the display")
+
+    # Exercise the firmware's ellipsis and menu-entry-number preservation rules.
+    quickkey_limit = layout["quickkey_chars"]
+    for example in ("Long Contact Name From Codeplug", "North American Emergency Zone",
+                    "International Contacts 12", "A Very Long Action Description"):
+        clipped = clip_quickkey_description(example, quickkey_limit)
+        if len(clipped) > quickkey_limit:
+            raise RuntimeError("QuickKeys clipping check exceeded its description column")
+    if not clip_quickkey_description("International Contacts 12", quickkey_limit).endswith("12"):
+        raise RuntimeError("QuickKeys clipping no longer preserves menu-entry numbers")
+
+    readme = read_text(README)
+    linked_images = set(re.findall(r"docs/screens/(radio_guide_[a-z_]+\.png)", readme))
+    generated_images = {output_name(page["title_id"]) for page in pages}
+    if linked_images != generated_images:
+        raise RuntimeError(f"README Radio Guide screenshot inventory mismatch; "
+                           f"missing links={sorted(generated_images - linked_images)}, "
+                           f"unexpected links={sorted(linked_images - generated_images)}")
+    if not languages:
+        raise RuntimeError("language completeness validation did not inspect any tables")
+
+
+def draw_title(screen, title, palette, emcom_style, layout):
+    width = layout["width"]
+    height = layout["header_height"]
+    screen.fill(0, 0, width, height, palette["bar"])
+    if emcom_style:
+        screen.fill(0, 0, layout["title_accent_width"], height - 1, palette["rx"])
+        title = firmware_upper(title)
+        title_x = layout["emcom_title_x"]
+    else:
+        title_x = max(0, (width - len(title) * layout["title_width"]) // 2)
+    screen.fill(0, height - 1, width, 1, palette["mut"])
+    screen.text(title_x, layout["title_y" if emcom_style else "classic_title_y"],
+                title, 2, palette["barFg"])
+
+
+def render_page(page, guide, layout, theme_name):
+    palette, emcom_style = THEMES[theme_name]
+    screen = R.Screen(palette["bg"])
+    draw_title(screen, page["title"], palette, emcom_style, layout)
+    for row_index, (key, description, _) in enumerate(page["rows"]):
+        y = layout["body_y"] + row_index * layout["row_height"]
+        if page["quickkeys"]:
+            screen.text(layout["key_x"], y, key, 1, palette["fg"])
+            screen.text(layout["quickkey_text_x"], y,
+                        clip_quickkey_description(description, layout["quickkey_chars"]),
+                        1, palette["fg"])
+        elif key == "SECTION_HEADER":
+            x = (layout["width"] - len(description) * layout["font_width"]) // 2
+            screen.text(x, y, firmware_upper(description), "1b", palette["fg"])
+            screen.line(layout["key_x"], y + layout["row_height"] - 1,
+                        layout["width"] - layout["key_x"], y + layout["row_height"] - 1,
+                        palette["mut"])
         else:
-            s.text(3, y, key, 1, R.DARK['fg'])
-            s.text(48 if quickkeys else 64, y, description, 1, R.DARK['fg'])
+            screen.text(layout["key_x"], y, key, 1, palette["fg"])
+            screen.text(layout["text_x"], y, description, 1, palette["fg"])
 
-    s.fill(0, 111, 160, 17, R.DARK['bar'])
-    s.text(2, 116, f"UP/DN:{footer['PAGE_NAVIGATION']} RED:{footer['EXIT']}", 1, R.DARK['barFg'])
-    s.png(os.path.join(HERE, path))
+    footer_y = layout["footer_y"]
+    screen.fill(0, footer_y, layout["width"], layout["footer_height"], palette["bar"])
+    footer = ("UP/DN:" + guide["PAGE_NAVIGATION"].decode("latin-1") +
+              " RED:" + guide["EXIT"].decode("latin-1"))
+    screen.text(layout["footer_x"], footer_y + layout["footer_text_offset"],
+                footer, 1, palette["barFg"])
+    return screen
 
 
-if __name__ == '__main__':
-    pages, guide = read_pages()
-    for title, rows, title_id in pages:
-        render(title, rows, guide, OUT_NAMES[title_id], title_id == 'QUICKKEYS_TITLE')
-    print('ok')
+def pixel_bytes(screen, scale):
+    raw = bytearray()
+    for row in screen.px:
+        scanline = bytearray(b"\x00")
+        for pixel in row:
+            scanline.extend(bytes(pixel) * scale)
+        for _ in range(scale):
+            raw.extend(scanline)
+    return bytes(raw)
+
+
+def read_png_pixels(path):
+    data = open(path, "rb").read()
+    if not data.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise RuntimeError(f"{path} is not a PNG")
+    offset = 8
+    image_header = None
+    compressed = bytearray()
+    while offset + 12 <= len(data):
+        length = struct.unpack(">I", data[offset:offset + 4])[0]
+        kind = data[offset + 4:offset + 8]
+        chunk = data[offset + 8:offset + 8 + length]
+        if len(chunk) != length:
+            raise RuntimeError(f"truncated PNG chunk in {path}")
+        if kind == b"IHDR":
+            image_header = chunk
+        elif kind == b"IDAT":
+            compressed.extend(chunk)
+        elif kind == b"IEND":
+            break
+        offset += 12 + length
+    if image_header is None or len(image_header) != 13:
+        raise RuntimeError(f"missing PNG header in {path}")
+    width, height, depth, colour, compression, filtering, interlace = struct.unpack(
+        ">IIBBBBB", image_header)
+    if (depth, colour, compression, filtering, interlace) != (8, 2, 0, 0, 0):
+        raise RuntimeError(f"unsupported PNG format in {path}")
+    pixels = zlib.decompress(bytes(compressed))
+    row_size = (width * 3) + 1
+    if len(pixels) != height * row_size:
+        raise RuntimeError(f"unexpected pixel data length in {path}")
+    if any(pixels[row * row_size] != 0 for row in range(height)):
+        raise RuntimeError(f"unsupported PNG row filter in {path}")
+    return width, height, pixels
+
+
+def png_name(title_id):
+    return os.path.join(HERE, output_name(title_id))
+
+
+def run(check_only=False, theme="day", output_dir=HERE):
+    source = read_text(SOURCE)
+    layout = read_layout(source)
+    pages, guide = read_pages(source)
+    languages = parse_languages(layout, guide, pages)
+    validate_navigation(source, len(pages))
+    validate_layout(layout, pages, languages)
+
+    # Exercise all firmware theme paths with every page, including the classic
+    # shared menu-title path and the EMCOM night-title override.
+    theme_previews = {(page["title_id"], name): render_page(page, guide, layout, name)
+                      for page in pages for name in THEMES}
+    if check_only:
+        for page in pages:
+            path = png_name(page["title_id"])
+            width, height, pixels = read_png_pixels(path)
+            expected_width = layout["width"] * R.SCALE
+            expected_height = layout["height"] * R.SCALE
+            expected = pixel_bytes(theme_previews[(page["title_id"], "day")], R.SCALE)
+            if (width, height) != (expected_width, expected_height) or pixels != expected:
+                raise RuntimeError(
+                    f"stale screenshot {os.path.basename(path)}; rerun render_radio_guide.py")
+        print(f"validated {len(pages)} pages, {len(languages)} language tables, "
+              f"{len(THEMES)} theme layouts, and all README screenshots")
+        return
+
+    os.makedirs(output_dir, exist_ok=True)
+    for page in pages:
+        screen = theme_previews[(page["title_id"], theme)]
+        screen.png(os.path.join(output_dir, output_name(page["title_id"])))
+    print(f"rendered {len(pages)} pages with {theme} theme")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true",
+                        help="validate definitions, translations, layout, and screenshot pixels")
+    parser.add_argument("--theme", choices=sorted(THEMES), default="day",
+                        help="preview theme; day is used for README screenshots")
+    parser.add_argument("--output-dir", default=HERE,
+                        help="directory for rendered PNGs (defaults to docs/screens)")
+    arguments = parser.parse_args()
+    try:
+        run(arguments.check, arguments.theme, arguments.output_dir)
+    except (RuntimeError, OSError, struct.error, ValueError) as error:
+        print(f"Radio Guide renderer: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
