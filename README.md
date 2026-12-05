@@ -76,7 +76,7 @@ layout, fonts and icons (`docs/screens/`, example data).
    [how-to](PLANS/rt3s_instrukcja_pl.md).
 
 Language packs must match the firmware's table version. This firmware uses
-version `0x13`; install the `.gla` files from the matching
+version `0x15`; install the `.gla` files from the matching
 `OpenGD77_Languages.zip` after updating the radio. Older incompatible packs are
 rejected safely and the radio selects English. After installing the matching
 pack, select it again under **Options → Language**.
@@ -588,79 +588,95 @@ arrow actions.
 
 | Key | Action |
 |---|---|
-| LONG UP (release SK2) | Start scanning the current zone |
-| UP or clockwise KNOB | While paused, advance one channel in the scan direction and continue |
-| DN | Reverse direction while the scan is moving; while paused, stop the scan |
-| * | Add the paused channel to the temporary nuisance-skip list and resume |
-| Other key | Stop scanning; the first press is consumed, so press again for its normal action |
-| SK2 alone | Allow the backlight without stopping the scan |
-| SK2+UP | Stop the scan instead of manually advancing |
-| SK1 while paused | Show the current channel details while held |
+| LONG UP (SK2 released) | Start scanning the current zone |
+| UP or clockwise KNOB | While paused, advance one channel in the scan direction and resume |
+| DN while moving | Reverse scan direction |
+| DN while paused | Stop scanning; it does not reverse |
+| * while fully paused | Add the active channel to the temporary nuisance list and resume |
+| Other key | Stop scanning; the first press is consumed |
+| SK2+UP/DN | Stop instead of running the arrow-key scan action |
+| SK2 alone | Keep scanning and allow the backlight |
+| SK1 while fully paused | Show channel settings while held |
 
-LONG UP starts Channel scanning immediately when the current zone has at least
-two enabled channels. Entries marked Zone Skip, or All Channels Skip in the
-All Channels zone, are omitted. The scanner starts in the forward direction.
-UP and clockwise KNOB manually advance only while the scan is paused or in its
-short signal-check pause; while it is moving, they leave the automatic scan
-running. DN reverses direction only while it is moving. If it is paused on a
-signal, DN stops the scan instead of reversing it. The `*` nuisance skip works
-only after a signal has reached the full paused state, with SK2 released; the
-list is cleared when a new scan starts.
+LONG UP starts scanning the currently selected zone if it has at least two
+eligible channels. In a regular zone, channels marked **Zone Skip** are
+omitted. Selecting the **All Channels** virtual zone scans all codeplug
+channels except those marked **All Skip**. If nuisance deletion leaves fewer
+than two channels to scan, scanning ends. A new scan clears the temporary
+nuisance list and starts in the forward direction.
 
-The Scan Pause setting controls a received signal: **Stop** ends scanning,
-**Pause** waits for the configured delay and resumes, and **Hold** stays paused
-until you advance or stop it. Release SK2 for UP, DN, and `*`; holding SK2
-with one of those keys stops the scan instead of running its scan action. SK2
-alone allows backlight. In DMR, channel scanning loads each channel's
-configured RX Group and uses the current channel-mode contact index when valid;
-an out-of-range index resets to zero, and a channel without a usable RX Group
-uses its configured contact. The scanner does not cycle every contact in each
-group. A manual talkgroup override remains active while scanning and can limit
-which DMR traffic is accepted when destination filtering is enabled; the
-**None** filter accepts any destination. Channel skip flags and the scan pause
-setting still apply.
+UP and clockwise KNOB manually move only when scanning is in its short
+signal-check pause or full signal pause. While the scanner is moving, they do
+not make a manual step and automatic scanning continues. DN reverses direction
+only in the moving state; during either pause state, DN stops the scan. The `*`
+nuisance shortcut requires a fully confirmed signal pause (`SCAN_STATE_PAUSED`)
+and SK2 released. It does not work during the short signal-check pause or while
+the scan is moving. SK2+UP/DN stops the scan, while SK2 alone permits the
+backlight. SK1 shows channel settings only during a full pause and only while
+held. PTT also stops an active scan; that event does not start TX. Release and
+press PTT again after scanning stops to transmit on the selected channel, if it
+has a TX frequency. Holding PTT through scan shutdown lets TX begin once the
+scan is inactive.
+
+**Options → Radio Options → Scan Mode** selects **Stop**, **Pause**, or
+**Hold**; **Scan Delay** sets the delay used by Pause and Hold. Stop exits on a
+confirmed signal. Pause resumes after the configured delay, even if the signal
+is still present. Hold stays on the signal until it clears, then waits the
+configured delay before resuming. The factory defaults are Hold and 5 seconds.
+
+In DMR, scanning loads each channel's configured RX Group and uses the current
+channel-mode contact index when valid; an out-of-range index resets to zero,
+and a channel without a usable RX Group uses its configured contact. The
+scanner does not cycle every contact in each group. A manual talkgroup override
+remains active while scanning and can limit which DMR traffic is accepted when
+destination filtering is enabled; **None** accepts any destination.
 
 **VFO Scan**
 
 | Key | Action |
 |---|---|
-| LONG UP from normal VFO | Enter scan setup; scanning has not started yet |
-| NUMBERS in scan setup | Enter six digits for the lower limit, then six for the upper |
-| GREEN during a partial limit | Fill the rest of that six-digit limit with zeros; completing both limits saves them |
-| LONG UP in scan setup | Start or resume the frequency scan |
-| UP or clockwise KNOB | Step one frequency in the scan direction and resume scanning |
-| DN | Reverse scan direction, including while paused |
-| * | Add the paused frequency to the temporary nuisance-skip list and resume |
+| First LONG UP from normal VFO | Enter scan setup; scanning is not active yet |
+| Second LONG UP in setup | Start the frequency scan |
+| NUMBERS in setup | Enter six digits for the lower limit, then six for the upper |
+| GREEN during a partial limit | Fill the remaining digits of that limit with zeros |
+| UP or clockwise KNOB | Step one frequency in the scan direction and continue/resume |
+| DN | Reverse direction, including while paused |
+| * while fully paused | Add the active frequency to the temporary nuisance list and resume |
 | Other key | Stop the active scan; the first press is consumed |
-| LONG DN when stopped | Exit scan setup and return to normal VFO mode |
-| SK2 alone | Allow the backlight without stopping the scan |
-| SK2+UP | Stop the scan instead of stepping forward |
+| LONG DN when stopped | Exit setup and return to normal VFO mode |
 
-If either VFO scan limit is unset, scan setup defaults to the current RX
-frequency through 1 MHz above it. If that upper limit would leave the current
-band, the firmware uses the next configured band's minimum frequency, wrapping
-from the last band to the first; near the last band's upper edge this can create
-a very wide interval. Saved limits are per VFO. The six-digit format is MHz
-with three decimal digits (for example,
-`145000` is 145.000 MHz). GREEN pads a partial current limit with trailing
-zeroes; after the twelfth digit, the firmware validates and stores both limits.
-It sorts reversed endpoints, widens a range narrower than one tuning step, and
-rejects endpoints outside supported bands. Starting a scan moves to the lower
-limit only when the current frequency is outside the saved range.
+Scan limits are stored separately for VFO A and VFO B. If either limit is
+unset, setup defaults to the current RX frequency through 1 MHz above it. If
+that upper endpoint is outside a supported band, firmware substitutes the
+minimum of the next band, wrapping to the first band after the last. This can
+make a wide interval near a band edge. The six-digit format is MHz with three
+decimal digits (`145000` means 145.000 MHz). Enter six lower-limit digits,
+followed by six upper-limit digits. GREEN pads a partial endpoint with trailing
+zeroes; after the twelfth digit, firmware validates and saves both endpoints.
+Reversed endpoints are sorted, a range narrower than one tuning step is
+widened, and unsupported endpoints are rejected. Starting a scan moves to the
+lower limit only if the current frequency is outside the saved range. With no
+limits set, the guide displays the default RX-to-RX+1 MHz range.
 
-While VFO scanning is active, DN always reverses direction; even LONG DN is
-handled as a direction change until the scan has stopped. Other keypresses stop
-the scan without performing their usual action. SK1+GREEN stops the scan and
-opens Quick Menu on release; close that menu before using LONG DN to
-exit scan setup. If LONG # was used to stop the scan, press it again to open
-band scope.
-The `*` nuisance skip works only on a fully paused signal and
-only in normal VFO frequency-scan mode; it does not apply to Dual Watch or the
-band-scope sweep. The Scan Pause setting has the same Stop / Pause / Hold
-behavior as Channel scanning. Release SK2 for UP, DN, and `*`; holding SK2
-with one of those keys stops the scan instead of running its scan action. SK2
-alone allows backlight. Holding SK1+SK2 temporarily swaps the VFO's RX/TX
-frequencies while held; this does not reverse scan direction.
+The scan frequency increment is the VFO's **Step Freq** setting. Set it from
+VFO mode with **SK2+GREEN → Channel Details → Step Freq** before scanning. The
+separate **Radio Options → Scan dwell** setting controls how long the scanner
+stays at each frequency; it does not change the frequency increment.
+
+UP and clockwise KNOB advance by the configured step and continue scanning.
+DN reverses direction even while paused; with SK2 held, UP/DN stop the scan
+instead of performing their scan action. The `*` nuisance shortcut requires a
+fully confirmed signal pause and SK2 released. It is available only in normal
+VFO frequency-scan mode, not Dual Watch or Band Scope, and the temporary list
+clears when a new scan starts. SK2 alone allows the backlight. Any other key
+stops the scan and is consumed. While active, LONG DN is also a direction
+change; stop scanning first, then LONG DN exits setup. SK1+GREEN stops the scan
+and opens Quick Menu on release. If LONG # stopped the scan, press LONG # again
+to open Band Scope. Holding SK1+SK2 temporarily swaps the VFO's RX/TX
+frequencies while held; it does not reverse scan direction. PTT stops an active
+scan without starting TX on that same event. Release and press PTT again after
+it stops to transmit on the selected VFO's TX frequency; holding PTT through
+scan shutdown lets TX begin once the scan is inactive.
 
 In DMR VFO scan, frequency steps keep the VFO's configured contact and RX
 Group selection; scanning does not cycle the group's contacts. A manual
@@ -672,14 +688,38 @@ destination.
 
 | Key | Action |
 |---|---|
-| SK1+GREEN | open the VFO Quick Menu |
-| UP/DN | select Dual Watch in that menu |
-| GREEN | start Dual Watch |
-| Other keypad key, while active | stop Dual Watch; the key is consumed |
+| SK1+GREEN | Open the VFO Quick Menu |
+| UP/DN or rotary knob | Select Dual Watch in the Quick Menu |
+| GREEN | Start Dual Watch |
+| Any keypad key or rotary input while active | Stop it; the input is consumed |
+| PTT while active | Stop Dual Watch without starting TX |
+| PTT after it stops | Transmit on the selected VFO's TX frequency |
 
-Dual Watch alternates receive checks between VFO A and B. While active, keypad
-keys stop it; direction reversal and nuisance-frequency deletion are
-unavailable. The guide shortcut is not available while Dual Watch is active.
+Before starting, configure the RX and TX frequencies and mode for both VFO A
+and VFO B. In normal VFO mode, use LONG RED to switch between A and B, tune
+each one, then return to the VFO you want selected when Dual Watch stops. The
+Quick Menu also has a VFO A/B selector.
+
+Dual Watch alternates the single receiver between the two VFOs; it is not
+simultaneous dual reception. While alternating, the screen shows both RX
+frequencies labeled A and B. The current VFO being checked is not highlighted
+between scan intervals. When a signal pauses the scan, the screen shows that
+current VFO with its A/B label.
+
+Dual Watch uses the shared **Scan Mode** and **Scan Delay** settings described
+above. Stop exits on a confirmed signal; Pause resumes alternating after the
+delay even if the signal remains; Hold waits for the signal to clear, then
+waits the delay before alternating again. There is no separate pause or resume
+key. Any key or rotary input stops Dual Watch and is consumed; press the key
+again after it stops to tune, switch VFOs, or change frequency, power, squelch,
+or mode. Pressing PTT ends Dual Watch first and does not start transmission on
+that same event. The VFO selected when the watch stops is retained; release and
+press PTT again to transmit on that VFO's configured TX frequency. Holding PTT
+through scan shutdown lets TX begin once Dual Watch is inactive.
+
+Dual Watch is a VFO operation mode and cannot run together with frequency
+scanning or Band Scope. Stop the active VFO operation before starting Dual
+Watch. Each VFO keeps its own FM or DMR configuration.
 
 **Band Scope**
 
@@ -705,7 +745,7 @@ guide shortcut is not available while the sweep is active; stop the sweep first.
 | TG override / private call | first Channel UP/DN clears it without advancing the group index |
 | * DMR | toggle timeslot 1 / 2 and set a manual override |
 | LONG * | clear the manual timeslot override |
-| LONG SK2 | enter DMR monitor while held; release to exit |
+| X-LONG SK2 | enter DMR monitor while held; release to exit |
 
 Channel mode resets a manual talkgroup override on UP/DN. With no usable RX
 Group, those keys cannot select another contact, but still clear an active
@@ -718,23 +758,93 @@ keep the configured contact selection rather than cycling every group entry.
 
 | Key | Action |
 |---|---|
+| SHORT SK1 | Repeat the current voice prompt; stop playback if a prompt is already playing |
+| HOLD SK1 | Show Channel/VFO details while held; release to return |
+| X-LONG SK1 | Speak details when voice prompts are enabled |
+| SHORT SK2 | During a displayed DMR caller, adopt its TG/private ID and differing TS/CC on release |
+| X-LONG SK2 | Enter DMR monitor while held; release to restore the prior receive settings |
 | SK1+GREEN | open the quick menu |
+| SK2+GREEN | open Channel Details |
+| SK1+RED | short press toggles day/night; long press clears the override |
 | SK1+5 | blackout on / off |
-| SK1+9 twice | start / stop SOS |
-| SK1+RED | day / night theme |
-| LONG SK1 | announce channel details when voice prompts are enabled |
-| LONG SK2 | enter DMR monitor while held; release to exit |
+| SK1+9 twice | Confirm SOS on/off with two presses within 3 seconds |
+| SK2+DIGIT | run the QuickKey assigned to that digit |
+
+SK1 short and extra-long prompt actions depend on voice prompts being enabled. A
+short SK1 release repeats the current prompt, or stops playback if a prompt is
+already playing. Holding SK1 temporarily displays channel settings and
+receive/transmit details; the extra-long SK1 press speaks those details when
+prompts are enabled. If speech is playing, the short-release or extra-long
+prompt action stops it. Channel scan must be stopped or fully paused before
+these displays are available.
+
+SK2 short release only adopts the incoming DMR caller settings while caller data
+is displayed and the received TG/private ID, timeslot, or colour code differs
+from the transmit settings. When needed, the firmware applies a manual timeslot
+override. With no active caller data, SK2 short has no general action. DMR monitor
+starts after an extra-long SK2 hold and is momentary; releasing SK2 exits and
+restores the saved receive filters. While monitor is active, other input first exits the
+monitor and is consumed, so press the desired shortcut again. SK1+GREEN opens
+Quick Menu on release; holding SK2 as well invokes the existing battery prompt.
+SK1+RED short toggles the day/night override; a long press clears that override
+and returns to automatic theme selection. SK1+9 requires a second press within
+three seconds to confirm either SOS on or SOS off; the first press only asks for
+confirmation. APRS side-key operations are listed on the APRS page below.
+In idle VFO operation, holding SK1+SK2 temporarily reverses RX/TX; releasing
+either key clears it. That modifier takes precedence over the extra-long SK1
+voice announcement.
 
 **APRS**
 
 | Key or setting | Action |
 |---|---|
-| SK1+1 | toggle APRS beaconing |
-| SK1+2 | send a beacon when APRS is configured and TX is allowed |
-| SK1+4 | toggle background APRS RX when that feature is enabled |
-| SK2+DIGIT | open APRS RX only when that menu is assigned to the slot |
-| Options → APRS | choose Manual, Auto or Smart beacon mode |
-| main menu → APRS RX | monitor received frames and stations |
+| SK1+1 | enable or suspend beaconing when a beacon mode is selected |
+| SK1+2 | request one beacon in Manual, Auto or Smart mode |
+| SK1+4 | toggle background APRS reception |
+| Main menu → APRS RX | open the APRS receive viewer; this is a menu entry, not a fixed key combo |
+| `#` / UP/DN in APRS RX | cycle Frames, Stations, Radar and Messages views; move through the selected list |
+| `1` / GREEN in APRS RX | `1` starts a new message; GREEN opens a reply to the selected station/message |
+| Options → APRS | set beacon mode, location, power, timing, comment and canned replies |
+| Channel Details → APRS Config | assign an APRS codeplug profile to the current channel |
+| Options → QuickKeys | assign APRS RX to a slot, then open it with SK2+DIGIT |
+
+The fixed shortcuts have separate jobs. SK1+1 toggles the enabled/suspended
+state; it does not select a beacon mode. SK1+2 requests one beacon rather than
+starting periodic beaconing. That key is handled in Manual, Auto and Smart
+mode, but not when mode is Off or PTT. Auto sends on its configured interval;
+Smart sends according to movement and turn rules; Manual sends only when
+requested. A send also requires beaconing enabled, a valid APRS configuration
+for the current channel, a usable position and permission to transmit. The
+current channel must have an APRS codeplug profile. DMR beaconing additionally
+needs an APRS transmit frequency in that profile; otherwise the normal channel
+transmit frequency is used when allowed. TX inhibit, an active scan, or another
+APRS transmission prevents a beacon.
+
+In **Options → APRS**, select **Mode** (Off, Manual, PTT, Auto or Smart) and
+**Location**. A GPS-based position uses the radio's current GPS fix when
+available; a stored fixed position can be used when there is no fix. Channel
+location uses the coordinates saved in the selected channel's APRS profile.
+**Comment** edits the beacon comment for the current channel and writes it back
+to the codeplug; it is unavailable when that channel has no APRS profile.
+**Replies** edits the 12 canned message texts stored in radio flash.
+
+The APRS RX viewer is separate from background reception. **SK1+4** toggles
+background APRS reception while the operator remains in the normal radio UI.
+Opening **Main menu → APRS RX** displays frames and stations received by the
+APRS receiver; it does not tune the radio to a preset frequency. Select an
+appropriate FM receive channel first. Both background capture and the viewer
+pause when the radio is not in analog FM receive, during transmission, or while
+audio/voice prompts use the shared capture path. These APRS RX controls are
+compiled for `PLATFORM_MDUV380`, including the standard and +10W images.
+`#` cycles Frames, Stations, Radar and Messages, while UP/DN moves through
+entries. On a frame, `*` shows its raw contents. In Stations or Messages, GREEN opens a reply to the selected station
+or message; bulletins cannot be replied to. Press `1` to start a new message and
+enter its recipient. Choose a canned reply and press GREEN to send it as-is, or
+RIGHT to edit it first. A typed message can also be entered and sent from the
+editor. Message sending requires the current channel's APRS profile and an
+allowed transmit path. To reach APRS RX with **SK2+DIGIT**, first assign the
+APRS RX menu entry to that QuickKey slot in **Options → QuickKeys**; no fixed
+SK2+digit assignment is reserved for APRS.
 
 ### Quickkeys menu — *Options → Quickkeys*
 
@@ -892,8 +1002,11 @@ de-/pre-emphasis tone twist, DPLL bit clock, NRZI, HDLC, AX.25 FCS check.
 It only owns the I2S while nothing else needs it (beeps, voice prompts,
 DMR audio and TX take over and the capture restarts by itself).
 
-The APRS RX screen (main menu, quickkey, or `9` on the RSSI screen) has four
-views, cycled with `#`. The status strip under the title shows the decoder
+From Channel or VFO, APRS RX has no reserved direct key combination: open it
+from the main menu or assign its menu entry in **Options → QuickKeys**. The
+RSSI screen has a separate `9` shortcut (with SK2 released) that works only
+while that screen is open. The APRS RX screen has four views, cycled with `#`.
+The status strip under the title shows the decoder
 state (`RX` with the audio level, `PAUSE`, `NO CLK`, or `FM ONLY` on a DMR
 channel), the frames decoded / with errors (`OK42 E3`) and, on the right, the
 frequency it listens on (`144.800`, the channel / VFO RX frequency). The view
