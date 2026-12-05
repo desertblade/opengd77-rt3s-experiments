@@ -178,7 +178,7 @@ jobs:
             ### Language packs
 
             Install the `.gla` files from `OpenGD77_Languages.zip` with this
-            firmware. This release uses language table version `0x17`; packs
+            firmware. This release uses language table version `0x19`; packs
             from older table versions are rejected and the radio selects
             English. After installing a matching pack, select it again under
             **Options → Language**.

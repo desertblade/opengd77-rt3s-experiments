@@ -76,7 +76,7 @@ layout, fonts and icons (`docs/screens/`, example data).
    [how-to](PLANS/rt3s_instrukcja_pl.md).
 
 Language packs must match the firmware's table version. This firmware uses
-version `0x17`; install the `.gla` files from the matching
+version `0x19`; install the `.gla` files from the matching
 `OpenGD77_Languages.zip` after updating the radio. Older incompatible packs are
 rejected safely and the radio selects English. After installing the matching
 pack, select it again under **Options → Language**.
@@ -495,8 +495,8 @@ the saved assignments in the current codeplug.
 | Key | Action |
 |---|---|
 | KNOB | previous / next channel |
-| UP/DN FM | adjust squelch |
-| UP/DN DMR | step talkgroup / RX Group contact |
+| UP/DN FM | Squelch |
+| UP/DN DMR | TG/Contact |
 | SK2+KNOB | previous / next zone |
 | NUMBERS | enter a channel number in the current zone |
 | GREEN | confirm the entered channel number |
@@ -504,7 +504,7 @@ the saved assignments in the current codeplug.
 | LONG # | toggle repeater reverse; swaps RX/TX frequencies |
 | RED | switch to VFO |
 | SK1+GREEN | open the Channel Quick Menu |
-| SK2+UP/DN | adjust transmit power |
+| SK2+UP/DN | TX Power |
 
 The rotary knob, not UP/DN, changes channels. UP/DN in DMR advances the
 selected RX Group contact only when the group has multiple contacts and no
@@ -531,8 +531,9 @@ flagged Force DMO also uses DMO when reverse is off.
 | SK2+KNOB | select RX (turn up) or TX (turn down) frequency to edit |
 | NUMBERS | enter an eight-digit frequency; valid entry applies on digit eight |
 | GREEN | complete a partial frequency entry with zeroes and confirm |
-| UP/DN FM | adjust squelch |
-| UP/DN DMR | step RX Group contacts |
+| UP/DN FM | Squelch |
+| UP/DN DMR | TG/Contact |
+| SK2+UP/DN | TX Power |
 | RED | switch to Channel; cancel a partial frequency entry |
 | LONG RED | switch between VFO A and VFO B |
 | SK1+GREEN | open the VFO Quick Menu |
@@ -569,7 +570,7 @@ selection shortcut.
 | * DMR | toggle timeslot 1 / 2 and set a manual override |
 | LONG * | clear the manual timeslot override |
 | LONG 0 | mute / unmute audio |
-| SK2+UP/DN | adjust transmit power |
+| SK2+UP/DN | TX Power |
 | MENU * | lock the keypad from the main menu |
 | MENU # | toggle PTT lock from the main menu |
 | SK2+* on the lock screen | unlock the keypad and PTT locks |
@@ -595,7 +596,7 @@ arrow actions.
 | DN while moving | Reverse scan direction |
 | DN while paused | Stop scanning; it does not reverse |
 | * while fully paused | Add the active channel to the temporary nuisance list and resume |
-| Other key | Stop scanning; the first press is consumed |
+| Any key | Stop scanning; the first press is consumed |
 | SK2+UP/DN | Stop instead of running the arrow-key scan action |
 | SK2 alone | Keep scanning and allow the backlight |
 | SK1 while fully paused | Show channel settings while held |
@@ -644,7 +645,7 @@ destination filtering is enabled; **None** accepts any destination.
 | UP or clockwise KNOB | Step one frequency in the scan direction and continue/resume |
 | DN | Reverse direction, including while paused |
 | * while fully paused | Add the active frequency to the temporary nuisance list and resume |
-| Other key | Stop the active scan; the first press is consumed |
+| Any key | Stop the active scan; the first press is consumed |
 | LONG DN when stopped | Exit setup and return to normal VFO mode |
 
 Scan limits are stored separately for VFO A and VFO B. If either limit is
@@ -816,10 +817,9 @@ FM channel or VFO, monitor temporarily switches to DMR autodetection.
 | Key | Action |
 |---|---|
 | SHORT SK1 | Repeat the current voice prompt; stop playback if a prompt is already playing |
-| HOLD SK1 | Show Channel/VFO details while held; release to return |
-| XLONG SK1 | Speak details when voice prompts are enabled |
+| HOLD SK1 | Details when voice prompts are enabled |
 | SHORT SK2 | During a displayed DMR caller, adopt its TG/private ID and differing TS/CC on release |
-| XLONG SK2 | Hold for DMR monitor; release to restore the prior mode and receive settings |
+| HOLD SK2 | Monitor with squelch off; release to restore the prior mode and receive settings |
 | SK1+GREEN | open the quick menu |
 | SK2+GREEN | open Channel Details |
 | SK1+RED (short) | toggle day/night theme |
@@ -831,8 +831,8 @@ FM channel or VFO, monitor temporarily switches to DMR autodetection.
 SK1 short and extra-long prompt actions depend on voice prompts being enabled. A
 short SK1 release repeats the current prompt, or stops playback if a prompt is
 already playing. Holding SK1 temporarily displays channel settings and
-receive/transmit details; the extra-long SK1 press speaks those details when
-prompts are enabled. If speech is playing, the short-release or extra-long
+receive/transmit details; holding SK1 longer speaks those details when prompts
+are enabled. If speech is playing, the short-release or long-hold
 prompt action stops it. Channel scan must be stopped or fully paused before
 these displays are available.
 
@@ -840,10 +840,11 @@ SK2 short release adopts incoming DMR caller settings while caller data is
 displayed and the received TG/private ID, timeslot, or colour code differs from
 the transmit settings. When needed, the firmware applies a manual timeslot
 override. With no active caller data, SK2 short has no caller-adoption action.
-DMR monitor starts after an extra-long SK2 hold and is momentary; releasing SK2 exits and
-restores the saved receive filters. While monitor is active, other input first exits the
-monitor and is consumed, so press the desired shortcut again. SK1+GREEN opens
-Quick Menu on release; holding SK2 as well invokes the existing battery prompt.
+Monitor starts after holding SK2 and is momentary; DMR squelch and filtering are
+disabled until release restores the saved receive settings. While monitor is
+active, other input first exits the monitor and is consumed, so press the
+desired shortcut again. SK1+GREEN opens Quick Menu on release; holding SK2 as
+well invokes the existing battery prompt.
 SK1+RED short toggles the day/night override; a long press clears that override
 and returns to automatic theme selection. SK1+9 requires a second press within
 three seconds to confirm either SOS on or SOS off; the first press only asks for
