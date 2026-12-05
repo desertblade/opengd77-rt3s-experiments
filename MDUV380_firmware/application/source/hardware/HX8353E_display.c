@@ -1531,35 +1531,21 @@ void themeInitToDefaultValues(DayTime_t daytime, bool invert)
 #endif
 }
 
-#if defined(HAS_EMCOM_UI)
-// Fork: a stored theme that is just the classic black / white default (e.g. written when the
-// custom data area was formatted) must not hide the EMCOM colours. A customised one still wins.
-static bool themeIsClassicDefault(const uint16_t *items, bool invert)
-{
-	uint16_t fg = PLATFORM_COLOUR_FORMAT_SWAP_BYTES(RGB888_TO_PLATFORM_COLOUR_FORMAT((invert ? 0xFFFFFFU : 0x000000U)));
-	uint16_t bg = PLATFORM_COLOUR_FORMAT_SWAP_BYTES(RGB888_TO_PLATFORM_COLOUR_FORMAT((invert ? 0x000000U : 0xFFFFFFU)));
-
-	return ((items[THEME_ITEM_FG_DEFAULT] == fg) && (items[THEME_ITEM_BG] == bg) &&
-			(items[THEME_ITEM_BG_MENU_ITEM_SELECTED] == fg) && (items[THEME_ITEM_BG_HEADER_TEXT] == bg) &&
-			(items[THEME_ITEM_FG_RSSI_BAR] == fg) && (items[THEME_ITEM_FG_MENU_NAME] == fg));
-}
-#endif
-
 void themeInit(bool SPIFlashAvailable)
 {
 	themeInitToDefaultValues(NIGHT, true);
 	themeInitToDefaultValues(DAY, false);
 
-	// Read and apply user's theme, if any
+	// Classic uses saved themes. EMCOM owns its day / night palettes across the UI.
+#if defined(HAS_EMCOM_UI)
+	if (SPIFlashAvailable && (emcomStyleEnabled() == false))
+#else
 	if (SPIFlashAvailable)
+#endif
 	{
 		uint16_t themingTmp[THEME_ITEM_MAX];
 
-		if (codeplugGetOpenGD77CustomData(CODEPLUG_CUSTOM_DATA_TYPE_THEME_DAY, (uint8_t *) &themingTmp)
-#if defined(HAS_EMCOM_UI)
-				&& ((emcomStyleEnabled() == false) || (themeIsClassicDefault(themingTmp, false) == false))
-#endif
-				)
+		if (codeplugGetOpenGD77CustomData(CODEPLUG_CUSTOM_DATA_TYPE_THEME_DAY, (uint8_t *) &themingTmp))
 		{
 			memcpy(&themeItems[DAY], &themingTmp, sizeof(themingTmp));
 
@@ -1567,11 +1553,7 @@ void themeInit(bool SPIFlashAvailable)
 			backgroundColour = themeItems[DAY][THEME_ITEM_BG];
 		}
 
-		if (codeplugGetOpenGD77CustomData(CODEPLUG_CUSTOM_DATA_TYPE_THEME_NIGHT, (uint8_t *) &themingTmp)
-#if defined(HAS_EMCOM_UI)
-				&& ((emcomStyleEnabled() == false) || (themeIsClassicDefault(themingTmp, true) == false))
-#endif
-				)
+		if (codeplugGetOpenGD77CustomData(CODEPLUG_CUSTOM_DATA_TYPE_THEME_NIGHT, (uint8_t *) &themingTmp))
 		{
 			memcpy(&themeItems[NIGHT], &themingTmp, sizeof(themingTmp));
 		}
