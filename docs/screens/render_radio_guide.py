@@ -120,6 +120,9 @@ def read_layout(source):
         "footer_height": define_value(source, "HELP_FOOTER_H"),
         "key_x": define_value(source, "HELP_KEY_X"),
         "text_x": define_value(source, "HELP_TEXT_X"),
+        "index_cursor_x": define_value(source, "HELP_INDEX_CURSOR_X"),
+        "index_number_x": define_value(source, "HELP_INDEX_NUMBER_X"),
+        "index_title_x": define_value(source, "HELP_INDEX_TITLE_X"),
         "quickkey_text_x": define_value(source, "HELP_QUICKKEY_TEXT_X"),
         "quickkey_buffer_size": define_value(source, "HELP_QUICKKEY_DESCRIPTION_BUFFER_SIZE"),
         "language_text_size": define_value(language_header, "LANGUAGE_TEXTS_LENGTH"),
@@ -135,6 +138,8 @@ def read_layout(source):
             f"Radio Guide source targets {layout['width']}x{layout['height']}, expected 160x128")
     if not (layout["key_x"] < layout["quickkey_text_x"] < layout["text_x"] < layout["width"]):
         raise RuntimeError("guide key and description columns are not ordered within the display")
+    if not (layout["index_cursor_x"] < layout["index_number_x"] < layout["index_title_x"] < layout["width"]):
+        raise RuntimeError("topic-index columns are not ordered within the display")
     if layout["quickkey_chars"] < 3 or layout["quickkey_buffer_size"] <= layout["quickkey_chars"]:
         raise RuntimeError("QuickKeys truncation geometry or description buffer is unsafe")
 
@@ -142,10 +147,19 @@ def read_layout(source):
     require_match(r"MENU_HEADER_HEIGHT\s*\+\s*1\s*\+\s*\(row\s*\*\s*HELP_ROW_HEIGHT\)",
                   source, "body row origin")
     require_match(r"DISPLAY_SIZE_Y\s*-\s*HELP_FOOTER_H", source, "footer origin")
-    footer = require_match(r"displayPrintCore\(\s*(\d+)\s*,\s*footerY\s*\+\s*(\d+)\s*,\s*footerLine",
-                           source, "footer text position")
-    layout["footer_x"] = int(footer.group(1))
-    layout["footer_text_offset"] = int(footer.group(2))
+    footer_first = require_match(
+        r"displayPrintCore\(\s*(\d+)\s*,\s*footerY\s*\+\s*(\d+)\s*,\s*footerFirstLine",
+        source, "first footer line position")
+    footer_second = require_match(
+        r"displayPrintCore\(\s*(\d+)\s*,\s*footerY\s*\+\s*(\d+)\s*,\s*footerSecondLine",
+        source, "second footer line position")
+    if footer_first.group(1) != footer_second.group(1):
+        raise RuntimeError("guide footer lines do not share a left margin")
+    layout["footer_x"] = int(footer_first.group(1))
+    layout["footer_first_offset"] = int(footer_first.group(2))
+    layout["footer_second_offset"] = int(footer_second.group(2))
+    if layout["footer_first_offset"] + layout["font_height"] > layout["footer_second_offset"]:
+        raise RuntimeError("guide footer lines overlap")
     title = require_match(r"displayPrintCore\(\s*(\d+)\s*,\s*(\d+)\s*,\s*titleBuffer",
                           source, "night title position")
     layout["emcom_title_x"] = int(title.group(1))
@@ -187,6 +201,13 @@ def parse_guide_strings(path):
             raise RuntimeError(f"duplicate RADIO_GUIDE_TEXT_{name} in {path}")
         values[name] = c_string_bytes(raw_value, path, name)
     return values
+
+
+def parse_radio_guide_title(path):
+    raw = open(path, "rb").read()
+    match = require_match(rb"\.radio_guide\s*=\s*\"((?:\\.|[^\"\\])*)\"", raw,
+                          f"Radio Guide title in {path}")
+    return c_string_bytes(match.group(1), path, "radio_guide")
 
 
 def firmware_upper(value):
@@ -237,6 +258,8 @@ def parse_rows(source, array_name, guide, key_labels):
 
 
 def output_name(title_id):
+    if title_id == "TOPIC_INDEX":
+        return "radio_guide_index.png"
     stem = title_id[:-6].lower()
     if stem == "side_keys":
         stem = "sidekeys"
@@ -245,6 +268,10 @@ def output_name(title_id):
 
 def read_pages(source):
     page_enum = parse_enum_names(source, r"enum", r";", "GUIDE_PAGE_")
+    expected_order = ["CHANNEL", "VFO", "MODES_LOCKS", "CHANNEL_SCAN", "VFO_SCAN",
+                      "DUAL_WATCH", "BAND_SCOPE", "DMR", "SIDE_KEYS", "APRS", "QUICKKEYS"]
+    if page_enum != expected_order:
+        raise RuntimeError(f"Radio Guide page order mismatch: found {page_enum}")
     key_enum = parse_enum_names(source, r"typedef enum", r"guideKey_t;", "GUIDE_KEY_")
     key_labels = parse_key_labels(source)
     missing_labels = set(key_enum) - set(key_labels) - {"SECTION_HEADER"}
@@ -263,7 +290,7 @@ def read_pages(source):
         raise RuntimeError(
             f"English guide string mismatch; missing={sorted(text_ids - set(guide))}, "
             f"extra={sorted(set(guide) - text_ids)}")
-    required_text_ids = {"PAGE_NAVIGATION", "EXIT"}
+    required_text_ids = {"PAGE_NAVIGATION", "EXIT", "GUIDE_MOVE", "GUIDE_OPEN", "GUIDE_INDEX"}
     if not required_text_ids <= set(guide):
         raise RuntimeError(f"missing required footer strings: {sorted(required_text_ids - set(guide))}")
     quickkey_source = read_text(os.path.join(ROOT, "MDUV380_firmware", "application", "source",
@@ -326,6 +353,24 @@ def read_pages(source):
     return pages, guide
 
 
+def build_topic_index(source, pages):
+    default = require_match(r"static uint8_t\s+guidePage\s*=\s*GUIDE_PAGE_(\w+)",
+                            source, "initial topic selection").group(1)
+    page_names = parse_enum_names(source, r"enum", r";", "GUIDE_PAGE_")
+    if default not in page_names or len(pages) != len(page_names):
+        raise RuntimeError("topic index selection does not map to the page definitions")
+    rows = [(str(index + 1), page["title"], page["title_id"])
+            for index, page in enumerate(pages)]
+    return {
+        "title_id": "TOPIC_INDEX",
+        "title": parse_radio_guide_title(ENGLISH).decode("latin-1"),
+        "rows": rows,
+        "quickkeys": False,
+        "is_index": True,
+        "selected_row": page_names.index(default),
+    }
+
+
 def parse_languages(layout, guide, pages):
     builder = read_text(LANGUAGE_BUILDER)
     supported = set(re.findall(r'^#include\s+"([\w]+)\.h"', builder, re.M))
@@ -352,6 +397,7 @@ def parse_languages(layout, guide, pages):
                            f"unexpected={sorted(found - supported)}")
 
     text_ids = set(guide)
+    footer_capacity = (layout["width"] - layout["footer_x"]) // layout["font_width"]
     for path in headers:
         values = parse_guide_strings(path)
         if set(values) != text_ids:
@@ -371,11 +417,27 @@ def parse_languages(layout, guide, pages):
                                    f"{unsupported}")
             if name.endswith("_TITLE") and len(value) > (layout["width"] // layout["title_width"]):
                 raise RuntimeError(f"{os.path.basename(path)} {name} is too wide for the title")
+        index_title = parse_radio_guide_title(path)
+        if not index_title:
+            raise RuntimeError(f"{os.path.basename(path)} has an empty Radio Guide title")
+        if len(index_title) > ((layout["width"] - 8) // layout["title_width"]):
+            raise RuntimeError(f"{os.path.basename(path)} Radio Guide title is too wide")
+        title_glyphs = sorted({byte for byte in index_title
+                               if byte != 0x20 and not (layout["glyph_first"] <= byte <
+                                                      layout["glyph_first"] + layout["glyph_count"])})
+        if title_glyphs:
+            raise RuntimeError(f"{os.path.basename(path)} Radio Guide title uses unsupported font bytes: "
+                               f"{title_glyphs}")
         for page in pages:
             for key, _, text_id in page["rows"]:
                 if page["quickkeys"]:
                     continue
                 value = values[text_id]
+                if page.get("is_index"):
+                    if layout["index_title_x"] + len(value) * layout["font_width"] > layout["width"]:
+                        raise RuntimeError(
+                            f"{os.path.basename(path)} topic title {text_id} exceeds the index column")
+                    continue
                 if key == "SECTION_HEADER":
                     if len(value) * layout["font_width"] > layout["width"]:
                         raise RuntimeError(
@@ -383,9 +445,12 @@ def parse_languages(layout, guide, pages):
                 elif len(value) > layout["static_chars"]:
                     raise RuntimeError(
                         f"{os.path.basename(path)} {text_id} exceeds the description column")
-        footer_text = (b"UP/DN:" + values["PAGE_NAVIGATION"] + b" RED:" + values["EXIT"])
-        footer_capacity = (layout["width"] - layout["footer_x"]) // layout["font_width"]
-        if len(footer_text) > footer_capacity or len(footer_text) >= 32:
+        footer_lines = (
+            b"UP/DN/KNOB:" + values["GUIDE_MOVE"] + b" 1-0:" + values["GUIDE_OPEN"],
+            b"UP/DN/KNOB:" + values["PAGE_NAVIGATION"],
+            b"GREEN:" + values["GUIDE_INDEX"] + b" RED:" + values["EXIT"],
+        )
+        if any((len(line) > footer_capacity) or (len(line) >= 40) for line in footer_lines):
             raise RuntimeError(f"{os.path.basename(path)} navigation footer is too wide")
     return headers
 
@@ -413,16 +478,17 @@ def validate_navigation(source, page_count):
         r"menuStatus_t\s+menuShortcutHelp\(uiEvent_t\s*\*ev,\s*bool\s+isFirstRun\)\s*\{(.*?)\n\}",
         source, "menuShortcutHelp()", re.S).group(1)
     checks = (
-        (r"guidePage\s*=\s*GUIDE_PAGE_MODES_LOCKS", "Options default page"),
-        (r"if\s*\(parentMenu\s*==\s*UI_CHANNEL_MODE\).*?guidePage\s*=\s*GUIDE_PAGE_CHANNEL",
+        (r"guidePage\s*=\s*GUIDE_PAGE_MODES_LOCKS", "Modes & Locks index default"),
+        (r"if\s*\(parentMenu\s*==\s*UI_CHANNEL_MODE\).*?guidePage\s*=\s*GUIDE_PAGE_CHANNEL.*?guideShowingIndex\s*=\s*false",
          "Channel context page"),
-        (r"else if\s*\(parentMenu\s*==\s*UI_VFO_MODE\).*?guidePage\s*=\s*GUIDE_PAGE_VFO",
+        (r"else if\s*\(parentMenu\s*==\s*UI_VFO_MODE\).*?guidePage\s*=\s*GUIDE_PAGE_VFO.*?guideShowingIndex\s*=\s*false",
          "VFO context page"),
-        (r"\(guidePage\s*\+\s*1U\)\s*%\s*ARRAY_COUNT\(guidePages\)", "forward page wrapping"),
-        (r"ARRAY_COUNT\(guidePages\)\s*-\s*1U", "reverse page wrapping"),
-        (r"KEYCHECK_SHORTUP\(ev->keys,\s*KEY_GREEN\).*?"
-         r"KEYCHECK_SHORTUP\(ev->keys,\s*KEY_RED\).*?menuSystemPopPreviousMenu\(\)",
-         "GREEN/RED guide exit"),
+        (r"guideShowingIndex\s*=\s*!guideShowingIndex", "index/page toggle"),
+        (r"\(guidePage\s*\+\s*1U\)\s*%\s*ARRAY_COUNT\(guidePages\)", "forward topic wrapping"),
+        (r"ARRAY_COUNT\(guidePages\)\s*-\s*1U", "reverse topic wrapping"),
+        (r"menuSystemPopPreviousMenu\(\)", "parent-menu exit"),
+        (r"KEYCHECK_SHORTUP_NUMBER\(ev->keys\).*?KEY_0.*?9",
+         "numeric topic shortcuts"),
     )
     for pattern, description in checks:
         if not re.search(pattern, function, re.S):
@@ -436,8 +502,6 @@ def validate_navigation(source, page_count):
 def validate_layout(layout, pages, languages):
     if not pages:
         raise RuntimeError("guidePages[] is empty")
-    if len(pages) > layout["max_rows"]:
-        raise RuntimeError("page count exceeds display row capacity")
     if layout["quickkey_chars"] >= layout["quickkey_buffer_size"]:
         raise RuntimeError("QuickKeys description buffer does not include a terminator")
 
@@ -462,6 +526,15 @@ def validate_layout(layout, pages, languages):
             y = first_y + row_index * layout["row_height"]
             if y + layout["font_height"] > layout["footer_y"]:
                 raise RuntimeError(f"{page['title_id']} row {row_index + 1} overlaps the footer")
+            if page.get("is_index"):
+                number_right = layout["index_number_x"] + len(key) * layout["font_width"]
+                title_right = layout["index_title_x"] + len(description) * layout["font_width"]
+                cursor_right = layout["index_cursor_x"] + layout["font_width"]
+                if cursor_right > layout["index_number_x"] or number_right > layout["index_title_x"]:
+                    raise RuntimeError(f"topic-index row {row_index + 1} columns overlap")
+                if title_right > layout["width"]:
+                    raise RuntimeError(f"topic-index row {row_index + 1} extends beyond the display")
+                continue
             if page["quickkeys"]:
                 clipped = clip_quickkey_description(description, layout["quickkey_chars"])
                 if len(clipped) > layout["quickkey_chars"]:
@@ -531,7 +604,12 @@ def render_page(page, guide, layout, theme_name):
     draw_title(screen, page["title"], palette, emcom_style, layout)
     for row_index, (key, description, _) in enumerate(page["rows"]):
         y = layout["body_y"] + row_index * layout["row_height"]
-        if page["quickkeys"]:
+        if page.get("is_index"):
+            if row_index == page["selected_row"]:
+                screen.text(layout["index_cursor_x"], y, ">", 1, palette["mut"])
+            screen.text(layout["index_number_x"], y, key, 1, palette["fg"])
+            screen.text(layout["index_title_x"], y, firmware_upper(description), 1, palette["fg"])
+        elif page["quickkeys"]:
             screen.text(layout["key_x"], y, key, 1, palette["fg"])
             screen.text(layout["quickkey_text_x"], y,
                         clip_quickkey_description(description, layout["quickkey_chars"]),
@@ -548,10 +626,17 @@ def render_page(page, guide, layout, theme_name):
 
     footer_y = layout["footer_y"]
     screen.fill(0, footer_y, layout["width"], layout["footer_height"], palette["bar"])
-    footer = ("UP/DN:" + guide["PAGE_NAVIGATION"].decode("latin-1") +
-              " RED:" + guide["EXIT"].decode("latin-1"))
-    screen.text(layout["footer_x"], footer_y + layout["footer_text_offset"],
-                footer, 1, palette["barFg"])
+    if page.get("is_index"):
+        footer_first = ("UP/DN/KNOB:" + guide["GUIDE_MOVE"].decode("latin-1") +
+                        " 1-0:" + guide["GUIDE_OPEN"].decode("latin-1"))
+    else:
+        footer_first = "UP/DN/KNOB:" + guide["PAGE_NAVIGATION"].decode("latin-1")
+    footer_second = ("GREEN:" + guide["GUIDE_INDEX"].decode("latin-1") +
+                     " RED:" + guide["EXIT"].decode("latin-1"))
+    screen.text(layout["footer_x"], footer_y + layout["footer_first_offset"],
+                footer_first, 1, palette["barFg"])
+    screen.text(layout["footer_x"], footer_y + layout["footer_second_offset"],
+                footer_second, 1, palette["barFg"])
     return screen
 
 
@@ -609,8 +694,10 @@ def run(check_only=False, theme="day", output_dir=HERE):
     source = read_text(SOURCE)
     layout = read_layout(source)
     pages, guide = read_pages(source)
+    topic_count = len(pages)
+    pages.insert(0, build_topic_index(source, pages))
     languages = parse_languages(layout, guide, pages)
-    validate_navigation(source, len(pages))
+    validate_navigation(source, topic_count)
     validate_layout(layout, pages, languages)
 
     # Exercise all firmware theme paths with every page, including the classic
@@ -627,7 +714,7 @@ def run(check_only=False, theme="day", output_dir=HERE):
             if (width, height) != (expected_width, expected_height) or pixels != expected:
                 raise RuntimeError(
                     f"stale screenshot {os.path.basename(path)}; rerun render_radio_guide.py")
-        print(f"validated {len(pages)} pages, {len(languages)} language tables, "
+        print(f"validated the index and {topic_count} topic pages, {len(languages)} language tables, "
               f"{len(THEMES)} theme layouts, and all README screenshots")
         return
 
@@ -635,7 +722,7 @@ def run(check_only=False, theme="day", output_dir=HERE):
     for page in pages:
         screen = theme_previews[(page["title_id"], theme)]
         screen.png(os.path.join(output_dir, output_name(page["title_id"])))
-    print(f"rendered {len(pages)} pages with {theme} theme")
+    print(f"rendered the index and {topic_count} topic pages with {theme} theme")
 
 
 def main():

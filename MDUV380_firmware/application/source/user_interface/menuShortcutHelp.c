@@ -16,6 +16,9 @@
 #define HELP_FOOTER_H    17
 #define HELP_KEY_X       3
 #define HELP_TEXT_X      64
+#define HELP_INDEX_CURSOR_X 3
+#define HELP_INDEX_NUMBER_X 13
+#define HELP_INDEX_TITLE_X  28
 #define HELP_QUICKKEY_TEXT_X 48
 #define HELP_QUICKKEY_DESCRIPTION_BUFFER_SIZE 64
 #define HELP_FONT_1_WIDTH 6
@@ -28,7 +31,11 @@ enum
 	GUIDE_PAGE_MODES_LOCKS,
 	GUIDE_PAGE_CHANNEL_SCAN,
 	GUIDE_PAGE_VFO_SCAN,
+	GUIDE_PAGE_DUAL_WATCH,
+	GUIDE_PAGE_BAND_SCOPE,
+	GUIDE_PAGE_DMR,
 	GUIDE_PAGE_SIDE_KEYS,
+	GUIDE_PAGE_APRS,
 	GUIDE_PAGE_QUICKKEYS
 };
 
@@ -73,7 +80,10 @@ typedef enum
 	GUIDE_KEY_SK2_UP,
 	GUIDE_KEY_SK2,
 	GUIDE_KEY_SCAN_SIGNAL,
-	GUIDE_KEY_SK1_HOLD
+	GUIDE_KEY_SK1_HOLD,
+	GUIDE_KEY_GROUP,
+	GUIDE_KEY_OVERRIDE,
+	GUIDE_KEY_SK2_DIGIT
 } guideKey_t;
 
 typedef struct
@@ -91,6 +101,7 @@ typedef struct
 } guidePage_t;
 
 static uint8_t guidePage = GUIDE_PAGE_MODES_LOCKS;
+static bool guideShowingIndex = true;
 
 static const guideLine_t channelShortcuts[] =
 {
@@ -108,16 +119,10 @@ static const guideLine_t channelShortcuts[] =
 static const guideLine_t vfoShortcuts[] =
 {
 	{ GUIDE_KEY_KNOB, RADIO_GUIDE_TEXT_TUNE_FREQUENCY },
+	{ GUIDE_KEY_SK2_KNOB, RADIO_GUIDE_TEXT_SELECT_RX_TX },
 	{ GUIDE_KEY_NUMBERS, RADIO_GUIDE_TEXT_FREQUENCY },
 	{ GUIDE_KEY_GREEN, RADIO_GUIDE_TEXT_CONFIRM_FREQUENCY },
-	{ GUIDE_KEY_RED, RADIO_GUIDE_TEXT_TO_CHANNEL },
-	{ GUIDE_KEY_LONG_HASH, RADIO_GUIDE_TEXT_BAND_SCOPE },
-	{ GUIDE_KEY_SECTION_HEADER, RADIO_GUIDE_TEXT_BAND_SCOPE },
-	{ GUIDE_KEY_SCOPE_STAR, RADIO_GUIDE_TEXT_SCOPE_BARS_WATERFALL },
-	{ GUIDE_KEY_SCOPE_SK1_0, RADIO_GUIDE_TEXT_SCOPE_PEAK },
-	{ GUIDE_KEY_SCOPE_SK1_3, RADIO_GUIDE_TEXT_SCOPE_NEXT_BAND },
-	{ GUIDE_KEY_FRONT_UP_DOWN, RADIO_GUIDE_TEXT_SWEEP_GAIN_NOISE },
-	{ GUIDE_KEY_SK1_KNOB, RADIO_GUIDE_TEXT_SWEEP_RESOLUTION }
+	{ GUIDE_KEY_RED, RADIO_GUIDE_TEXT_TO_CHANNEL }
 };
 
 static const guideLine_t modesLocksGuide[] =
@@ -126,8 +131,6 @@ static const guideLine_t modesLocksGuide[] =
 	{ GUIDE_KEY_HOLD_GREEN, RADIO_GUIDE_TEXT_SHORTCUT_HELP },
 	{ GUIDE_KEY_LONG_0, RADIO_GUIDE_TEXT_GENERAL_MUTE },
 	{ GUIDE_KEY_STAR_FM, RADIO_GUIDE_TEXT_GENERAL_FM_FMN },
-	{ GUIDE_KEY_STAR_DMR, RADIO_GUIDE_TEXT_GENERAL_TS_TOGGLE },
-	{ GUIDE_KEY_LONG_STAR, RADIO_GUIDE_TEXT_GENERAL_TS_CLEAR },
 	{ GUIDE_KEY_MENU_STAR, RADIO_GUIDE_TEXT_GENERAL_LOCK_KEYPAD },
 	{ GUIDE_KEY_MENU_HASH, RADIO_GUIDE_TEXT_GENERAL_LOCK_PTT },
 	{ GUIDE_KEY_SK2_STAR, RADIO_GUIDE_TEXT_GENERAL_UNLOCK_KEYS }
@@ -161,17 +164,53 @@ static const guideLine_t vfoScanGuide[] =
 	{ GUIDE_KEY_SK2, RADIO_GUIDE_TEXT_SCAN_SK2_BACKLIGHT }
 };
 
+static const guideLine_t dualWatchGuide[] =
+{
+	{ GUIDE_KEY_SK1_GREEN, RADIO_GUIDE_TEXT_QUICK_MENU },
+	{ GUIDE_KEY_FRONT_UP_DOWN, RADIO_GUIDE_TEXT_DUAL_WATCH_SELECT },
+	{ GUIDE_KEY_GREEN, RADIO_GUIDE_TEXT_DUAL_WATCH_START },
+	{ GUIDE_KEY_OTHER, RADIO_GUIDE_TEXT_SCAN_OTHER_STOP }
+};
+
+static const guideLine_t bandScopeGuide[] =
+{
+	{ GUIDE_KEY_LONG_HASH, RADIO_GUIDE_TEXT_SCOPE_START },
+	{ GUIDE_KEY_SCOPE_STAR, RADIO_GUIDE_TEXT_SCOPE_BARS_WATERFALL },
+	{ GUIDE_KEY_SCOPE_SK1_0, RADIO_GUIDE_TEXT_SCOPE_PEAK },
+	{ GUIDE_KEY_SCOPE_SK1_3, RADIO_GUIDE_TEXT_SCOPE_NEXT_BAND },
+	{ GUIDE_KEY_FRONT_UP_DOWN, RADIO_GUIDE_TEXT_SWEEP_GAIN_NOISE },
+	{ GUIDE_KEY_KNOB, RADIO_GUIDE_TEXT_TUNE_FREQUENCY },
+	{ GUIDE_KEY_SK1_KNOB, RADIO_GUIDE_TEXT_SWEEP_RESOLUTION }
+};
+
+static const guideLine_t dmrGuide[] =
+{
+	{ GUIDE_KEY_SECTION_HEADER, RADIO_GUIDE_TEXT_DMR_GROUP_HEADER },
+	{ GUIDE_KEY_FRONT_UP_DOWN, RADIO_GUIDE_TEXT_DMR_TG },
+	{ GUIDE_KEY_GROUP, RADIO_GUIDE_TEXT_DMR_GROUP_LIMIT },
+	{ GUIDE_KEY_OVERRIDE, RADIO_GUIDE_TEXT_DMR_OVERRIDE_CLEAR },
+	{ GUIDE_KEY_SECTION_HEADER, RADIO_GUIDE_TEXT_DMR_TS_HEADER },
+	{ GUIDE_KEY_STAR_DMR, RADIO_GUIDE_TEXT_GENERAL_TS_TOGGLE },
+	{ GUIDE_KEY_LONG_STAR, RADIO_GUIDE_TEXT_GENERAL_TS_CLEAR },
+	{ GUIDE_KEY_LONG_SK2, RADIO_GUIDE_TEXT_DMR_MONITOR }
+};
+
 static const guideLine_t sideKeyGuide[] =
 {
 	{ GUIDE_KEY_SK1_GREEN, RADIO_GUIDE_TEXT_QUICK_MENU },
-	{ GUIDE_KEY_SK1_1, RADIO_GUIDE_TEXT_APRS_ON_OFF },
-	{ GUIDE_KEY_SK1_2, RADIO_GUIDE_TEXT_SEND_BEACON },
-	{ GUIDE_KEY_SK1_4, RADIO_GUIDE_TEXT_APRS_RX_BACKGROUND },
 	{ GUIDE_KEY_SK1_5, RADIO_GUIDE_TEXT_BLACKOUT },
 	{ GUIDE_KEY_SK1_9, RADIO_GUIDE_TEXT_SOS_TWICE },
 	{ GUIDE_KEY_SK1_RED, RADIO_GUIDE_TEXT_DAY_NIGHT },
 	{ GUIDE_KEY_LONG_SK1, RADIO_GUIDE_TEXT_ANNOUNCE_DETAILS },
 	{ GUIDE_KEY_LONG_SK2, RADIO_GUIDE_TEXT_DMR_MONITOR }
+};
+
+static const guideLine_t aprsGuide[] =
+{
+	{ GUIDE_KEY_SK1_1, RADIO_GUIDE_TEXT_APRS_ON_OFF },
+	{ GUIDE_KEY_SK1_2, RADIO_GUIDE_TEXT_SEND_BEACON },
+	{ GUIDE_KEY_SK1_4, RADIO_GUIDE_TEXT_APRS_RX_BACKGROUND },
+	{ GUIDE_KEY_SK2_DIGIT, RADIO_GUIDE_TEXT_APRS_RX_MENU }
 };
 
 static const guidePage_t guidePages[] =
@@ -181,7 +220,11 @@ static const guidePage_t guidePages[] =
 	{ RADIO_GUIDE_TEXT_MODES_LOCKS_TITLE, modesLocksGuide, ARRAY_COUNT(modesLocksGuide), false },
 	{ RADIO_GUIDE_TEXT_CHANNEL_SCAN_TITLE, channelScanGuide, ARRAY_COUNT(channelScanGuide), false },
 	{ RADIO_GUIDE_TEXT_VFO_SCAN_TITLE, vfoScanGuide, ARRAY_COUNT(vfoScanGuide), false },
+	{ RADIO_GUIDE_TEXT_DUAL_WATCH_TITLE, dualWatchGuide, ARRAY_COUNT(dualWatchGuide), false },
+	{ RADIO_GUIDE_TEXT_BAND_SCOPE_TITLE, bandScopeGuide, ARRAY_COUNT(bandScopeGuide), false },
+	{ RADIO_GUIDE_TEXT_DMR_TITLE, dmrGuide, ARRAY_COUNT(dmrGuide), false },
 	{ RADIO_GUIDE_TEXT_SIDE_KEYS_TITLE, sideKeyGuide, ARRAY_COUNT(sideKeyGuide), false },
+	{ RADIO_GUIDE_TEXT_APRS_TITLE, aprsGuide, ARRAY_COUNT(aprsGuide), false },
 	{ RADIO_GUIDE_TEXT_QUICKKEYS_TITLE, NULL, 10, true }
 };
 
@@ -219,7 +262,7 @@ static const char *guideKeyLabel(guideKey_t key)
 		case GUIDE_KEY_SCOPE_STAR: return "*";
 		case GUIDE_KEY_SCOPE_SK1_0: return "SK1+0";
 		case GUIDE_KEY_SCOPE_SK1_3: return "SK1+3";
-		case GUIDE_KEY_HOLD_GREEN: return "HOLD G";
+		case GUIDE_KEY_HOLD_GREEN: return "LONG GRN";
 		case GUIDE_KEY_KNOB: return "KNOB";
 		case GUIDE_KEY_LONG_FRONT_DOWN: return "LONG DN";
 		case GUIDE_KEY_SCAN_UP_KNOB: return "UP/KNOB";
@@ -230,6 +273,9 @@ static const char *guideKeyLabel(guideKey_t key)
 		case GUIDE_KEY_SK2: return "SK2";
 		case GUIDE_KEY_SCAN_SIGNAL: return "SIGNAL";
 		case GUIDE_KEY_SK1_HOLD: return "HOLD SK1";
+		case GUIDE_KEY_GROUP: return "GROUP";
+		case GUIDE_KEY_OVERRIDE: return "OVERRIDE";
+		case GUIDE_KEY_SK2_DIGIT: return "SK2+DIGIT";
 		default: return "";
 	}
 }
@@ -246,14 +292,19 @@ static void radioGuideApplyTheme(themeItem_t fgItem, themeItem_t bgItem, const u
 	}
 }
 
+static void radioGuideUppercase(char *text)
+{
+	for (char *c = text; *c != '\0'; c++)
+	{
+		*c = (char)toupper((unsigned char)*c);
+	}
+}
+
 static void radioGuideDrawNightTitle(const char *title, const uint16_t *nightThemeItems)
 {
 	char titleBuffer[SCREEN_LINE_BUFFER_SIZE + 1];
 	snprintf(titleBuffer, sizeof(titleBuffer), "%s", title);
-	for (char *c = titleBuffer; *c != '\0'; c++)
-	{
-		*c = (char)toupper((unsigned char)*c);
-	}
+	radioGuideUppercase(titleBuffer);
 
 	size_t maxChars = (size_t)((DISPLAY_SIZE_X - 8) / 8);
 	if (strlen(titleBuffer) > maxChars)
@@ -321,6 +372,7 @@ static void radioGuideClipQuickkeyDescription(char *description, size_t bufferSi
 static void radioGuideDraw(void)
 {
 	const guidePage_t *page = &guidePages[guidePage];
+	const char *title = (guideShowingIndex ? currentLanguage->radio_guide : currentLanguage->radio_guide_text[page->title]);
 	const uint16_t *nightThemeItems = NULL;
 #if defined(HAS_EMCOM_UI)
 	uint16_t emcomNightThemeItems[THEME_ITEM_MAX];
@@ -335,64 +387,99 @@ static void radioGuideDraw(void)
 	displayClearBuf();
 	if (nightThemeItems != NULL)
 	{
-		radioGuideDrawNightTitle(currentLanguage->radio_guide_text[page->title], nightThemeItems);
+		radioGuideDrawNightTitle(title, nightThemeItems);
 	}
 	else
 	{
-		menuDisplayTitle(currentLanguage->radio_guide_text[page->title]);
+		menuDisplayTitle(title);
 	}
 	radioGuideApplyTheme(THEME_ITEM_FG_DEFAULT, THEME_ITEM_BG, nightThemeItems);
 
-	for (uint8_t row = 0; row < page->rowCount; row++)
+	if (guideShowingIndex)
 	{
-		int16_t y = (MENU_HEADER_HEIGHT + 1 + (row * HELP_ROW_HEIGHT));
-
-		if (page->quickkeyAssignments)
+		for (uint8_t row = 0; row < ARRAY_COUNT(guidePages); row++)
 		{
-			char keyLabel[8];
-			char description[HELP_QUICKKEY_DESCRIPTION_BUFFER_SIZE];
+			int16_t y = (MENU_HEADER_HEIGHT + 1 + (row * HELP_ROW_HEIGHT));
+			char number[4];
+			snprintf(number, sizeof(number), "%u", (unsigned int)(row + 1));
 
-			snprintf(keyLabel, sizeof(keyLabel), "SK2+%u", (unsigned int)row);
-			quickkeyGetSlotDescription(row, description, sizeof(description));
-			radioGuideClipQuickkeyDescription(description, sizeof(description));
-			displayPrintCore(HELP_KEY_X, y, keyLabel, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
-			displayPrintCore(HELP_QUICKKEY_TEXT_X, y, description, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
-		}
-		else
-		{
-			const guideLine_t *line = &page->rows[row];
-			if (line->key == GUIDE_KEY_SECTION_HEADER)
+			if (row == guidePage)
 			{
-				char sectionTitle[LANGUAGE_TEXTS_LENGTH];
-				snprintf(sectionTitle, sizeof(sectionTitle), "%s", currentLanguage->radio_guide_text[line->text]);
-				for (char *c = sectionTitle; *c != '\0'; c++)
-				{
-					*c = (char)toupper((unsigned char)*c);
-				}
-				radioGuideApplyTheme(THEME_ITEM_FG_DEFAULT, THEME_ITEM_BG, nightThemeItems);
-				displayPrintCore(0, y, sectionTitle, FONT_SIZE_1_BOLD, TEXT_ALIGN_CENTER, false);
 				radioGuideApplyTheme(THEME_ITEM_FG_DECORATION, THEME_ITEM_BG, nightThemeItems);
-				displayDrawFastHLine(HELP_KEY_X, (y + HELP_ROW_HEIGHT - 1), (DISPLAY_SIZE_X - (HELP_KEY_X * 2)), true);
-				radioGuideApplyTheme(THEME_ITEM_FG_DEFAULT, THEME_ITEM_BG, nightThemeItems);
+				displayPrintCore(HELP_INDEX_CURSOR_X, y, ">", FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+			}
+
+			radioGuideApplyTheme(THEME_ITEM_FG_DEFAULT, THEME_ITEM_BG, nightThemeItems);
+			displayPrintCore(HELP_INDEX_NUMBER_X, y, number, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+			char topicTitle[LANGUAGE_TEXTS_LENGTH];
+			snprintf(topicTitle, sizeof(topicTitle), "%s", currentLanguage->radio_guide_text[guidePages[row].title]);
+			radioGuideUppercase(topicTitle);
+			displayPrintCore(HELP_INDEX_TITLE_X, y, topicTitle, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+		}
+	}
+	else
+	{
+		for (uint8_t row = 0; row < page->rowCount; row++)
+		{
+			int16_t y = (MENU_HEADER_HEIGHT + 1 + (row * HELP_ROW_HEIGHT));
+
+			if (page->quickkeyAssignments)
+			{
+				char keyLabel[8];
+				char description[HELP_QUICKKEY_DESCRIPTION_BUFFER_SIZE];
+
+				snprintf(keyLabel, sizeof(keyLabel), "SK2+%u", (unsigned int)row);
+				quickkeyGetSlotDescription(row, description, sizeof(description));
+				radioGuideClipQuickkeyDescription(description, sizeof(description));
+				displayPrintCore(HELP_KEY_X, y, keyLabel, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+				displayPrintCore(HELP_QUICKKEY_TEXT_X, y, description, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
 			}
 			else
 			{
-				radioGuideApplyTheme(THEME_ITEM_FG_DEFAULT, THEME_ITEM_BG, nightThemeItems);
-				displayPrintCore(HELP_KEY_X, y, guideKeyLabel(line->key), FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
-				displayPrintCore(HELP_TEXT_X, y, currentLanguage->radio_guide_text[line->text], FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+				const guideLine_t *line = &page->rows[row];
+				if (line->key == GUIDE_KEY_SECTION_HEADER)
+				{
+					char sectionTitle[LANGUAGE_TEXTS_LENGTH];
+					snprintf(sectionTitle, sizeof(sectionTitle), "%s", currentLanguage->radio_guide_text[line->text]);
+					radioGuideUppercase(sectionTitle);
+					radioGuideApplyTheme(THEME_ITEM_FG_DEFAULT, THEME_ITEM_BG, nightThemeItems);
+					displayPrintCore(0, y, sectionTitle, FONT_SIZE_1_BOLD, TEXT_ALIGN_CENTER, false);
+					radioGuideApplyTheme(THEME_ITEM_FG_DECORATION, THEME_ITEM_BG, nightThemeItems);
+					displayDrawFastHLine(HELP_KEY_X, (y + HELP_ROW_HEIGHT - 1), (DISPLAY_SIZE_X - (HELP_KEY_X * 2)), true);
+					radioGuideApplyTheme(THEME_ITEM_FG_DEFAULT, THEME_ITEM_BG, nightThemeItems);
+				}
+				else
+				{
+					radioGuideApplyTheme(THEME_ITEM_FG_DEFAULT, THEME_ITEM_BG, nightThemeItems);
+					displayPrintCore(HELP_KEY_X, y, guideKeyLabel(line->key), FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+					displayPrintCore(HELP_TEXT_X, y, currentLanguage->radio_guide_text[line->text], FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+				}
 			}
 		}
 	}
 
 	int16_t footerY = (DISPLAY_SIZE_Y - HELP_FOOTER_H);
-	char footerLine[32];
-	snprintf(footerLine, sizeof(footerLine), "UP/DN:%s RED:%s",
-			currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_PAGE_NAVIGATION],
+	char footerFirstLine[40];
+	char footerSecondLine[40];
+	if (guideShowingIndex)
+	{
+		snprintf(footerFirstLine, sizeof(footerFirstLine), "UP/DN/KNOB:%s 1-0:%s",
+				currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_GUIDE_MOVE],
+				currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_GUIDE_OPEN]);
+	}
+	else
+	{
+		snprintf(footerFirstLine, sizeof(footerFirstLine), "UP/DN/KNOB:%s",
+				currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_PAGE_NAVIGATION]);
+	}
+	snprintf(footerSecondLine, sizeof(footerSecondLine), "GREEN:%s RED:%s",
+			currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_GUIDE_INDEX],
 			currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_EXIT]);
 	radioGuideApplyTheme(THEME_ITEM_BG_HEADER_TEXT, THEME_ITEM_BG, nightThemeItems);
 	displayFillRect(0, footerY, DISPLAY_SIZE_X, HELP_FOOTER_H, false);
 	radioGuideApplyTheme(THEME_ITEM_FG_HEADER_TEXT, THEME_ITEM_BG_HEADER_TEXT, nightThemeItems);
-	displayPrintCore(2, footerY + 5, footerLine, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+	displayPrintCore(2, footerY + 1, footerFirstLine, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+	displayPrintCore(2, footerY + 9, footerSecondLine, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
 	displayThemeResetToDefault();
 	displayRender();
 }
@@ -404,14 +491,17 @@ menuStatus_t menuShortcutHelp(uiEvent_t *ev, bool isFirstRun)
 		int parentMenu = menuSystemGetPreviousMenuNumber();
 		menuDataGlobal.numItems = 0;
 		guidePage = GUIDE_PAGE_MODES_LOCKS;
+		guideShowingIndex = true;
 
 		if (parentMenu == UI_CHANNEL_MODE)
 		{
 			guidePage = GUIDE_PAGE_CHANNEL;
+			guideShowingIndex = false;
 		}
 		else if (parentMenu == UI_VFO_MODE)
 		{
 			guidePage = GUIDE_PAGE_VFO;
+			guideShowingIndex = false;
 		}
 
 		radioGuideDraw();
@@ -426,18 +516,34 @@ menuStatus_t menuShortcutHelp(uiEvent_t *ev, bool isFirstRun)
 		}
 		else if (ev->events & KEY_EVENT)
 		{
-			if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN) || KEYCHECK_SHORTUP(ev->keys, KEY_RED))
+			if (KEYCHECK_SHORTUP(ev->keys, KEY_RED))
 			{
 				menuSystemPopPreviousMenu();
 			}
-			else if (KEYCHECK_SHORTUP(ev->keys, KEY_DOWN) || KEYCHECK_SHORTUP(ev->keys, KEY_RIGHT))
+			else if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN))
 			{
-				guidePage = (uint8_t)((guidePage + 1U) % ARRAY_COUNT(guidePages));
+				guideShowingIndex = !guideShowingIndex;
 				radioGuideDraw();
 			}
-			else if (KEYCHECK_SHORTUP(ev->keys, KEY_UP) || KEYCHECK_SHORTUP(ev->keys, KEY_LEFT))
+			else if (KEYCHECK_SHORTUP(ev->keys, KEY_DOWN) || KEYCHECK_SHORTUP(ev->keys, KEY_RIGHT) ||
+					KEYCHECK_SHORTUP(ev->keys, KEY_UP) || KEYCHECK_SHORTUP(ev->keys, KEY_LEFT))
 			{
-				guidePage = (uint8_t)((guidePage == 0U) ? (ARRAY_COUNT(guidePages) - 1U) : (guidePage - 1U));
+				bool next = (KEYCHECK_SHORTUP(ev->keys, KEY_DOWN) || KEYCHECK_SHORTUP(ev->keys, KEY_RIGHT));
+				if (next)
+				{
+					guidePage = (uint8_t)((guidePage + 1U) % ARRAY_COUNT(guidePages));
+				}
+				else
+				{
+					guidePage = (uint8_t)((guidePage == 0U) ? (ARRAY_COUNT(guidePages) - 1U) : (guidePage - 1U));
+				}
+				radioGuideDraw();
+			}
+			else if (guideShowingIndex && KEYCHECK_SHORTUP_NUMBER(ev->keys))
+			{
+				uint8_t page = (uint8_t)((ev->keys.key == KEY_0) ? 9 : (ev->keys.key - KEY_1));
+				guidePage = page;
+				guideShowingIndex = false;
 				radioGuideDraw();
 			}
 		}
