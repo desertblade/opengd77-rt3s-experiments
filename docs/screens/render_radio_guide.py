@@ -312,10 +312,15 @@ def read_pages(source):
                                              "user_interface", "menuQuickkeys.c"))
     referenced_text_ids = set(re.findall(r"RADIO_GUIDE_TEXT_(\w+)", source))
     referenced_text_ids.update(re.findall(r"RADIO_GUIDE_TEXT_(\w+)", quickkey_source))
-    if referenced_text_ids != text_ids:
+    # Keep this localized slot in the fixed language table so existing field
+    # offsets and language-pack compatibility do not change for a copy edit.
+    reserved_text_ids = {"DUAL_WATCH_SELECT"}
+    missing_text_ids = text_ids - referenced_text_ids - reserved_text_ids
+    unknown_text_ids = referenced_text_ids - text_ids
+    if missing_text_ids or unknown_text_ids:
         raise RuntimeError(
-            f"Radio Guide text reference mismatch; unused={sorted(text_ids - referenced_text_ids)}, "
-            f"unknown={sorted(referenced_text_ids - text_ids)}")
+            f"Radio Guide text reference mismatch; unused={sorted(missing_text_ids)}, "
+            f"unknown={sorted(unknown_text_ids)}")
 
     block = require_match(r"static const guidePage_t\s+guidePages\[\]\s*=\s*\{(.*?)\n\};",
                          source, "guidePages[]", re.S).group(1)

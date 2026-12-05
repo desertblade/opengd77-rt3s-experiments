@@ -691,9 +691,9 @@ destination.
 
 | Key | Action |
 |---|---|
+| LONG RED while idle | Switch between VFO A and B while configuring them |
 | SK1+GREEN | Open the VFO Quick Menu |
-| UP/DN or rotary knob | Select Dual Watch in the Quick Menu |
-| GREEN | Start Dual Watch |
+| Quick Menu | Select Dual Watch with UP/DN, then press GREEN to start |
 | Any keypad key or rotary input while active | Stop it; the input is consumed |
 | PTT while active | Stop Dual Watch without starting TX |
 | PTT after it stops | Transmit on the selected VFO's TX frequency |
