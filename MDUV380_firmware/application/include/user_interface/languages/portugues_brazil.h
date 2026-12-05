@@ -453,6 +453,7 @@ const stringsTable_t portuguesBrazilLanguage =
 		[RADIO_GUIDE_TEXT_DMR_RESTORE] = "Voltar TG prev.",
 		[RADIO_GUIDE_TEXT_DMR_CC_PATH] = "Detalh. > DMR CC",
 		[RADIO_GUIDE_TEXT_SCOPE_NOISE_FLOOR] = "Piso ruido RSSI",
+		[RADIO_GUIDE_TEXT_THEME_LONG_RESET] = "Longo: repor",
 	},
 };
 /*********************************************************************

@@ -453,6 +453,7 @@ const stringsTable_t dutchLanguage =
 		[RADIO_GUIDE_TEXT_DMR_RESTORE] = "Herstel oud TG",
 		[RADIO_GUIDE_TEXT_DMR_CC_PATH] = "Details > DMR CC",
 		[RADIO_GUIDE_TEXT_SCOPE_NOISE_FLOOR] = "RSSI drempel",
+		[RADIO_GUIDE_TEXT_THEME_LONG_RESET] = "Lang: herstel",
 	},
 };
 /********************************************************************

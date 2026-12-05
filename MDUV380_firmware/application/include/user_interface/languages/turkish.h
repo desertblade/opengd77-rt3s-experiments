@@ -453,6 +453,7 @@ const stringsTable_t turkishLanguage =
 		[RADIO_GUIDE_TEXT_DMR_RESTORE] = "Onceki TG'ye don",
 		[RADIO_GUIDE_TEXT_DMR_CC_PATH] = "Ayrinti > DMR CC",
 		[RADIO_GUIDE_TEXT_SCOPE_NOISE_FLOOR] = "RSSI taban",
+		[RADIO_GUIDE_TEXT_THEME_LONG_RESET] = "Uzun: sifirla",
 	},
 };
 /********************************************************************

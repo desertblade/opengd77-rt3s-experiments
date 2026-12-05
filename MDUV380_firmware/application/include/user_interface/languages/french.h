@@ -453,6 +453,7 @@ const stringsTable_t frenchLanguage =
 		[RADIO_GUIDE_TEXT_DMR_RESTORE] = "Retour TG prec.",
 		[RADIO_GUIDE_TEXT_DMR_CC_PATH] = "Details > DMR CC",
 		[RADIO_GUIDE_TEXT_SCOPE_NOISE_FLOOR] = "Seuil RSSI",
+		[RADIO_GUIDE_TEXT_THEME_LONG_RESET] = "Long: reinit",
 	},
 };
 /********************************************************************

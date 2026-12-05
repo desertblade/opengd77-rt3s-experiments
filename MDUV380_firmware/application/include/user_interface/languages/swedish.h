@@ -453,6 +453,7 @@ const stringsTable_t swedishLanguage =
 		[RADIO_GUIDE_TEXT_DMR_RESTORE] = "Aterstall TG",
 		[RADIO_GUIDE_TEXT_DMR_CC_PATH] = "Meny > DMR CC",
 		[RADIO_GUIDE_TEXT_SCOPE_NOISE_FLOOR] = "RSSI grans",
+		[RADIO_GUIDE_TEXT_THEME_LONG_RESET] = "Lang: aterstall",
 	},
 };
 /********************************************************************

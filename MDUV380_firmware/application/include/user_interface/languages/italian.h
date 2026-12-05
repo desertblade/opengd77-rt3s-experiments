@@ -453,6 +453,7 @@ const stringsTable_t italianLanguage =
 		[RADIO_GUIDE_TEXT_DMR_RESTORE] = "Ripristina TG",
 		[RADIO_GUIDE_TEXT_DMR_CC_PATH] = "Menu > DMR CC",
 		[RADIO_GUIDE_TEXT_SCOPE_NOISE_FLOOR] = "Soglia RSSI",
+		[RADIO_GUIDE_TEXT_THEME_LONG_RESET] = "Lungo: reset",
 	},
 };
 /********************************************************************

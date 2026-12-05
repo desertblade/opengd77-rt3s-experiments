@@ -453,6 +453,7 @@ const stringsTable_t hungarianLanguage=
 		[RADIO_GUIDE_TEXT_DMR_RESTORE] = "Elozo TG vissza",
 		[RADIO_GUIDE_TEXT_DMR_CC_PATH] = "Menu > DMR CC",
 		[RADIO_GUIDE_TEXT_SCOPE_NOISE_FLOOR] = "RSSI kuszob",
+		[RADIO_GUIDE_TEXT_THEME_LONG_RESET] = "Hosszu: vissza",
 	},
 };
 /********************************************************************

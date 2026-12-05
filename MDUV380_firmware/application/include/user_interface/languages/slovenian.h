@@ -453,6 +453,7 @@ const stringsTable_t slovenianLanguage =
 		[RADIO_GUIDE_TEXT_DMR_RESTORE] = "Vrni prejsnji TG",
 		[RADIO_GUIDE_TEXT_DMR_CC_PATH] = "Nastav. > DMR CC",
 		[RADIO_GUIDE_TEXT_SCOPE_NOISE_FLOOR] = "RSSI prag",
+		[RADIO_GUIDE_TEXT_THEME_LONG_RESET] = "Dolgo: reset",
 	},
 };
 /********************************************************************

@@ -453,6 +453,7 @@ const stringsTable_t japaneseLanguage =
 		[RADIO_GUIDE_TEXT_DMR_RESTORE] = "Moto no TG ni",
 		[RADIO_GUIDE_TEXT_DMR_CC_PATH] = "Menu > DMR CC",
 		[RADIO_GUIDE_TEXT_SCOPE_NOISE_FLOOR] = "RSSI floor",
+		[RADIO_GUIDE_TEXT_THEME_LONG_RESET] = "Long: reset",
 	},
 };
 /********************************************************************

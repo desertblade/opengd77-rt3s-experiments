@@ -35,7 +35,7 @@
 #else
 #define LANGUAGE_TAG_MAGIC_NUMBER { 'G', 'D', '7', '7' }, { 'L', 'A', 'N', 'G' } // Never change this tag.
 #endif
-#define LANGUAGE_TAG_VERSION      { 0x00, 0x00, 0x00, 0x16 } // Expanded Band Scope and DMR guide pages
+#define LANGUAGE_TAG_VERSION      { 0x00, 0x00, 0x00, 0x17 } // Side-key guide adds long theme-reset label
 
 typedef enum
 {
@@ -152,6 +152,7 @@ typedef enum
 	RADIO_GUIDE_TEXT_DMR_RESTORE,
 	RADIO_GUIDE_TEXT_DMR_CC_PATH,
 	RADIO_GUIDE_TEXT_SCOPE_NOISE_FLOOR,
+	RADIO_GUIDE_TEXT_THEME_LONG_RESET,
 	RADIO_GUIDE_TEXT_COUNT
 } radioGuideTextIndex_t;
 

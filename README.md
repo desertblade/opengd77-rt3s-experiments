@@ -76,7 +76,7 @@ layout, fonts and icons (`docs/screens/`, example data).
    [how-to](PLANS/rt3s_instrukcja_pl.md).
 
 Language packs must match the firmware's table version. This firmware uses
-version `0x16`; install the `.gla` files from the matching
+version `0x17`; install the `.gla` files from the matching
 `OpenGD77_Languages.zip` after updating the radio. Older incompatible packs are
 rejected safely and the radio selects English. After installing the matching
 pack, select it again under **Options → Language**.
@@ -820,7 +820,8 @@ FM channel or VFO, monitor temporarily switches to DMR autodetection.
 | XLONG SK2 | Hold for DMR monitor; release to restore the prior mode and receive settings |
 | SK1+GREEN | open the quick menu |
 | SK2+GREEN | open Channel Details |
-| SK1+RED | short press toggles day/night; long press clears the override |
+| SK1+RED (short) | toggle day/night theme |
+| SK1+RED (long) | clear the theme override; return to automatic theme |
 | SK1+5 | blackout on / off |
 | SK1+9 twice | Confirm SOS on/off with two presses within 3 seconds |
 | SK2+DIGIT | run the QuickKey assigned to that digit |
@@ -833,11 +834,11 @@ prompts are enabled. If speech is playing, the short-release or extra-long
 prompt action stops it. Channel scan must be stopped or fully paused before
 these displays are available.
 
-SK2 short release only adopts the incoming DMR caller settings while caller data
-is displayed and the received TG/private ID, timeslot, or colour code differs
-from the transmit settings. When needed, the firmware applies a manual timeslot
-override. With no active caller data, SK2 short has no general action. DMR monitor
-starts after an extra-long SK2 hold and is momentary; releasing SK2 exits and
+SK2 short release adopts incoming DMR caller settings while caller data is
+displayed and the received TG/private ID, timeslot, or colour code differs from
+the transmit settings. When needed, the firmware applies a manual timeslot
+override. With no active caller data, SK2 short has no caller-adoption action.
+DMR monitor starts after an extra-long SK2 hold and is momentary; releasing SK2 exits and
 restores the saved receive filters. While monitor is active, other input first exits the
 monitor and is consumed, so press the desired shortcut again. SK1+GREEN opens
 Quick Menu on release; holding SK2 as well invokes the existing battery prompt.

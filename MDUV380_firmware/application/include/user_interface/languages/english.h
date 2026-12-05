@@ -453,6 +453,7 @@ const stringsTable_t englishLanguage =
 		[RADIO_GUIDE_TEXT_DMR_RESTORE] = "Restore prior TG",
 		[RADIO_GUIDE_TEXT_DMR_CC_PATH] = "Details > DMR CC",
 		[RADIO_GUIDE_TEXT_SCOPE_NOISE_FLOOR] = "RSSI floor",
+		[RADIO_GUIDE_TEXT_THEME_LONG_RESET] = "Long: reset",
 	},
 };
 /********************************************************************

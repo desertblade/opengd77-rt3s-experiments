@@ -453,6 +453,7 @@ const stringsTable_t romanianLanguage =
 		[RADIO_GUIDE_TEXT_DMR_RESTORE] = "Revino la TG",
 		[RADIO_GUIDE_TEXT_DMR_CC_PATH] = "Detalii > DMR CC",
 		[RADIO_GUIDE_TEXT_SCOPE_NOISE_FLOOR] = "Prag RSSI",
+		[RADIO_GUIDE_TEXT_THEME_LONG_RESET] = "Lung: reset",
 	},
 };
 /********************************************************************

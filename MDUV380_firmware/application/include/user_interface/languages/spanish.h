@@ -453,6 +453,7 @@ const stringsTable_t spanishLanguage =
 		[RADIO_GUIDE_TEXT_DMR_RESTORE] = "Volver TG prev.",
 		[RADIO_GUIDE_TEXT_DMR_CC_PATH] = "Menu > DMR CC",
 		[RADIO_GUIDE_TEXT_SCOPE_NOISE_FLOOR] = "Umbral RSSI",
+		[RADIO_GUIDE_TEXT_THEME_LONG_RESET] = "Largo: reset",
 	},
 };
 /********************************************************************

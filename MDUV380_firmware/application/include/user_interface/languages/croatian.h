@@ -453,6 +453,7 @@ const stringsTable_t croatianLanguage =
 		[RADIO_GUIDE_TEXT_DMR_RESTORE] = "Vrati stari TG",
 		[RADIO_GUIDE_TEXT_DMR_CC_PATH] = "Detalji > DMR CC",
 		[RADIO_GUIDE_TEXT_SCOPE_NOISE_FLOOR] = "RSSI prag",
+		[RADIO_GUIDE_TEXT_THEME_LONG_RESET] = "Dugo: reset",
 	},
 };
 /********************************************************************

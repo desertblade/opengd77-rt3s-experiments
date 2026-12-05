@@ -453,6 +453,7 @@ const stringsTable_t catalanLanguage=
 		[RADIO_GUIDE_TEXT_DMR_RESTORE] = "Recupera TG",
 		[RADIO_GUIDE_TEXT_DMR_CC_PATH] = "Detalls > DMR CC",
 		[RADIO_GUIDE_TEXT_SCOPE_NOISE_FLOOR] = "Llindar RSSI",
+		[RADIO_GUIDE_TEXT_THEME_LONG_RESET] = "Llarg: reinicia",
 	},
 };
 /********************************************************************

@@ -453,6 +453,7 @@ const stringsTable_t finnishLanguage =
 		[RADIO_GUIDE_TEXT_DMR_RESTORE] = "Palauta ed. TG",
 		[RADIO_GUIDE_TEXT_DMR_CC_PATH] = "Tiedot > DMR CC",
 		[RADIO_GUIDE_TEXT_SCOPE_NOISE_FLOOR] = "RSSI kohina",
+		[RADIO_GUIDE_TEXT_THEME_LONG_RESET] = "Pitka: palauta",
 	},
 };
 /********************************************************************

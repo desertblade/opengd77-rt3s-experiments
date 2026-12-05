@@ -453,6 +453,7 @@ const stringsTable_t czechLanguage =
 		[RADIO_GUIDE_TEXT_DMR_RESTORE] = "Vrat predchozi",
 		[RADIO_GUIDE_TEXT_DMR_CC_PATH] = "Detaily > DMR CC",
 		[RADIO_GUIDE_TEXT_SCOPE_NOISE_FLOOR] = "RSSI prah",
+		[RADIO_GUIDE_TEXT_THEME_LONG_RESET] = "Dlouze: reset",
 	},
 };
 /********************************************************************
