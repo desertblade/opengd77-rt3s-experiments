@@ -393,6 +393,13 @@ const stringsTable_t croatianLanguage =
 		[RADIO_GUIDE_TEXT_DMR_MONITOR] = "Nadzor DMR",
 		[RADIO_GUIDE_TEXT_CHANNEL_DETAILS] = "Detalji kanala",
 		[RADIO_GUIDE_TEXT_QUICK_MENU] = "Brzi Meni",
+		[RADIO_GUIDE_TEXT_FM_SQUELCH] = "Podesi FM SQL",
+		[RADIO_GUIDE_TEXT_DMR_TG] = "RX grupa: izbor",
+		[RADIO_GUIDE_TEXT_PREV_NEXT_ZONE] = "Zona prije/slij.",
+		[RADIO_GUIDE_TEXT_CONFIRM_CHANNEL] = "Potvrdi kanal",
+		[RADIO_GUIDE_TEXT_CONFIRM_FREQUENCY] = "Potvrdi frekv.",
+		[RADIO_GUIDE_TEXT_SWEEP_RESOLUTION] = "Korak sweepa",
+		[RADIO_GUIDE_TEXT_SWEEP_GAIN_NOISE] = "Gain; SK2 sum",
 	},
 };
 /********************************************************************

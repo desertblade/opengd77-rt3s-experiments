@@ -393,6 +393,13 @@ const stringsTable_t frenchLanguage =
 		[RADIO_GUIDE_TEXT_DMR_MONITOR] = "Moniteur DMR",
 		[RADIO_GUIDE_TEXT_CHANNEL_DETAILS] = "Détails canal",
 		[RADIO_GUIDE_TEXT_QUICK_MENU] = "Menu rapide",
+		[RADIO_GUIDE_TEXT_FM_SQUELCH] = "Regler SQL FM",
+		[RADIO_GUIDE_TEXT_DMR_TG] = "Cycle groupe RX",
+		[RADIO_GUIDE_TEXT_PREV_NEXT_ZONE] = "Zone prec./suiv.",
+		[RADIO_GUIDE_TEXT_CONFIRM_CHANNEL] = "Confirmer canal",
+		[RADIO_GUIDE_TEXT_CONFIRM_FREQUENCY] = "Confirmer freq.",
+		[RADIO_GUIDE_TEXT_SWEEP_RESOLUTION] = "Pas du balayage",
+		[RADIO_GUIDE_TEXT_SWEEP_GAIN_NOISE] = "Gain; SK2 bruit",
 	},
 };
 /********************************************************************

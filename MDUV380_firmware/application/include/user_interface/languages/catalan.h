@@ -393,6 +393,13 @@ const stringsTable_t catalanLanguage=
 		[RADIO_GUIDE_TEXT_DMR_MONITOR] = "Monitor DMR",
 		[RADIO_GUIDE_TEXT_CHANNEL_DETAILS] = "Detalls Canal",
 		[RADIO_GUIDE_TEXT_QUICK_MENU] = "Menú Ràpid",
+		[RADIO_GUIDE_TEXT_FM_SQUELCH] = "Ajustar SQL FM",
+		[RADIO_GUIDE_TEXT_DMR_TG] = "Cicle grup RX",
+		[RADIO_GUIDE_TEXT_PREV_NEXT_ZONE] = "Zona ant./seg.",
+		[RADIO_GUIDE_TEXT_CONFIRM_CHANNEL] = "Confirma canal",
+		[RADIO_GUIDE_TEXT_CONFIRM_FREQUENCY] = "Confirma freq.",
+		[RADIO_GUIDE_TEXT_SWEEP_RESOLUTION] = "Pas escombrat",
+		[RADIO_GUIDE_TEXT_SWEEP_GAIN_NOISE] = "Guany; SK2 sor.",
 	},
 };
 /********************************************************************

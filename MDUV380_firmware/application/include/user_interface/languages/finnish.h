@@ -393,6 +393,13 @@ const stringsTable_t finnishLanguage =
 		[RADIO_GUIDE_TEXT_DMR_MONITOR] = "DMR monitori",
 		[RADIO_GUIDE_TEXT_CHANNEL_DETAILS] = "Kanava Asetukset",
 		[RADIO_GUIDE_TEXT_QUICK_MENU] = "Pika Menu",
+		[RADIO_GUIDE_TEXT_FM_SQUELCH] = "Saada FM SQL",
+		[RADIO_GUIDE_TEXT_DMR_TG] = "Selaa RX-ryhma",
+		[RADIO_GUIDE_TEXT_PREV_NEXT_ZONE] = "Alue eteen/taak",
+		[RADIO_GUIDE_TEXT_CONFIRM_CHANNEL] = "Vahvista kanava",
+		[RADIO_GUIDE_TEXT_CONFIRM_FREQUENCY] = "Vahvista taajuus",
+		[RADIO_GUIDE_TEXT_SWEEP_RESOLUTION] = "Hakupyyh. askel",
+		[RADIO_GUIDE_TEXT_SWEEP_GAIN_NOISE] = "Gain; SK2 kohina",
 	},
 };
 /********************************************************************

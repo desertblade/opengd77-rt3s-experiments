@@ -393,6 +393,13 @@ const stringsTable_t turkishLanguage =
 		[RADIO_GUIDE_TEXT_DMR_MONITOR] = "DMR izleme",
 		[RADIO_GUIDE_TEXT_CHANNEL_DETAILS] = "Kanal Ayr“nt“s“",
 		[RADIO_GUIDE_TEXT_QUICK_MENU] = "H“zl“ Menü",
+		[RADIO_GUIDE_TEXT_FM_SQUELCH] = "FM SQL ayarla",
+		[RADIO_GUIDE_TEXT_DMR_TG] = "RX grup sec",
+		[RADIO_GUIDE_TEXT_PREV_NEXT_ZONE] = "Onceki/sonraki",
+		[RADIO_GUIDE_TEXT_CONFIRM_CHANNEL] = "Kanal onayla",
+		[RADIO_GUIDE_TEXT_CONFIRM_FREQUENCY] = "Frekans onayla",
+		[RADIO_GUIDE_TEXT_SWEEP_RESOLUTION] = "Tarama adimi",
+		[RADIO_GUIDE_TEXT_SWEEP_GAIN_NOISE] = "Gain; SK2 gur",
 	},
 };
 /********************************************************************

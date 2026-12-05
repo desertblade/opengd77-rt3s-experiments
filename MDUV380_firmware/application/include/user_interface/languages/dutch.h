@@ -393,6 +393,13 @@ const stringsTable_t dutchLanguage =
 		[RADIO_GUIDE_TEXT_DMR_MONITOR] = "DMR monitor",
 		[RADIO_GUIDE_TEXT_CHANNEL_DETAILS] = "Kanaal Details",
 		[RADIO_GUIDE_TEXT_QUICK_MENU] = "Snelmenu",
+		[RADIO_GUIDE_TEXT_FM_SQUELCH] = "Instel FM SQL",
+		[RADIO_GUIDE_TEXT_DMR_TG] = "Kies RX-groep",
+		[RADIO_GUIDE_TEXT_PREV_NEXT_ZONE] = "Vor./volg. zone",
+		[RADIO_GUIDE_TEXT_CONFIRM_CHANNEL] = "Kanaal bevest.",
+		[RADIO_GUIDE_TEXT_CONFIRM_FREQUENCY] = "Freq. bevestig.",
+		[RADIO_GUIDE_TEXT_SWEEP_RESOLUTION] = "Sweep resolutie",
+		[RADIO_GUIDE_TEXT_SWEEP_GAIN_NOISE] = "Gain; SK2 ruis",
 	},
 };
 /********************************************************************

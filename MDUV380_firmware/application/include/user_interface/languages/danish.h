@@ -393,6 +393,13 @@ const stringsTable_t danishLanguage =
 		[RADIO_GUIDE_TEXT_DMR_MONITOR] = "DMR monitor",
 		[RADIO_GUIDE_TEXT_CHANNEL_DETAILS] = "Kanal detaljer",
 		[RADIO_GUIDE_TEXT_QUICK_MENU] = "Quick Menu",
+		[RADIO_GUIDE_TEXT_FM_SQUELCH] = "Juster FM SQL",
+		[RADIO_GUIDE_TEXT_DMR_TG] = "Skift RX-gruppe",
+		[RADIO_GUIDE_TEXT_PREV_NEXT_ZONE] = "Zone naest/forr.",
+		[RADIO_GUIDE_TEXT_CONFIRM_CHANNEL] = "Bekraeft kanal",
+		[RADIO_GUIDE_TEXT_CONFIRM_FREQUENCY] = "Bekraeft freq.",
+		[RADIO_GUIDE_TEXT_SWEEP_RESOLUTION] = "Sweep oplosning",
+		[RADIO_GUIDE_TEXT_SWEEP_GAIN_NOISE] = "Gain; SK2 stoj",
 	},
 };
 /********************************************************************

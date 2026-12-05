@@ -393,6 +393,13 @@ const stringsTable_t slovenianLanguage =
 		[RADIO_GUIDE_TEXT_DMR_MONITOR] = "Monitor DMR",
 		[RADIO_GUIDE_TEXT_CHANNEL_DETAILS] = "Podrob. kanala",
 		[RADIO_GUIDE_TEXT_QUICK_MENU] = "Hitri meni",
+		[RADIO_GUIDE_TEXT_FM_SQUELCH] = "Nastavi FM SQL",
+		[RADIO_GUIDE_TEXT_DMR_TG] = "RX skupina",
+		[RADIO_GUIDE_TEXT_PREV_NEXT_ZONE] = "Cona prej/nas.",
+		[RADIO_GUIDE_TEXT_CONFIRM_CHANNEL] = "Potrdi kanal",
+		[RADIO_GUIDE_TEXT_CONFIRM_FREQUENCY] = "Potrdi frekv.",
+		[RADIO_GUIDE_TEXT_SWEEP_RESOLUTION] = "Korak iskanja",
+		[RADIO_GUIDE_TEXT_SWEEP_GAIN_NOISE] = "Gain; SK2 sum",
 	},
 };
 /********************************************************************

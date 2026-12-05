@@ -393,6 +393,13 @@ const stringsTable_t swedishLanguage =
 		[RADIO_GUIDE_TEXT_DMR_MONITOR] = "DMR monitor",
 		[RADIO_GUIDE_TEXT_CHANNEL_DETAILS] = "Kanal detaljer",
 		[RADIO_GUIDE_TEXT_QUICK_MENU] = "Snabb Menu",
+		[RADIO_GUIDE_TEXT_FM_SQUELCH] = "Justera FM SQL",
+		[RADIO_GUIDE_TEXT_DMR_TG] = "Valj RX-grupp",
+		[RADIO_GUIDE_TEXT_PREV_NEXT_ZONE] = "Zon fore/efter",
+		[RADIO_GUIDE_TEXT_CONFIRM_CHANNEL] = "Bekrafta kanal",
+		[RADIO_GUIDE_TEXT_CONFIRM_FREQUENCY] = "Bekrafta freq.",
+		[RADIO_GUIDE_TEXT_SWEEP_RESOLUTION] = "Svep upplosning",
+		[RADIO_GUIDE_TEXT_SWEEP_GAIN_NOISE] = "Gain; SK2 brus",
 	},
 };
 /********************************************************************

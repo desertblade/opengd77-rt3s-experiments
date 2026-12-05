@@ -393,6 +393,13 @@ const stringsTable_t hungarianLanguage=
 		[RADIO_GUIDE_TEXT_DMR_MONITOR] = "DMR figyeles",
 		[RADIO_GUIDE_TEXT_CHANNEL_DETAILS] = "Csatorna beáll.",
 		[RADIO_GUIDE_TEXT_QUICK_MENU] = "Gyorsmenü",
+		[RADIO_GUIDE_TEXT_FM_SQUELCH] = "FM SQL allitas",
+		[RADIO_GUIDE_TEXT_DMR_TG] = "RX csoport valt",
+		[RADIO_GUIDE_TEXT_PREV_NEXT_ZONE] = "Zona elozo/kov.",
+		[RADIO_GUIDE_TEXT_CONFIRM_CHANNEL] = "Csatorna OK",
+		[RADIO_GUIDE_TEXT_CONFIRM_FREQUENCY] = "Frekvencia OK",
+		[RADIO_GUIDE_TEXT_SWEEP_RESOLUTION] = "Sweep lepes",
+		[RADIO_GUIDE_TEXT_SWEEP_GAIN_NOISE] = "Gain; SK2 zaj",
 	},
 };
 /********************************************************************

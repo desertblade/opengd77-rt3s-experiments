@@ -393,6 +393,13 @@ const stringsTable_t italianLanguage =
 		[RADIO_GUIDE_TEXT_DMR_MONITOR] = "Monitor DMR",
 		[RADIO_GUIDE_TEXT_CHANNEL_DETAILS] = "Dettagli canale",
 		[RADIO_GUIDE_TEXT_QUICK_MENU] = "Menu rapido",
+		[RADIO_GUIDE_TEXT_FM_SQUELCH] = "Regola SQL FM",
+		[RADIO_GUIDE_TEXT_DMR_TG] = "Ciclo gruppo RX",
+		[RADIO_GUIDE_TEXT_PREV_NEXT_ZONE] = "Zona prec./succ.",
+		[RADIO_GUIDE_TEXT_CONFIRM_CHANNEL] = "Conferma canale",
+		[RADIO_GUIDE_TEXT_CONFIRM_FREQUENCY] = "Conferma freq.",
+		[RADIO_GUIDE_TEXT_SWEEP_RESOLUTION] = "Passo scansione",
+		[RADIO_GUIDE_TEXT_SWEEP_GAIN_NOISE] = "Guad.; SK2 frus.",
 	},
 };
 /********************************************************************

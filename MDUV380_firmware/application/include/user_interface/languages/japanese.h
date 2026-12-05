@@ -393,6 +393,13 @@ const stringsTable_t japaneseLanguage =
 		[RADIO_GUIDE_TEXT_DMR_MONITOR] = "DMRÉÇÉjÉ^Å[",
 		[RADIO_GUIDE_TEXT_CHANNEL_DETAILS] = "¡¨›»Ÿ ≈≤÷≥",
 		[RADIO_GUIDE_TEXT_QUICK_MENU] = "∏≤Ø∏“∆≠-",
+		[RADIO_GUIDE_TEXT_FM_SQUELCH] = "FM SQL æØ√≤",
+		[RADIO_GUIDE_TEXT_DMR_TG] = "RX∏ﬁŸ∞Ãﬂ ∑ÿ∂¥",
+		[RADIO_GUIDE_TEXT_PREV_NEXT_ZONE] = "œ¥/¬∑ﬁ øﬁ∞›",
+		[RADIO_GUIDE_TEXT_CONFIRM_CHANNEL] = "CH ∂∏∆›",
+		[RADIO_GUIDE_TEXT_CONFIRM_FREQUENCY] = "FREQ ∂∏∆›",
+		[RADIO_GUIDE_TEXT_SWEEP_RESOLUTION] = "Ω≤∞Ãﬂ ∂≤øﬁ≥ƒﬁ",
+		[RADIO_GUIDE_TEXT_SWEEP_GAIN_NOISE] = "∂ﬁ≤›; SK2 …≤Ωﬁ",
 	},
 };
 /********************************************************************

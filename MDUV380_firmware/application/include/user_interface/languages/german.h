@@ -393,6 +393,13 @@ const stringsTable_t germanLanguage =
 		[RADIO_GUIDE_TEXT_DMR_MONITOR] = "DMR Monitor",
 		[RADIO_GUIDE_TEXT_CHANNEL_DETAILS] = "Kanal Details",
 		[RADIO_GUIDE_TEXT_QUICK_MENU] = "Schnellfunktion",
+		[RADIO_GUIDE_TEXT_FM_SQUELCH] = "FM SQL +/-",
+		[RADIO_GUIDE_TEXT_DMR_TG] = "RX-Gruppe TG",
+		[RADIO_GUIDE_TEXT_PREV_NEXT_ZONE] = "Vor./naechst. Z.",
+		[RADIO_GUIDE_TEXT_CONFIRM_CHANNEL] = "Kanal waehlen",
+		[RADIO_GUIDE_TEXT_CONFIRM_FREQUENCY] = "Freq bestaet.",
+		[RADIO_GUIDE_TEXT_SWEEP_RESOLUTION] = "Sweep Schritt",
+		[RADIO_GUIDE_TEXT_SWEEP_GAIN_NOISE] = "Gain; SK2 Raus",
 	},
 };
 /********************************************************************

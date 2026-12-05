@@ -393,6 +393,13 @@ const stringsTable_t czechLanguage =
 		[RADIO_GUIDE_TEXT_DMR_MONITOR] = "Monitor DMR",
 		[RADIO_GUIDE_TEXT_CHANNEL_DETAILS] = "Detail kanálu",
 		[RADIO_GUIDE_TEXT_QUICK_MENU] = "Rychlé menu",
+		[RADIO_GUIDE_TEXT_FM_SQUELCH] = "Upravit SQL FM",
+		[RADIO_GUIDE_TEXT_DMR_TG] = "Volba RX skup.",
+		[RADIO_GUIDE_TEXT_PREV_NEXT_ZONE] = "Zona pred./dalsi",
+		[RADIO_GUIDE_TEXT_CONFIRM_CHANNEL] = "Potvrdit kanal",
+		[RADIO_GUIDE_TEXT_CONFIRM_FREQUENCY] = "Potvrdit freq.",
+		[RADIO_GUIDE_TEXT_SWEEP_RESOLUTION] = "Krok sweepu",
+		[RADIO_GUIDE_TEXT_SWEEP_GAIN_NOISE] = "Gain; SK2 sum",
 	},
 };
 /********************************************************************

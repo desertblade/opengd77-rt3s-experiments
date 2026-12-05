@@ -430,10 +430,11 @@ The RT3S radio guide follows the selected radio language and covers general
 radio shortcuts, side-key actions, band-scope controls, and Channel and VFO
 shortcuts. Its **QuickKeys** page lists the radio's current SK2+digit
 assignments.
-From Channel or VFO, hold **GREEN** to open
-the matching shortcuts page directly. In the guide, **▲ / ▼** move between
-pages, and **GREEN** or **RED** exits. These tables are kept in sync with
-the guide pages shown on the radio:
+From Channel, or from VFO when no frequency entry is active, hold **GREEN** to
+open the matching shortcuts page directly. In the guide, **▲ / ▼** move
+between pages, and **GREEN** or **RED** exits. The following tables follow the
+on-radio pages; notes below explain state-dependent behavior and extra VFO
+tuning controls:
 
 | Options entry | Modes & locks |
 |---|---|
@@ -457,56 +458,90 @@ from the guide layout in `menuShortcutHelp.c` and the English language table.
 
 | Key | Action |
 |---|---|
-| arrows | previous / next channel |
-| knob | previous / next channel |
-| NUMBERS | enter channel number; GREEN selects it |
-| SK2 + GREEN | open channel details |
-| long # | toggle repeater reverse: swap RX/TX; `REV` marks it on |
-| long up | start scanning |
+| KNOB | previous / next channel |
+| UP/DN in FM | adjust squelch |
+| UP/DN in DMR | cycle RX Group contacts |
+| SK2+KNOB | previous / next zone |
+| NUMBERS | enter a channel number in the current zone |
+| GREEN | confirm the entered channel number |
+| SK2+GREEN | open channel details |
+| LONG # | toggle repeater reverse; swaps RX/TX frequencies |
+| RED | switch to VFO |
+
+UP/DN changes a DMR contact only when the selected RX Group has multiple
+contacts. With a manual talkgroup override or private call active, the first
+UP/DN press clears it and restores the configured contact without advancing
+the RX Group index. With no usable RX Group, UP/DN cannot select another
+contact; it still clears an active override. While scanning, UP/DN follows the
+scan handler instead of changing squelch or contacts. Holding SK2 while
+pressing UP/DN adjusts transmit power. In normal operation, SK1+digit and
+SK2+digit shortcuts take precedence over channel-number entry. GREEN confirms
+an entered number; without one, GREEN opens the main menu and SK2+GREEN opens
+channel details. RED cancels a pending channel number; SK1+RED changes the
+theme, and SK2+RED can restore the previous talkgroup after a private call.
+Other shortcuts are intercepted while scanning; stop the scan and press them
+again.
 
 **VFO screen**
 
 | Key | Action |
 |---|---|
-| knob | tune frequency |
+| KNOB | tune frequency |
+| normal VFO: SK2+KNOB | turn up for RX frequency; turn down for TX frequency |
 | NUMBERS | enter frequency |
-| RED | return to Channel |
-| long # | open band scope |
-| long up | start scanning |
+| GREEN | confirm a partial frequency entry |
+| RED | switch to Channel |
+| LONG # | open band scope |
 | **Band scope** | |
 | in scope: * | switch bars / waterfall |
-| in scope: SK1 + 0 | tune to peak |
-| in scope: SK1 + 3 | next band preset |
-| in scope: knob | adjust frequency |
+| in scope: SK1+0 | tune to peak |
+| in scope: SK1+3 | next band preset |
+| in scope: UP/DN | adjust gain; hold SK2 to adjust noise floor |
+| in scope: KNOB | tune the scope frequency |
+| in scope: SK1+KNOB | adjust sweep resolution |
+
+A valid eight-digit frequency applies as soon as the last digit is entered.
+GREEN completes a shorter entry with trailing zeroes and confirms it; an
+out-of-band frequency is rejected. In scan mode, GREEN completes the current
+six-digit scan boundary. RED cancels a pending frequency entry; SK1+RED changes
+the theme, SK2+RED can restore the previous talkgroup after a private call, and
+long RED switches between VFO A and VFO B. With no frequency entry, GREEN
+opens the main menu (or SK2+GREEN opens channel details). In normal VFO mode,
+UP/DN also adjusts FM squelch or cycles DMR RX Group contacts. Cycling needs
+multiple group contacts; with an assigned group and a manual override, the
+first press clears the override without advancing the group index. With no RX
+Group, VFO UP/DN does not cycle contacts and does not clear `overrideTG` (it
+clears the private-call state). During scanning, UP/DN follows scan controls;
+in band scope, UP/DN adjusts gain and SK2 changes the noise floor. Other
+shortcuts stop the scan first; press them again after it stops.
 
 **Modes & locks**
 
 | Key | Action |
 |---|---|
-| RED | switch between VFO and Channel |
 | GREEN | open the main menu |
 | hold GREEN | open the current screen’s shortcut guide |
-| up/down | adjust FM squelch; in DMR, step through RX Group contacts |
-| long 0 | mute / unmute audio |
-| * in FM | switch between FM and FMN bandwidth |
-| * in DMR | toggle timeslot 1 / 2 |
-| long * in DMR | clear the manual timeslot override |
-| main menu * | lock the keypad; press SK2 + * to unlock |
-| main menu # | toggle the PTT lock |
+| LONG UP | start scanning |
+| LONG 0 | mute / unmute audio |
+| * FM | switch between FM and FMN bandwidth |
+| * DMR | toggle timeslot 1 / 2 |
+| LONG * | clear the manual timeslot override in DMR |
+| MENU * | lock the keypad; press SK2+* to unlock |
+| MENU # | toggle the PTT lock |
 
 **Side keys**
 
 | Key | Action |
 |---|---|
-| SK1 + GREEN | open the quick menu |
-| SK1 + 1 | APRS on / off |
-| SK1 + 2 | send APRS beacon |
-| SK1 + 4 | background APRS RX on / off |
-| SK1 + 5 | blackout on / off |
-| SK1 + 9 twice | start / stop SOS |
-| SK1 + RED | day / night theme |
-| long SK1 | announce channel details when voice prompts are enabled |
-| long SK2 | enter DMR monitor while held; release to exit |
+| SK1+GREEN | open the quick menu |
+| SK1+1 | APRS on / off |
+| SK1+2 | send APRS beacon |
+| SK1+4 | background APRS RX on / off |
+| SK1+5 | blackout on / off |
+| SK1+9 twice | start / stop SOS |
+| SK1+RED | day / night theme |
+| LONG SK1 | announce channel details when voice prompts are enabled |
+| LONG SK2 | enter DMR monitor while held; release to exit |
 
 **APRS reference**
 

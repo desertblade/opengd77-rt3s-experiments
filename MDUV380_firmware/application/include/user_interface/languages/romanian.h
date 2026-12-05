@@ -393,6 +393,13 @@ const stringsTable_t romanianLanguage =
 		[RADIO_GUIDE_TEXT_DMR_MONITOR] = "Monitor DMR",
 		[RADIO_GUIDE_TEXT_CHANNEL_DETAILS] = "Detalii canal",
 		[RADIO_GUIDE_TEXT_QUICK_MENU] = "Scurtaturi",
+		[RADIO_GUIDE_TEXT_FM_SQUELCH] = "Ajustare SQL",
+		[RADIO_GUIDE_TEXT_DMR_TG] = "Schimba grup RX",
+		[RADIO_GUIDE_TEXT_PREV_NEXT_ZONE] = "Zona prec./urm.",
+		[RADIO_GUIDE_TEXT_CONFIRM_CHANNEL] = "Confirma canal",
+		[RADIO_GUIDE_TEXT_CONFIRM_FREQUENCY] = "Confirma frecv.",
+		[RADIO_GUIDE_TEXT_SWEEP_RESOLUTION] = "Pas baleiere",
+		[RADIO_GUIDE_TEXT_SWEEP_GAIN_NOISE] = "Gain; SK2 zgom.",
 	},
 };
 /********************************************************************

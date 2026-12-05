@@ -393,6 +393,13 @@ const stringsTable_t polishLanguage =
 		[RADIO_GUIDE_TEXT_DMR_MONITOR] = "Monitor DMR",
 		[RADIO_GUIDE_TEXT_CHANNEL_DETAILS] = "Detale kanaˆu",
 		[RADIO_GUIDE_TEXT_QUICK_MENU] = "Szybkie opcje",
+		[RADIO_GUIDE_TEXT_FM_SQUELCH] = "Reguluj SQL FM",
+		[RADIO_GUIDE_TEXT_DMR_TG] = "Grupa RX: wybor",
+		[RADIO_GUIDE_TEXT_PREV_NEXT_ZONE] = "Strefa wst./dal.",
+		[RADIO_GUIDE_TEXT_CONFIRM_CHANNEL] = "Zatwierdz kanal",
+		[RADIO_GUIDE_TEXT_CONFIRM_FREQUENCY] = "Zatwierdz freq.",
+		[RADIO_GUIDE_TEXT_SWEEP_RESOLUTION] = "Krok skanowania",
+		[RADIO_GUIDE_TEXT_SWEEP_GAIN_NOISE] = "Gain; SK2 szum",
 	},
 };
 /********************************************************************
