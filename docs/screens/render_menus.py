@@ -88,12 +88,12 @@ def menu_offset(count, selected, row):
     return item
 
 
-def firmware_menu(title, rows, sel, P=R.DARK, positioned=True, option_color=False):
+def firmware_menu(title, rows, sel, P=R.DARK, positioned=True, option_color=False, visible_rows=7, footer=None):
     """Render a title and list as menuDisplayTitle/menuDisplayEntry do."""
     s = R.Screen(P['bg'])
     pos = f'{sel + 1}/{len(rows)}' if positioned and len(rows) > 1 else None
     title_bar(s, P, title, pos)
-    for row in range(-3, 4):
+    for row in range(-3, -3 + visible_rows):
         item = menu_offset(len(rows), sel, row)
         if item == -1:
             continue
@@ -113,13 +113,16 @@ def firmware_menu(title, rows, sel, P=R.DARK, positioned=True, option_color=Fals
         else:
             s.text(8, y, label, 3, fg)
             s.text(156, y, value, 3, value_fg, True)
+    if footer:
+        s.fill(0, 112, 160, 16, P['bar'])
+        s.text(4, 116, footer, 1, P['barFg'])
     return s
 
 
 def radio_setup(P=R.DARK):
     return firmware_menu('RADIO SETUP', [
         ('New channel', None), ('New zone', None), ('Edit zones', None), ('Power-on PIN', 'OFF'),
-        ('APRS settings', None), ('Callsign/DMRID', None)
+        ('Callsign/DMRID', None)
     ], 0, P=P, option_color=True)
 
 
@@ -161,7 +164,7 @@ def zone_channels():
         ('*001 RAYNET-1', None), ('*002 SP7TEAM', None), (' 004 APRS', None),
         (' 005 SIMPLEX-1', None), ('*006 GB7ABC', None), (' 008 CALLING', None),
         ('*009 RAYNET-2', None), (' 012 TEST', None)
-    ], 1)
+    ], 1, visible_rows=6, footer='GREEN:Add/Remove')
 
 
 def power_on_pin():

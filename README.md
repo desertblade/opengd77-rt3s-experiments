@@ -224,8 +224,8 @@ Create FM channels with RX/TX frequencies, CTCSS/DCS tones, bandwidth and
 zone assignment. Create and rename zones, change their channel membership,
 and delete channels or zones from the radio. Set, change or disable the
 power-on PIN on the radio; when it is enabled, channel and zone deletion ask
-for the PIN and show a confirmation that defaults to **No**. The same menu
-opens APRS settings and lets you update the radio callsign and DMR ID.
+for the PIN and show a confirmation that defaults to **No**. The menu also
+lets you update the radio callsign and DMR ID.
 
 | | | |
 |---|---|---|
