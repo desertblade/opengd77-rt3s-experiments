@@ -175,6 +175,7 @@ typedef struct
 #define MENU_STRING_NET_CONTROL   (-2)
 #define MENU_STRING_DECODERS      (-3)
 #define MENU_STRING_DMR_SMS       (-4)
+#define MENU_STRING_CHANNEL_SETUP (-5)
 const char *menuItemName(const menuItemNewData_t *item);  // NULL: no name
 void menuItemNamePrompt(const menuItemNewData_t *item);   // voice prompt of the name
 
@@ -357,6 +358,7 @@ enum MENU_SCREENS
 	MENU_DECODERS,// Fork: DTMF / CW / STQC decoders
 	MENU_DMR_SMS,// Fork: DMR SMS inbox
 #endif
+	MENU_CHANNEL_ZONE,// On-radio channel and zone setup
 	// *** Add new menus to be accessed using quickkey (ID: 0..31) above this line ***
 	UI_MESSAGE_BOX,
 	UI_HOTSPOT_MODE,
@@ -519,6 +521,8 @@ menuStatus_t uiCPS(uiEvent_t *event, bool isFirstRun);
 menuStatus_t uiSplashScreen(uiEvent_t *event, bool isFirstRun);
 menuStatus_t uiPowerOff(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuZoneList(uiEvent_t *event, bool isFirstRun);
+menuStatus_t menuChannelZone(uiEvent_t *event, bool isFirstRun);
+bool menuChannelZoneOpenDelete(int channelIndex);
 menuStatus_t menuDisplayMenuList(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuRadioInfos(uiEvent_t *event, bool isFirstRun);
 

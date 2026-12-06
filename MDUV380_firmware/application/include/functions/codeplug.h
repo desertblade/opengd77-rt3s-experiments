@@ -417,6 +417,7 @@ bool codeplugDTMFContactGetDataForIndex(int index, CodeplugDTMFContact_t *contac
 uint32_t codeplugGetUserDMRID(void);
 void codeplugSetUserDMRID(uint32_t dmrId);
 void codeplugGetRadioName(char *buf);
+bool codeplugSetRadioName(const char *name);
 void codeplugGetBootScreenData(char *line1, char *line2, uint8_t *displayType);
 void codeplugGetVFO_ChannelData(CodeplugChannel_t *vfoBuf, Channel_t VFONumber);
 void codeplugSetVFO_ChannelData(CodeplugChannel_t *vfoBuf, Channel_t VFONumber);
@@ -451,6 +452,12 @@ bool codeplugGetGeneralSettings(CodeplugGeneralSettings_t *generalSettingsBuffer
 bool codeplugGetSignallingDTMF(CodeplugSignallingDTMF_t *signallingDTMFBuffer);
 bool codeplugGetSignallingDTMFDurations(CodeplugSignallingDTMFDurations_t *signallingDTMFDurationsBuffer);
 bool codeplugZoneAddChannelToZoneAndSave(int channelIndex, CodeplugZone_t *zoneBuf);
+int codeplugZoneCreate(const char *name); // zone-list position, or -1
+bool codeplugChannelDelete(int channelIndex);
+bool codeplugZoneDelete(int zoneNum);
+bool codeplugZoneRename(int zoneNum, const char *name);
+bool codeplugZoneRemoveChannel(int zoneNum, int channelIndex);
+bool codeplugSetPasswordPin(int32_t pin, int len); // len 0 disables the power-on password
 bool codeplugGetDeviceInfo(CodeplugDeviceInfo_t *deviceInfoBuffer);
 
 uint16_t codeplugGetQuickkeyFunctionID(char key);

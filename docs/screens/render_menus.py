@@ -40,7 +40,7 @@ def launcher(title, items, sel, P=R.DARK):
     return s
 
 
-MAIN = [('ZONE', 'Zone'), ('CONTACTS', 'Contacts'), ('CHANNEL', 'Channel details'), ('RSSI', 'RSSI'), ('OPTIONS', 'Options'),
+MAIN = [('ZONE', 'Zone'), ('CHANNEL', 'Channel setup'), ('CONTACTS', 'Contacts'), ('CHANNEL', 'Channel details'), ('RSSI', 'RSSI'), ('OPTIONS', 'Options'),
         ('LASTHEARD', 'Last heard'), ('PACE', 'PACE plan'), ('POSITION', 'Position'), ('COVERAGE', 'Coverage'),
         ('RADIOCHECK', 'Radio check'), ('NET', 'Net control'), ('APRS', 'APRS RX'), ('GPS', 'GPS'), ('SSTV', 'SSTV'), ('LOG', 'Event log'),
         ('RADIOINFO', 'Radio infos'), ('SATELLITE', 'Satellite'), ('INFO', 'Firmware info')]
@@ -74,6 +74,115 @@ def option_list(title, rows, sel, P=R.DARK):
             s.fill(0, y, 160, 16, P['rx']); s.fill(0, y + 3, 2, 10, P['bg'])
         s.text(8, y, label, 3, P['bg'] if on else P['fg'])
         s.text(156, y, value, 3, P['bg'] if on else P['info'], True)
+    return s
+
+
+def menu_offset(count, selected, row):
+    """Match the setup menu's top-anchored seven-row scroll window."""
+    top = max(0, selected - 6)
+    item = top + row + 3
+    if item < 0:
+        return -1
+    if item >= count:
+        return -2
+    return item
+
+
+def firmware_menu(title, rows, sel, P=R.DARK, positioned=True, option_color=False):
+    """Render a title and list as menuDisplayTitle/menuDisplayEntry do."""
+    s = R.Screen(P['bg'])
+    pos = f'{sel + 1}/{len(rows)}' if positioned and len(rows) > 1 else None
+    title_bar(s, P, title, pos)
+    for row in range(-3, 4):
+        item = menu_offset(len(rows), sel, row)
+        if item == -1:
+            continue
+        if item == -2:
+            break
+        y = 64 + row * 16
+        label, value = rows[item]
+        focused = item == sel
+        if focused:
+            s.fill(0, y, 160, 16, P['rx'])
+            s.fill(0, y + 3, 2, 10, P['bg'])
+        fg = P['bg'] if focused else P['fg']
+        value_fg = fg if focused else P['info']
+        if value is None:
+            color = value_fg if (option_color or label == '* SAVE *') else fg
+            s.text(8, y, label, 3, color)
+        else:
+            s.text(8, y, label, 3, fg)
+            s.text(156, y, value, 3, value_fg, True)
+    return s
+
+
+def channel_setup():
+    return firmware_menu('CHANNEL SETUP', [
+        ('New channel', None), ('New zone', None), ('Edit zones', None), ('Power-on PIN', 'OFF'),
+        ('APRS settings', None), ('Callsign/DMRID', None)
+    ], 0, option_color=True)
+
+
+def new_fm_channel():
+    return firmware_menu('NEW FM CHANNEL', [
+        ('Name', 'RAYNET-1_'), ('RX', '145.50000'), ('TX', '145.50000'),
+        ('RX tone', 'None'), ('TX tone', 'None'), ('BW', '25 kHz'), ('Zone', 'SP7TEAM'), ('* SAVE *', None)
+    ], 0)
+
+
+def callsign_dmrid():
+    return firmware_menu('CALLSIGN / ID', [
+        ('Callsign', 'SP7TQ'), ('DMR ID', '2601234'), ('* SAVE *', None)
+    ], 0)
+
+
+def zones():
+    return firmware_menu('EDIT ZONES', [('Local repeaters', None), ('SP7TEAM', None), ('Simplex', None)], 1,
+                         option_color=True)
+
+
+def zone_name():
+    s = R.Screen(R.DARK['bg'])
+    title_bar(s, R.DARK, 'NEW ZONE')
+    s.text(4, 26, 'Zone name', 3, R.DARK['fg'])
+    s.text(4, 48, 'SP7TEAM_', 3, R.DARK['fg'])
+    s.text(4, 80, 'GREEN save', 1, R.DARK['fg'])
+    s.text(4, 96, 'RED erase / back', 1, R.DARK['fg'])
+    return s
+
+
+def zone_menu():
+    return firmware_menu('SP7TEAM', [('Rename', None), ('Channels', None), ('Delete zone', None)], 1,
+                         option_color=True)
+
+
+def zone_channels():
+    return firmware_menu('SP7TEAM', [
+        ('*001 RAYNET-1', None), ('*002 SP7TEAM', None), (' 004 APRS', None),
+        (' 005 SIMPLEX-1', None), ('*006 GB7ABC', None), (' 008 CALLING', None),
+        ('*009 RAYNET-2', None), (' 012 TEST', None)
+    ], 1)
+
+
+def power_on_pin():
+    s = R.Screen(R.DARK['bg'])
+    title_bar(s, R.DARK, 'POWER-ON PASSWORD')
+    s.text((160 - len('New password') * 8) // 2, 32, 'New password', 3, R.DARK['fg'])
+    s.text((160 - len('Leave empty to disable') * 6) // 2, 48, 'Leave empty to disable', 1, R.DARK['fg'])
+    s.text((160 - len('****_') * 8) // 2, 64, '****_', 3, R.DARK['fg'])
+    s.text(4, 96, 'GREEN accept   RED erase', 1, R.DARK['fg'])
+    return s
+
+
+def delete_channel():
+    s = R.Screen(R.DARK['bg'])
+    title_bar(s, R.DARK, 'DELETE CHANNEL')
+    message = 'Delete RAYNET-1?'
+    s.text((160 - len(message) * 8) // 2, 38, message, 3, R.DARK['fg'])
+    choice = '>NO        YES'
+    s.text((160 - len(choice) * 8) // 2, 68, choice, 3, R.DARK['fg'])
+    s.text(4, 98, 'Arrows choose; GREEN acts', 1, R.DARK['fg'])
+    s.text(4, 110, 'RED cancels', 1, R.DARK['fg'])
     return s
 
 
@@ -115,7 +224,11 @@ DISPLAY_OPTS = [('Jasno\x8d\x82', '100%'), ('Mini jasno\x8d\x82', '5%'), ('Kontr
 
 if __name__ == '__main__':
     _main_extra()
-    launcher('MENU', MAIN, 10).png(os.path.join(HERE, 'menu_main.png'))
+    launcher('MENU', MAIN, 11).png(os.path.join(HERE, 'menu_main.png'))
     launcher('OPTIONS', OPTS, 2).png(os.path.join(HERE, 'menu_options.png'))
-    launcher('MENU', MAIN, 5, R.NIGHT).png(os.path.join(HERE, 'menu_night.png'))
+    launcher('MENU', MAIN, 6, R.NIGHT).png(os.path.join(HERE, 'menu_night.png'))
+    for name, fn in (('channel_setup', channel_setup), ('new_fm_channel', new_fm_channel), ('callsign_dmrid', callsign_dmrid), ('edit_zones', zones),
+                     ('new_zone', zone_name), ('zone_edit', zone_menu), ('zone_channels', zone_channels), ('power_on_pin', power_on_pin),
+                     ('delete_channel', delete_channel)):
+        fn().png(os.path.join(HERE, name + '.png'))
     print('ok')

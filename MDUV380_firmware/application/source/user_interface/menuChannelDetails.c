@@ -113,6 +113,7 @@ enum
 	CH_DETAILS_TA_TX_TS2,
 	CH_DETAILS_APRS_CONFIG,
 	CH_DETAILS_DMR_FORCE_DMO,
+	CH_DETAILS_DELETE, // keep this last so existing QuickKey item numbers stay put
 	NUM_CH_DETAILS_ITEMS
 };// The last item in the list is used so that we automatically get a total number of items in the list
 
@@ -690,6 +691,10 @@ static void updateScreen(bool isFirstRun, bool allowedToSpeakUpdate)
 							rightSideConst = ((codeplugChannelGetFlag(&tmpChannel, CHANNEL_FLAG_FORCE_DMO) != 0) ? currentLanguage->yes : currentLanguage->no);
 						}
 						break;
+					case CH_DETAILS_DELETE:
+						leftSide = "Delete channel";
+						rightSideConst = ((rootMenuIsVFO || settingsIsOptionBitSet(BIT_CHANNELS_ARE_READ_ONLY)) ? currentLanguage->n_a : "GREEN");
+						break;
 				}
 
 				if (leftSide != NULL)
@@ -1108,6 +1113,19 @@ static void handleEvent(uiEvent_t *ev)
 #endif
 		else if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN))
 		{
+			if (menuDataGlobal.currentItemIndex == CH_DETAILS_DELETE)
+			{
+				if ((rootMenuIsVFO) || (uiDataGlobal.currentSelectedChannelNumber == CH_DETAILS_VFO_CHANNEL))
+				{
+					uiNotificationShowKind(UI_ALERT_WARNING, NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE,
+							2000U, "Select a channel first", false);
+					updateScreen(false, true);
+					return;
+				}
+				menuChannelZoneOpenDelete(uiDataGlobal.currentSelectedChannelNumber);
+				return;
+			}
+
 			if (strlen(channelName) == 0) // Do not permit empty names, like CPS does
 			{
 				menuDataGlobal.currentItemIndex = CH_DETAILS_NAME;
@@ -1369,6 +1387,8 @@ static void handleEvent(uiEvent_t *ev)
 						codeplugChannelSetFlag(&tmpChannel, CHANNEL_FLAG_FORCE_DMO, 1);// Set Channel DMR Force DMO Bit
 					}
 					break;
+				case CH_DETAILS_DELETE:
+					break;
 			}
 
 			if (ev->events & FUNCTION_EVENT)
@@ -1624,6 +1644,8 @@ static void handleEvent(uiEvent_t *ev)
 					{
 						codeplugChannelSetFlag(&tmpChannel, CHANNEL_FLAG_FORCE_DMO, 0);// Clear Channel DMR Force DMO Bit
 					}
+					break;
+				case CH_DETAILS_DELETE:
 					break;
 			}
 

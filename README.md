@@ -36,8 +36,8 @@ And more, all decoded by the radio itself from the FM audio:
 * **GPS track log to GPX**, **screenshots** over USB, quickkeys, Polish translation
   and a Polish how-to ([`PLANS/rt3s_instrukcja_pl.md`](PLANS/rt3s_instrukcja_pl.md)).
 
-Screen pictures above are rendered from the firmware layout and fonts
-(`docs/screens/render_screens.py`, example data); `tools/opengd77_screenshot.py`
+Screen pictures above are rendered with the firmware fonts and layouts by the
+scripts in `docs/screens/` using example data; `tools/opengd77_screenshot.py`
 takes real ones from a radio.
 
 ## Screens
@@ -217,6 +217,24 @@ delete the corresponding Release in the GitHub UI.
 
 The RT3S has PTT, SK1, SK2, the channel knob and the keypad. There is no
 top/orange button. Firmware "ORANGE" events are emulated with **SK1 + GREEN**.
+
+### On-radio channel and zone setup — *main menu → Channel setup*
+
+Create FM channels with RX/TX frequencies, CTCSS/DCS tones, bandwidth and
+zone assignment. Create and rename zones, change their channel membership,
+and delete channels or zones from the radio. Set, change or disable the
+power-on PIN on the radio; when it is enabled, channel and zone deletion ask
+for the PIN and show a confirmation that defaults to **No**. The same menu
+opens APRS settings and lets you update the radio callsign and DMR ID.
+
+| | | |
+|---|---|---|
+| ![Channel setup menu](docs/screens/channel_setup.png)<br>Channel setup | ![New FM channel](docs/screens/new_fm_channel.png)<br>New FM channel | ![Zone list](docs/screens/edit_zones.png)<br>Select a zone to edit |
+| ![New zone](docs/screens/new_zone.png)<br>Name a new zone | ![Zone actions](docs/screens/zone_edit.png)<br>Rename, edit channels or delete | ![Zone channel membership](docs/screens/zone_channels.png)<br>`*` marks channels in the zone |
+| ![Power-on PIN](docs/screens/power_on_pin.png)<br>Set or disable the PIN | ![Delete channel confirmation](docs/screens/delete_channel.png)<br>Deletion starts with **No** selected | ![Callsign and DMR ID](docs/screens/callsign_dmrid.png)<br>Update radio identity |
+
+These are rendered examples using the fork's firmware fonts and menu styling,
+not captures from a physical radio.
 
 ### EMCOM main screen — *default; Options → Display → Screen: Classic / EMCOM / EMCOM mono / EMCOM contr*
 

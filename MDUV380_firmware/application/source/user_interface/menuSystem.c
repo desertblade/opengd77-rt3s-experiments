@@ -107,6 +107,7 @@ menuDataGlobal_t menuDataGlobal =
 				NULL,// Decoders
 				NULL,// DMR SMS
 #endif
+				NULL,// Channel / zone setup
 				// *** Add new menus to be accessed using quickkey (ID: 0..31) above this line ***
 				NULL,// MessageBox
 				NULL,// hotspot mode
@@ -181,6 +182,7 @@ static menuFunctionData_t menuFunctions[] =
 		{ menuDecoders,             NULL, NULL, 0 },
 		{ menuDmrSms,               NULL, NULL, 0 },
 #endif
+		{ menuChannelZone,          NULL, NULL, 0 },
 		// *** Add new menus to be accessed using quickkey (ID: 0..31) above this line ***
 		{ uiMessageBox,             NULL, NULL, 0 },
 		{ menuHotspotMode,          NULL, NULL, 0 },
@@ -681,6 +683,7 @@ void menuSystemLanguageHasChanged(void)
 const menuItemNewData_t mainMenuItems[] =
 {
 	{   3, MENU_ZONE_LIST       },
+	{ MENU_STRING_CHANNEL_SETUP, MENU_CHANNEL_ZONE },
 	{   6, MENU_CONTACTS_MENU   },
 	{  12, MENU_CHANNEL_DETAILS },
 	{   4, MENU_RSSI_SCREEN     },
@@ -766,6 +769,8 @@ const char *menuItemName(const menuItemNewData_t *item)
 			return "Decoders";
 		case MENU_STRING_DMR_SMS:
 			return "DMR SMS";
+		case MENU_STRING_CHANNEL_SETUP:
+			return "Channel setup";
 		default:
 			return NULL;
 	}
