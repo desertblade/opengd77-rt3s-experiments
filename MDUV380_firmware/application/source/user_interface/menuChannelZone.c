@@ -1611,7 +1611,10 @@ static menuStatus_t czHandleZoneChannels(uiEvent_t *ev, bool down, bool up)
 		if (czZoneHasChannel(&zone, channel))
 		{
 			ok = codeplugZoneRemoveChannel(cz.zoneEdit, channel);
-			czNotify(ok ? "Channel removed" : "Zone write failed", !ok);
+			if (!ok)
+			{
+				czNotify("Zone write failed", true);
+			}
 		}
 		else if (zone.NOT_IN_CODEPLUGDATA_numChannelsInZone >= codeplugChannelsPerZone)
 		{
@@ -1621,7 +1624,10 @@ static menuStatus_t czHandleZoneChannels(uiEvent_t *ev, bool down, bool up)
 		else
 		{
 			ok = codeplugZoneAddChannelToZoneAndSave(channel, &zone);
-			czNotify(ok ? "Channel added" : "Zone write failed", !ok);
+			if (!ok)
+			{
+				czNotify("Zone write failed", true);
+			}
 		}
 		cz.dirty = 1;
 		czDraw(0);
