@@ -683,7 +683,7 @@ void menuSystemLanguageHasChanged(void)
 const menuItemNewData_t mainMenuItems[] =
 {
 	{   3, MENU_ZONE_LIST       },
-	{ MENU_STRING_CHANNEL_SETUP, MENU_CHANNEL_ZONE },
+	{ MENU_STRING_RADIO_SETUP, MENU_CHANNEL_ZONE },
 	{   6, MENU_CONTACTS_MENU   },
 	{  12, MENU_CHANNEL_DETAILS },
 	{   4, MENU_RSSI_SCREEN     },
@@ -703,7 +703,7 @@ const menuItemNewData_t mainMenuItems[] =
 	{ 195, MENU_GPS		        },
 #endif
 #if defined(HAS_SSTV_MENU)
-	{ 282, MENU_SSTV            },// stringOffset 282 = .sstv field (fork, end of stringsTable_t)
+	{ 282, MENU_SSTV            },// stringOffset 282 = .sstv field (fork)
 	{ 284, MENU_EVENT_LOG       },// stringOffset 284 = .event_log field (fork)
 #endif
 	{ 150, MENU_RADIO_INFOS     },
@@ -769,8 +769,8 @@ const char *menuItemName(const menuItemNewData_t *item)
 			return "Decoders";
 		case MENU_STRING_DMR_SMS:
 			return "DMR SMS";
-		case MENU_STRING_CHANNEL_SETUP:
-			return "Channel setup";
+		case MENU_STRING_RADIO_SETUP:
+			return currentLanguage->radio_setup;
 		default:
 			return NULL;
 	}

@@ -234,7 +234,7 @@ static void czDrawList(void)
 	{
 		"New channel", "New zone", "Edit zones", "Power-on PIN", "APRS settings", "Callsign/DMRID"
 	};
-	czDrawEntries(CZ_LIST_COUNT, "CHANNEL SETUP", labels,
+	czDrawEntries(CZ_LIST_COUNT, currentLanguage->radio_setup, labels,
 			(codeplugGetPasswordPin(&(int32_t){0}) > 0) ? "ON" : "OFF");
 }
 
