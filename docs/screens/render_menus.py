@@ -40,7 +40,7 @@ def launcher(title, items, sel, P=R.DARK):
     return s
 
 
-MAIN = [('ZONE', 'Zone'), ('CHANNEL', 'Channel setup'), ('CONTACTS', 'Contacts'), ('CHANNEL', 'Channel details'), ('RSSI', 'RSSI'), ('OPTIONS', 'Options'),
+MAIN = [('ZONE', 'Zone'), ('CHANNEL', 'Radio Setup'), ('CONTACTS', 'Contacts'), ('CHANNEL', 'Channel details'), ('RSSI', 'RSSI'), ('OPTIONS', 'Options'),
         ('LASTHEARD', 'Last heard'), ('PACE', 'PACE plan'), ('POSITION', 'Position'), ('COVERAGE', 'Coverage'),
         ('RADIOCHECK', 'Radio check'), ('NET', 'Net control'), ('APRS', 'APRS RX'), ('GPS', 'GPS'), ('SSTV', 'SSTV'), ('LOG', 'Event log'),
         ('RADIOINFO', 'Radio infos'), ('SATELLITE', 'Satellite'), ('INFO', 'Firmware info')]
@@ -116,11 +116,11 @@ def firmware_menu(title, rows, sel, P=R.DARK, positioned=True, option_color=Fals
     return s
 
 
-def channel_setup():
-    return firmware_menu('CHANNEL SETUP', [
+def radio_setup(P=R.DARK):
+    return firmware_menu('RADIO SETUP', [
         ('New channel', None), ('New zone', None), ('Edit zones', None), ('Power-on PIN', 'OFF'),
         ('APRS settings', None), ('Callsign/DMRID', None)
-    ], 0, option_color=True)
+    ], 0, P=P, option_color=True)
 
 
 def new_fm_channel():
@@ -226,9 +226,10 @@ if __name__ == '__main__':
     _main_extra()
     launcher('MENU', MAIN, 11).png(os.path.join(HERE, 'menu_main.png'))
     launcher('OPTIONS', OPTS, 2).png(os.path.join(HERE, 'menu_options.png'))
-    launcher('MENU', MAIN, 6, R.NIGHT).png(os.path.join(HERE, 'menu_night.png'))
-    for name, fn in (('channel_setup', channel_setup), ('new_fm_channel', new_fm_channel), ('callsign_dmrid', callsign_dmrid), ('edit_zones', zones),
+    launcher('MENU', MAIN, 1, R.NIGHT).png(os.path.join(HERE, 'menu_night.png'))
+    for name, fn in (('radio_setup', radio_setup), ('new_fm_channel', new_fm_channel), ('callsign_dmrid', callsign_dmrid), ('edit_zones', zones),
                      ('new_zone', zone_name), ('zone_edit', zone_menu), ('zone_channels', zone_channels), ('power_on_pin', power_on_pin),
                      ('delete_channel', delete_channel)):
         fn().png(os.path.join(HERE, name + '.png'))
+    radio_setup(R.NIGHT).png(os.path.join(HERE, 'radio_setup_night.png'))
     print('ok')

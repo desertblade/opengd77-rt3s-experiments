@@ -346,6 +346,7 @@ typedef struct
    const char radio_check[LANGUAGE_TEXTS_LENGTH];// Fork: main-menu label for the radio check (signal report)
    const char aprs_comment[LANGUAGE_TEXTS_LENGTH];// Fork: APRS options entry: beacon comment edited on the radio
    const char aprs_replies[LANGUAGE_TEXTS_LENGTH];// Fork: APRS options entry: canned message texts
+   const char radio_setup[LANGUAGE_TEXTS_LENGTH];// Fork: main-menu label and title for on-radio channel/zone settings
 } stringsTable_t;
 
 #endif // _OPENGD77_UILANGUAGE_H_
