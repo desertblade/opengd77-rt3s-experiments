@@ -135,5 +135,5 @@ def net():
 if __name__ == '__main__':
     for name, fn in (('pace', pace), ('position', position), ('coverage', coverage), ('radio_check', radio_check), ('net', net)):
         fn().png(os.path.join(HERE, f'field_{name}.png'))
-    M.launcher('MENU', M.MAIN, 6).png(os.path.join(HERE, 'menu_main_field.png'))
+    M.launcher('MENU', M.MAIN, 7).png(os.path.join(HERE, 'menu_main_field.png'))
     print('ok')
