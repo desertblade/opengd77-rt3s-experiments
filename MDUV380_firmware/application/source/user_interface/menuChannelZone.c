@@ -52,7 +52,6 @@ enum
 	CZ_LIST_ZONE,
 	CZ_LIST_ZONE_EDIT,
 	CZ_LIST_PASSWORD,
-	CZ_LIST_APRS,
 	CZ_LIST_IDENTITY,
 	CZ_LIST_COUNT
 };
@@ -107,7 +106,6 @@ typedef struct
 	uint8_t freqLength;
 	uint8_t identityIdLength;
 	uint8_t identityCallsignEditing;
-	uint8_t resumeList;
 	uint32_t rxFreq;
 	uint32_t txFreq;
 	uint32_t identityDmrId;
@@ -232,7 +230,7 @@ static void czDrawList(void)
 {
 	static const char * const labels[CZ_LIST_COUNT] =
 	{
-		"New channel", "New zone", "Edit zones", "Power-on PIN", "APRS settings", "Callsign/DMRID"
+		"New channel", "New zone", "Edit zones", "Power-on PIN", "Callsign/DMRID"
 	};
 	czDrawEntries(CZ_LIST_COUNT, currentLanguage->radio_setup, labels,
 			(codeplugGetPasswordPin(&(int32_t){0}) > 0) ? "ON" : "OFF");
@@ -430,6 +428,14 @@ static bool czZoneHasChannel(const CodeplugZone_t *zone, int channel)
 	return false;
 }
 
+static void czDrawZoneChannelsFooter(void)
+{
+	displayThemeApply(THEME_ITEM_BG_MENU_NAME, THEME_ITEM_COLOUR_NONE);
+	displayFillRect(0, 112, DISPLAY_SIZE_X, 16, false);
+	displayThemeApply(THEME_ITEM_FG_MENU_NAME, THEME_ITEM_BG);
+	displayPrintAt(4, 116, "GREEN:Add/Remove", FONT_SIZE_1);
+}
+
 static void czDrawZoneChannels(void)
 {
 	CodeplugZone_t zone;
@@ -443,17 +449,20 @@ static void czDrawZoneChannels(void)
 	if (menuDataGlobal.numItems == 0)
 	{
 		displayPrintCentered(58, "Create a channel first", FONT_SIZE_2);
+		czDrawZoneChannelsFooter();
 		displayRender();
 		return;
 	}
-	for (int row = MENU_START_ITERATION_VALUE; row <= MENU_END_ITERATION_VALUE; row++)
+	const int visibleRows = 6;
+	int top = ((menuDataGlobal.currentItemIndex < visibleRows) ? 0 : (menuDataGlobal.currentItemIndex - visibleRows + 1));
+	for (int row = MENU_START_ITERATION_VALUE; row < (MENU_START_ITERATION_VALUE + visibleRows); row++)
 	{
-		int item = czRowItem(menuDataGlobal.numItems, row);
-		if (item == MENU_OFFSET_BEFORE_FIRST_ENTRY)
+		int item = top + row - MENU_START_ITERATION_VALUE;
+		if (item < 0)
 		{
 			continue;
 		}
-		if (item == MENU_OFFSET_AFTER_LAST_ENTRY)
+		if (item >= menuDataGlobal.numItems)
 		{
 			break;
 		}
@@ -476,6 +485,7 @@ static void czDrawZoneChannels(void)
 		menuDisplayEntry(row, item, text, 0, THEME_ITEM_FG_MENU_ITEM,
 				(inZone ? THEME_ITEM_FG_OPTIONS_VALUE : THEME_ITEM_FG_MENU_ITEM), THEME_ITEM_BG);
 	}
+	czDrawZoneChannelsFooter();
 	displayRender();
 }
 
@@ -1202,15 +1212,6 @@ static menuStatus_t czHandleList(uiEvent_t *ev, bool down, bool up)
 			case CZ_LIST_PASSWORD:
 				czRequirePinThen(CZ_MODE_PIN_NEW);
 				break;
-			case CZ_LIST_APRS:
-#if !defined(PLATFORM_GD77S)
-				cz.resumeList = (uint8_t)(menuDataGlobal.currentItemIndex + 1);
-				menuSystemPushNewMenu(MENU_APRS);
-				return MENU_STATUS_SUCCESS;
-#else
-				czNotify("APRS settings unavailable", true);
-				return MENU_STATUS_ERROR;
-#endif
 			case CZ_LIST_IDENTITY:
 				czStartIdentity();
 				break;
@@ -1754,8 +1755,7 @@ menuStatus_t menuChannelZone(uiEvent_t *ev, bool isFirstRun)
 		}
 		else
 		{
-			menuDataGlobal.currentItemIndex = ((cz.resumeList > 0) ? (cz.resumeList - 1) : 0);
-			cz.resumeList = 0;
+			menuDataGlobal.currentItemIndex = 0;
 			menuDataGlobal.numItems = CZ_LIST_COUNT;
 			czSetMode(CZ_MODE_LIST);
 		}
