@@ -34,3 +34,6 @@ MDUV380_firmware/tests/aprs_rx/test_sstv_store
 MDUV380_firmware/tests/aprs_rx/test_net
 MDUV380_firmware/tests/aprs_rx/test_batt
 MDUV380_firmware/tests/aprs_rx/test_gps
+
+# Codex Support Files
+.codex-attachments/

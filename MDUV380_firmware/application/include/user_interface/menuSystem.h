@@ -175,6 +175,7 @@ typedef struct
 #define MENU_STRING_NET_CONTROL   (-2)
 #define MENU_STRING_DECODERS      (-3)
 #define MENU_STRING_DMR_SMS       (-4)
+#define MENU_STRING_RADIO_GUIDE   (-5)
 const char *menuItemName(const menuItemNewData_t *item);  // NULL: no name
 void menuItemNamePrompt(const menuItemNewData_t *item);   // voice prompt of the name
 
@@ -374,6 +375,9 @@ enum MENU_SCREENS
 	MENU_THEME_ITEMS_BROWSER,
 	MENU_COLOUR_PICKER,
 #endif
+#if defined(PLATFORM_MDUV380)
+	MENU_SHORTCUT_HELP,
+#endif
 	NUM_MENU_ENTRIES
 };
 
@@ -462,6 +466,7 @@ typedef enum
 } quickkeyAction_t;
 
 const char *quickkeyActionGetName(quickkeyAction_t action);
+void quickkeyGetSlotDescription(uint8_t slot, char *buffer, uint8_t bufferLength);
 bool quickkeyActionExecute(quickkeyAction_t action, bool isChannelMode);
 quickkeyAction_t quickkeyActionForMenu(int menuId); // menus with an ID >= 32, else QUICKKEY_ACTION_NONE
 
@@ -555,6 +560,10 @@ menuStatus_t menuContactDetails(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuLanguage(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuResetCustomData(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuQuickkeys(uiEvent_t *event, bool isFirstRun);
+#if defined(PLATFORM_MDUV380)
+menuStatus_t menuShortcutHelp(uiEvent_t *event, bool isFirstRun);
+void menuShortcutHelpSetVFOScanContext(void);
+#endif
 menuStatus_t menuPrivateCall(uiEvent_t *event, bool isFirstRun);
 menuStatus_t uiMessageBox(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuSatelliteScreen(uiEvent_t *ev, bool isFirstRun);

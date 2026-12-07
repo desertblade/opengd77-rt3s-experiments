@@ -104,21 +104,21 @@ const char *quickkeyActionGetName(quickkeyAction_t action)
 	switch (action)
 	{
 		case QUICKKEY_ACTION_APRS_BEACON:
-			return "APRS beacon";
+			return currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_SEND_BEACON];
 		case QUICKKEY_ACTION_APRS_TOGGLE:
-			return "APRS on/off";
+			return currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_APRS_ON_OFF];
 		case QUICKKEY_ACTION_DAY_NIGHT:
-			return "Day/Night";
+			return currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_DAY_NIGHT];
 		case QUICKKEY_ACTION_BAND_SCOPE:
-			return "Band scope";
+			return currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_BAND_SCOPE];
 		case QUICKKEY_ACTION_SWEEP_TUNE_PEAK:
-			return "Scope: to peak";
+			return currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_SCOPE_PEAK];
 		case QUICKKEY_ACTION_APRS_RX_TOGGLE:
-			return "APRS RX on/off";
+			return currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_APRS_RX_TOGGLE];
 		case QUICKKEY_ACTION_SOS:
-			return "SOS (press x2)";
+			return currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_SOS_TWICE];
 		case QUICKKEY_ACTION_BLACKOUT:
-			return "Blackout";
+			return currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_BLACKOUT];
 #if defined(HAS_SSTV_MENU)
 		case QUICKKEY_ACTION_MENU_POSITION:
 			return currentLanguage->position;
@@ -127,15 +127,15 @@ const char *quickkeyActionGetName(quickkeyAction_t action)
 		case QUICKKEY_ACTION_MENU_RADIO_CHECK:
 			return currentLanguage->radio_check;
 		case QUICKKEY_ACTION_MENU_NET_CONTROL:
-			return "Net control";
+			return currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_NET_CONTROL];
 		case QUICKKEY_ACTION_MENU_WAYPOINTS:
-			return "Waypoints";
+			return currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_WAYPOINTS];
 		case QUICKKEY_ACTION_MENU_SKED:
-			return "Sked";
+			return currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_SKED];
 		case QUICKKEY_ACTION_MENU_DECODERS:
-			return "Decoders";
+			return currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_DECODERS];
 		case QUICKKEY_ACTION_MENU_DMR_SMS:
-			return "DMR SMS";
+			return currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_DMR_SMS];
 #endif
 		default:
 			break;
@@ -374,6 +374,11 @@ static void quickkeyDescribe(uint16_t value, char *buf, size_t bufLen)
 			codeplugUtilConvertBufToString(zone.name, nameBuf, 16);
 			snprintf(buf, bufLen, "%s", nameBuf);
 		}
+		else if (zoneEntry > 0)
+		{
+			// Preserve the stored zone number when its codeplug entry is no longer available.
+			snprintf(buf, bufLen, "%s %d", currentLanguage->zones, zoneEntry);
+		}
 		else
 		{
 			snprintf(buf, bufLen, "%s", currentLanguage->zones);
@@ -383,19 +388,53 @@ static void quickkeyDescribe(uint16_t value, char *buf, size_t bufLen)
 
 	const char *title = quickkeyMenuTitle(menuId);
 	int entry = QUICKKEY_ENTRYID(value);
+	int function = QUICKKEY_FUNCTIONID(value);
+	char fallbackTitle[LANGUAGE_TEXTS_LENGTH + 8];
 
 	if (title == NULL)
 	{
-		snprintf(buf, bufLen, "%s %d", currentLanguage->menu, menuId);
+		snprintf(fallbackTitle, sizeof(fallbackTitle), "%s %d", currentLanguage->menu, menuId);
+		title = fallbackTitle;
 	}
-	else if ((entry != 0) || (QUICKKEY_FUNCTIONID(value) != 0))
+
+	if ((entry != 0) || (function != 0))
 	{
-		snprintf(buf, bufLen, "%s %d", title, (entry + 1));
+		int entryNumber = (entry + 1);
+		if ((function == FUNC_LEFT) || (function == FUNC_RIGHT))
+		{
+			// The editor stores left/right as a function ID for option assignments.
+			snprintf(buf, bufLen, "%s %d %c", title, entryNumber, ((function == FUNC_RIGHT) ? '>' : '<'));
+		}
+		else if (function != 0)
+		{
+			// Retain an unfamiliar function ID for diagnosis instead of hiding it.
+			snprintf(buf, bufLen, "%s %d F%d", title, entryNumber, function);
+		}
+		else
+		{
+			snprintf(buf, bufLen, "%s %d", title, entryNumber);
+		}
 	}
 	else
 	{
 		snprintf(buf, bufLen, "%s", title);
 	}
+}
+
+void quickkeyGetSlotDescription(uint8_t slot, char *buffer, uint8_t bufferLength)
+{
+	if (bufferLength == 0)
+	{
+		return;
+	}
+
+	if (slot >= QUICKKEYS_NUM_SLOTS)
+	{
+		snprintf(buffer, bufferLength, "%s", currentLanguage->none);
+		return;
+	}
+
+	quickkeyDescribe(codeplugGetQuickkeyFunctionID('0' + slot), buffer, bufferLength);
 }
 
 // ---------------------------------------------------------------------------
