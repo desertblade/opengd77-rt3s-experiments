@@ -118,7 +118,7 @@ typedef struct
 	char identityIdDigits[9];
 } czState_t;
 
-static __attribute__((section(".ccmram"))) czState_t cz;
+static czState_t cz;
 static menuStatus_t czExitCode = MENU_STATUS_SUCCESS;
 
 static void czDraw(char preview);
