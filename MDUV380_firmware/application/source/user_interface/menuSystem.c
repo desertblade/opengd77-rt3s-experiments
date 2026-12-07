@@ -125,6 +125,9 @@ menuDataGlobal_t menuDataGlobal =
 				NULL,// Theme items browser
 				NULL,// Colour picker
 #endif
+#if defined(PLATFORM_MDUV380)
+				NULL,// Shortcut help
+#endif
 		}
 };
 
@@ -199,6 +202,9 @@ static menuFunctionData_t menuFunctions[] =
 #if defined(HAS_COLOURS)
 		{ menuThemeItemsBrowser,    NULL, NULL, 0 },
 		{ menuColourPicker,         NULL, NULL, 0 },
+#endif
+#if defined(PLATFORM_MDUV380)
+		{ menuShortcutHelp,         NULL, NULL, 0 },
 #endif
 };
 
@@ -746,6 +752,9 @@ static const menuItemNewData_t optionsMenuItems[] =
 #endif
 	{ 280, MENU_RESET_CUSTOM_DATA },// stringOffset 280 = .reset_configuration field (added at end of stringsTable_t)
 	{ 281, MENU_QUICKKEYS         },// stringOffset 281 = .quickkeys field
+#if defined(PLATFORM_MDUV380)
+	{ MENU_STRING_RADIO_GUIDE, MENU_SHORTCUT_HELP },
+#endif
 };
 
 const menuItemsList_t menuDataOptions =
@@ -771,6 +780,10 @@ const char *menuItemName(const menuItemNewData_t *item)
 			return "DMR SMS";
 		case MENU_STRING_RADIO_SETUP:
 			return currentLanguage->radio_setup;
+#if defined(PLATFORM_MDUV380)
+		case MENU_STRING_RADIO_GUIDE:
+			return currentLanguage->radio_guide;
+#endif
 		default:
 			return NULL;
 	}
