@@ -413,8 +413,8 @@ bool emcomShapeCues(void)
 	return ((style == EMCOM_STYLE_MONO) || (style == EMCOM_STYLE_CONTRAST));
 }
 
-// Applies the screen style setting to the whole UI: flat boxes and the default colours
-// (a theme saved by the user in the custom data still wins).
+// Applies the screen style setting to the whole UI: flat boxes and built-in EMCOM palettes.
+// Saved custom themes are loaded when Classic is selected.
 void emcomApplyStyle(void)
 {
 	displaySetFlatStyle(emcomStyleEnabled());
