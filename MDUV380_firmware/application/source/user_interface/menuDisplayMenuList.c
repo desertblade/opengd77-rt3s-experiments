@@ -344,7 +344,14 @@ static void handleEvent(uiEvent_t *ev)
 	{
 		if (menuDataGlobal.currentMenuList[menuDataGlobal.currentItemIndex].menuNum != -1)
 		{
-			menuSystemPushNewMenu(menuDataGlobal.currentMenuList[menuDataGlobal.currentItemIndex].menuNum);
+			int selectedMenu = menuDataGlobal.currentMenuList[menuDataGlobal.currentItemIndex].menuNum;
+#if defined(PLATFORM_MDUV380)
+			if (selectedMenu == MENU_SHORTCUT_HELP)
+			{
+				menuShortcutHelpSetContext(RADIO_GUIDE_CONTEXT_INDEX);
+			}
+#endif
+			menuSystemPushNewMenu(selectedMenu);
 		}
 		return;
 	}

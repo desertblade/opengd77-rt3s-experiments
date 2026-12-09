@@ -21,6 +21,18 @@ typedef enum
 	RADIO_GUIDE_PAGE_QUICKKEYS
 } radioGuidePage_t;
 
+typedef enum
+{
+	RADIO_GUIDE_CONTEXT_AUTOMATIC = 0,
+	RADIO_GUIDE_CONTEXT_CHANNEL,
+	RADIO_GUIDE_CONTEXT_CHANNEL_SCAN,
+	RADIO_GUIDE_CONTEXT_VFO,
+	RADIO_GUIDE_CONTEXT_VFO_SCAN,
+	RADIO_GUIDE_CONTEXT_DUAL_WATCH,
+	RADIO_GUIDE_CONTEXT_BAND_SCOPE,
+	RADIO_GUIDE_CONTEXT_INDEX
+} radioGuideContext_t;
+
 typedef struct
 {
 	uint8_t pageIndex;
@@ -78,7 +90,7 @@ typedef enum
 } radioGuideScanCleanup_t;
 
 void radioGuideNavigationInitialize(radioGuideNavigationState_t *state,
-		int parentMenu, bool openedFromVFOScan, int channelMenu, int vfoMenu);
+		int parentMenu, radioGuideContext_t context, int channelMenu, int vfoMenu);
 radioGuideNavigationAction_t radioGuideNavigationHandleKey(radioGuideNavigationState_t *state,
 		const radioGuideKeyMap_t *keyMap, int key, uint8_t event);
 radioGuideGreenAction_t radioGuideNavigationGreenAction(const radioGuideNavigationState_t *state);

@@ -109,7 +109,7 @@ static void emcomRenderVfo(int txTimeSecs, bool isTransmitting);
 static menuStatus_t menuVFOExitStatus = MENU_STATUS_SUCCESS;
 static menuStatus_t menuQuickVFOExitStatus = MENU_STATUS_SUCCESS;
 #if defined(PLATFORM_MDUV380)
-static bool vfoScanGreenPending = false;
+static bool vfoGuideGreenPending = false;
 #endif
 
 static bool quickmenuNewChannelHandled = false; // Quickmenu new channel confirmation window
@@ -961,6 +961,9 @@ bool uiVFOModeIsTXFocused(void)
 void uiVFOModeStopScanning(void)
 {
 	bool resetAPRS = true;
+#if defined(PLATFORM_MDUV380)
+	vfoGuideGreenPending = false;
+#endif
 
 	if (uiDataGlobal.Scan.toneActive)
 	{
@@ -1195,35 +1198,53 @@ static void handleEvent(uiEvent_t *ev)
 	// Let GREEN resolve as short or long before the general scan-stop handler
 	// consumes its initial KEY_MOD_DOWN | KEY_MOD_PRESS event.
 	if ((ev->events & KEY_EVENT) && (uiDataGlobal.FreqEnter.index == 0) &&
-			(ev->keys.key == KEY_GREEN) &&
-			uiVFOModeFrequencyScanningIsActiveAndEnabled(NULL, NULL))
+			(ev->keys.key == KEY_GREEN))
 	{
-		radioGuideScanGreenAction_t action = radioGuideScanHandleGreen(&vfoScanGreenPending,
-				uiDataGlobal.Scan.active, ev->keys.event, KEY_MOD_UP, KEY_MOD_LONG,
-				KEY_MOD_DOWN, KEY_MOD_PRESS);
-
-		if (action == RADIO_GUIDE_SCAN_GREEN_DEFER)
+		radioGuideContext_t guideContext = RADIO_GUIDE_CONTEXT_AUTOMATIC;
+		if (uiVFOModeFrequencyScanningIsActiveAndEnabled(NULL, NULL))
 		{
-			return;
+			guideContext = RADIO_GUIDE_CONTEXT_VFO_SCAN;
+		}
+		else if (uiDataGlobal.Scan.active &&
+				(screenOperationMode[nonVolatileSettings.currentVFONumber] == VFO_SCREEN_OPERATION_DUAL_SCAN))
+		{
+			guideContext = RADIO_GUIDE_CONTEXT_DUAL_WATCH;
+		}
+		else if (uiDataGlobal.Scan.active &&
+				(screenOperationMode[nonVolatileSettings.currentVFONumber] == VFO_SCREEN_OPERATION_SWEEP))
+		{
+			guideContext = RADIO_GUIDE_CONTEXT_BAND_SCOPE;
 		}
 
-		if ((action == RADIO_GUIDE_SCAN_GREEN_STOP) ||
-				(action == RADIO_GUIDE_SCAN_GREEN_STOP_AND_OPEN_GUIDE))
+		if (guideContext != RADIO_GUIDE_CONTEXT_AUTOMATIC)
 		{
-			uiVFOModeStopScanning();
-		}
+			radioGuideScanGreenAction_t action = radioGuideScanHandleGreen(&vfoGuideGreenPending,
+					uiDataGlobal.Scan.active, ev->keys.event, KEY_MOD_UP, KEY_MOD_LONG,
+					KEY_MOD_DOWN, KEY_MOD_PRESS);
 
-		if ((action == RADIO_GUIDE_SCAN_GREEN_STOP_AND_OPEN_GUIDE) ||
-				(action == RADIO_GUIDE_SCAN_GREEN_OPEN_GUIDE))
-		{
-			menuShortcutHelpSetVFOScanContext();
-			menuSystemPushNewMenu(MENU_SHORTCUT_HELP);
-			return;
-		}
+			if (action == RADIO_GUIDE_SCAN_GREEN_DEFER)
+			{
+				return;
+			}
 
-		if (action == RADIO_GUIDE_SCAN_GREEN_STOP)
-		{
-			return;
+			if ((action == RADIO_GUIDE_SCAN_GREEN_STOP) ||
+					(action == RADIO_GUIDE_SCAN_GREEN_STOP_AND_OPEN_GUIDE))
+			{
+				uiVFOModeStopScanning();
+			}
+
+			if ((action == RADIO_GUIDE_SCAN_GREEN_STOP_AND_OPEN_GUIDE) ||
+					(action == RADIO_GUIDE_SCAN_GREEN_OPEN_GUIDE))
+			{
+				menuShortcutHelpSetContext(guideContext);
+				menuSystemPushNewMenu(MENU_SHORTCUT_HELP);
+				return;
+			}
+
+			if (action == RADIO_GUIDE_SCAN_GREEN_STOP)
+			{
+				return;
+			}
 		}
 	}
 #endif
@@ -1490,6 +1511,7 @@ static void handleEvent(uiEvent_t *ev)
 		if ((uiDataGlobal.FreqEnter.index == 0) && KEYCHECK_LONGDOWN(ev->keys, KEY_GREEN)
 				&& (KEYCHECK_LONGDOWN_REPEAT(ev->keys, KEY_GREEN) == false))
 		{
+			menuShortcutHelpSetContext(RADIO_GUIDE_CONTEXT_VFO);
 			menuSystemPushNewMenu(MENU_SHORTCUT_HELP);
 			return;
 		}

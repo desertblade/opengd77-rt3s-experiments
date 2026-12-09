@@ -33,6 +33,7 @@
 #include "functions/sound.h"
 #include "functions/settings.h"
 #include "functions/voicePrompts.h"
+#include "user_interface/radioGuideNavigation.h"
 
 
 #if defined(PLATFORM_MD380) || defined(PLATFORM_MDUV380) || defined(PLATFORM_RT84_DM1701) || defined(PLATFORM_MD2017)
@@ -563,7 +564,7 @@ menuStatus_t menuResetCustomData(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuQuickkeys(uiEvent_t *event, bool isFirstRun);
 #if defined(PLATFORM_MDUV380)
 menuStatus_t menuShortcutHelp(uiEvent_t *event, bool isFirstRun);
-void menuShortcutHelpSetVFOScanContext(void);
+void menuShortcutHelpSetContext(radioGuideContext_t context);
 #endif
 menuStatus_t menuPrivateCall(uiEvent_t *event, bool isFirstRun);
 menuStatus_t uiMessageBox(uiEvent_t *event, bool isFirstRun);

@@ -57,27 +57,55 @@ static void test_initial_context_and_parent_return(void)
 {
 	radioGuideNavigationState_t state;
 
-	radioGuideNavigationInitialize(&state, TEST_MENU_CHANNEL, false,
+	radioGuideNavigationInitialize(&state, TEST_MENU_CHANNEL, RADIO_GUIDE_CONTEXT_AUTOMATIC,
 			TEST_MENU_CHANNEL, TEST_MENU_VFO);
 	assert(state.pageIndex == RADIO_GUIDE_PAGE_CHANNEL);
 	assert(!state.showingIndex);
 	assert(state.parentMenu == TEST_MENU_CHANNEL);
 	assert(press(&state, TEST_KEY_RED) == RADIO_GUIDE_NAVIGATION_EXIT);
 	assert(state.parentMenu == TEST_MENU_CHANNEL);
+	radioGuideNavigationInitialize(&state, TEST_MENU_CHANNEL, RADIO_GUIDE_CONTEXT_CHANNEL,
+			TEST_MENU_CHANNEL, TEST_MENU_VFO);
+	assert(state.pageIndex == RADIO_GUIDE_PAGE_CHANNEL);
+	assert(!state.showingIndex);
 
-	radioGuideNavigationInitialize(&state, TEST_MENU_VFO, false,
+	radioGuideNavigationInitialize(&state, TEST_MENU_VFO, RADIO_GUIDE_CONTEXT_AUTOMATIC,
+			TEST_MENU_CHANNEL, TEST_MENU_VFO);
+	assert(state.pageIndex == RADIO_GUIDE_PAGE_VFO);
+	assert(!state.showingIndex);
+	radioGuideNavigationInitialize(&state, TEST_MENU_VFO, RADIO_GUIDE_CONTEXT_VFO,
 			TEST_MENU_CHANNEL, TEST_MENU_VFO);
 	assert(state.pageIndex == RADIO_GUIDE_PAGE_VFO);
 	assert(!state.showingIndex);
 
-	radioGuideNavigationInitialize(&state, TEST_MENU_VFO, true,
+	radioGuideNavigationInitialize(&state, TEST_MENU_VFO, RADIO_GUIDE_CONTEXT_VFO_SCAN,
 			TEST_MENU_CHANNEL, TEST_MENU_VFO);
 	assert(state.pageIndex == RADIO_GUIDE_PAGE_VFO_SCAN);
 	assert(!state.showingIndex);
 	assert(press(&state, TEST_KEY_RED) == RADIO_GUIDE_NAVIGATION_EXIT);
 	assert(state.parentMenu == TEST_MENU_VFO);
 
-	radioGuideNavigationInitialize(&state, TEST_MENU_MAIN, false,
+	radioGuideNavigationInitialize(&state, TEST_MENU_CHANNEL, RADIO_GUIDE_CONTEXT_CHANNEL_SCAN,
+			TEST_MENU_CHANNEL, TEST_MENU_VFO);
+	assert(state.pageIndex == RADIO_GUIDE_PAGE_CHANNEL_SCAN);
+	assert(!state.showingIndex);
+
+	radioGuideNavigationInitialize(&state, TEST_MENU_VFO, RADIO_GUIDE_CONTEXT_DUAL_WATCH,
+			TEST_MENU_CHANNEL, TEST_MENU_VFO);
+	assert(state.pageIndex == RADIO_GUIDE_PAGE_DUAL_WATCH);
+	assert(!state.showingIndex);
+
+	radioGuideNavigationInitialize(&state, TEST_MENU_VFO, RADIO_GUIDE_CONTEXT_BAND_SCOPE,
+			TEST_MENU_CHANNEL, TEST_MENU_VFO);
+	assert(state.pageIndex == RADIO_GUIDE_PAGE_BAND_SCOPE);
+	assert(!state.showingIndex);
+
+	radioGuideNavigationInitialize(&state, TEST_MENU_MAIN, RADIO_GUIDE_CONTEXT_INDEX,
+			TEST_MENU_CHANNEL, TEST_MENU_VFO);
+	assert(state.pageIndex == RADIO_GUIDE_PAGE_MODES_LOCKS);
+	assert(state.showingIndex);
+
+	radioGuideNavigationInitialize(&state, TEST_MENU_MAIN, RADIO_GUIDE_CONTEXT_AUTOMATIC,
 			TEST_MENU_CHANNEL, TEST_MENU_VFO);
 	assert(state.pageIndex == RADIO_GUIDE_PAGE_MODES_LOCKS);
 	assert(state.showingIndex);
@@ -87,7 +115,7 @@ static void test_initial_context_and_parent_return(void)
 static void test_green_footer_action_tracks_screen(void)
 {
 	radioGuideNavigationState_t state;
-	radioGuideNavigationInitialize(&state, TEST_MENU_MAIN, false,
+	radioGuideNavigationInitialize(&state, TEST_MENU_MAIN, RADIO_GUIDE_CONTEXT_AUTOMATIC,
 			TEST_MENU_CHANNEL, TEST_MENU_VFO);
 	assert(radioGuideNavigationGreenAction(&state) == RADIO_GUIDE_GREEN_ACTION_OPEN);
 
@@ -100,7 +128,7 @@ static void test_green_footer_action_tracks_screen(void)
 static void test_shortcuts_wrap_and_numeric_topics(void)
 {
 	radioGuideNavigationState_t state;
-	radioGuideNavigationInitialize(&state, TEST_MENU_MAIN, false,
+	radioGuideNavigationInitialize(&state, TEST_MENU_MAIN, RADIO_GUIDE_CONTEXT_AUTOMATIC,
 			TEST_MENU_CHANNEL, TEST_MENU_VFO);
 
 	assert(press(&state, '1') == RADIO_GUIDE_NAVIGATION_REDRAW);
@@ -203,7 +231,7 @@ static void test_quickkey_guide_is_read_only(void)
 	radioGuideNavigationState_t state;
 	enum { TEST_MENU_GUIDE = 4 };
 
-	radioGuideNavigationInitialize(&state, TEST_MENU_MAIN, false,
+	radioGuideNavigationInitialize(&state, TEST_MENU_MAIN, RADIO_GUIDE_CONTEXT_AUTOMATIC,
 			TEST_MENU_CHANNEL, TEST_MENU_VFO);
 	state.pageIndex = RADIO_GUIDE_PAGE_QUICKKEYS;
 	state.showingIndex = false;

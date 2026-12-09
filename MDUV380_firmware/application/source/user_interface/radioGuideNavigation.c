@@ -11,21 +11,54 @@ static bool keyMatches(int key, int first, int second, int third)
 }
 
 void radioGuideNavigationInitialize(radioGuideNavigationState_t *state,
-		int parentMenu, bool openedFromVFOScan, int channelMenu, int vfoMenu)
+		int parentMenu, radioGuideContext_t context, int channelMenu, int vfoMenu)
 {
 	state->parentMenu = parentMenu;
 	state->pageIndex = RADIO_GUIDE_PAGE_MODES_LOCKS;
 	state->showingIndex = true;
 
-	if (parentMenu == channelMenu)
+	if (context == RADIO_GUIDE_CONTEXT_AUTOMATIC)
 	{
-		state->pageIndex = RADIO_GUIDE_PAGE_CHANNEL;
-		state->showingIndex = false;
+		if (parentMenu == channelMenu)
+		{
+			context = RADIO_GUIDE_CONTEXT_CHANNEL;
+		}
+		else if (parentMenu == vfoMenu)
+		{
+			context = RADIO_GUIDE_CONTEXT_VFO;
+		}
 	}
-	else if (parentMenu == vfoMenu)
+
+	switch (context)
 	{
-		state->pageIndex = openedFromVFOScan ? RADIO_GUIDE_PAGE_VFO_SCAN : RADIO_GUIDE_PAGE_VFO;
-		state->showingIndex = false;
+		case RADIO_GUIDE_CONTEXT_CHANNEL:
+			state->pageIndex = RADIO_GUIDE_PAGE_CHANNEL;
+			state->showingIndex = false;
+			break;
+		case RADIO_GUIDE_CONTEXT_CHANNEL_SCAN:
+			state->pageIndex = RADIO_GUIDE_PAGE_CHANNEL_SCAN;
+			state->showingIndex = false;
+			break;
+		case RADIO_GUIDE_CONTEXT_VFO:
+			state->pageIndex = RADIO_GUIDE_PAGE_VFO;
+			state->showingIndex = false;
+			break;
+		case RADIO_GUIDE_CONTEXT_VFO_SCAN:
+			state->pageIndex = RADIO_GUIDE_PAGE_VFO_SCAN;
+			state->showingIndex = false;
+			break;
+		case RADIO_GUIDE_CONTEXT_DUAL_WATCH:
+			state->pageIndex = RADIO_GUIDE_PAGE_DUAL_WATCH;
+			state->showingIndex = false;
+			break;
+		case RADIO_GUIDE_CONTEXT_BAND_SCOPE:
+			state->pageIndex = RADIO_GUIDE_PAGE_BAND_SCOPE;
+			state->showingIndex = false;
+			break;
+		case RADIO_GUIDE_CONTEXT_AUTOMATIC:
+		case RADIO_GUIDE_CONTEXT_INDEX:
+		default:
+			break;
 	}
 }
 

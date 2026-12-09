@@ -226,7 +226,7 @@ typedef struct
 } guidePage_t;
 
 static radioGuideNavigationState_t guideNavigation;
-static bool guideOpenedFromVFOScan = false;
+static radioGuideContext_t requestedGuideContext = RADIO_GUIDE_CONTEXT_AUTOMATIC;
 static const radioGuideKeyMap_t guideKeyMap =
 {
 	.red = KEY_RED,
@@ -710,9 +710,9 @@ static void radioGuideDraw(void)
 	displayRender();
 }
 
-void menuShortcutHelpSetVFOScanContext(void)
+void menuShortcutHelpSetContext(radioGuideContext_t context)
 {
-	guideOpenedFromVFOScan = true;
+	requestedGuideContext = context;
 }
 
 menuStatus_t menuShortcutHelp(uiEvent_t *ev, bool isFirstRun)
@@ -720,10 +720,10 @@ menuStatus_t menuShortcutHelp(uiEvent_t *ev, bool isFirstRun)
 	if (isFirstRun)
 	{
 		int parentMenu = menuSystemGetPreviousMenuNumber();
-		bool openedFromVFOScan = guideOpenedFromVFOScan;
+		radioGuideContext_t context = requestedGuideContext;
 		menuDataGlobal.numItems = 0;
-		guideOpenedFromVFOScan = false;
-		radioGuideNavigationInitialize(&guideNavigation, parentMenu, openedFromVFOScan,
+		requestedGuideContext = RADIO_GUIDE_CONTEXT_AUTOMATIC;
+		radioGuideNavigationInitialize(&guideNavigation, parentMenu, context,
 				UI_CHANNEL_MODE, UI_VFO_MODE);
 
 		radioGuideDraw();
