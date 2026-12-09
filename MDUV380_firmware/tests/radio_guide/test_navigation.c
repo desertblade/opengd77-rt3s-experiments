@@ -170,46 +170,78 @@ static void test_shortcuts_wrap_and_numeric_topics(void)
 
 static void test_green_short_and_long_scan_events(void)
 {
-	bool greenPending = false;
+	radioGuideGreenGesture_t gesture = { 0 };
 	uint8_t initialPress = TEST_EVENT_DOWN | TEST_EVENT_PRESS;
 	uint8_t shortRelease = TEST_EVENT_UP;
 	uint8_t longDown = TEST_EVENT_DOWN | TEST_EVENT_LONG;
 
-	assert(radioGuideScanHandleGreen(&greenPending, true, initialPress, TEST_EVENT_UP,
-			TEST_EVENT_LONG, TEST_EVENT_DOWN, TEST_EVENT_PRESS) ==
+	assert(radioGuideScanHandleGreen(&gesture, true, RADIO_GUIDE_CONTEXT_CHANNEL_SCAN,
+			initialPress, TEST_EVENT_UP, TEST_EVENT_LONG, TEST_EVENT_DOWN, TEST_EVENT_PRESS) ==
 			RADIO_GUIDE_SCAN_GREEN_DEFER);
-	assert(greenPending);
-	assert(radioGuideScanHandleGreen(&greenPending, true, shortRelease, TEST_EVENT_UP,
-			TEST_EVENT_LONG, TEST_EVENT_DOWN, TEST_EVENT_PRESS) ==
+	assert(gesture.pending);
+	assert(radioGuideScanHandleGreen(&gesture, true, RADIO_GUIDE_CONTEXT_AUTOMATIC,
+			shortRelease, TEST_EVENT_UP, TEST_EVENT_LONG, TEST_EVENT_DOWN, TEST_EVENT_PRESS) ==
 			RADIO_GUIDE_SCAN_GREEN_STOP);
-	assert(!greenPending);
+	assert(!gesture.pending);
+	assert(gesture.context == RADIO_GUIDE_CONTEXT_CHANNEL_SCAN);
 
-	assert(radioGuideScanHandleGreen(&greenPending, true, initialPress, TEST_EVENT_UP,
-			TEST_EVENT_LONG, TEST_EVENT_DOWN, TEST_EVENT_PRESS) ==
+	assert(radioGuideScanHandleGreen(&gesture, true, RADIO_GUIDE_CONTEXT_VFO_SCAN,
+			initialPress, TEST_EVENT_UP, TEST_EVENT_LONG, TEST_EVENT_DOWN, TEST_EVENT_PRESS) ==
 			RADIO_GUIDE_SCAN_GREEN_DEFER);
-	assert(radioGuideScanHandleGreen(&greenPending, true, longDown, TEST_EVENT_UP,
-			TEST_EVENT_LONG, TEST_EVENT_DOWN, TEST_EVENT_PRESS) ==
+	assert(radioGuideScanHandleGreen(&gesture, true, RADIO_GUIDE_CONTEXT_AUTOMATIC,
+			longDown, TEST_EVENT_UP, TEST_EVENT_LONG, TEST_EVENT_DOWN, TEST_EVENT_PRESS) ==
 			RADIO_GUIDE_SCAN_GREEN_STOP_AND_OPEN_GUIDE);
-	assert(!greenPending);
-	assert(radioGuideScanHandleGreen(&greenPending, false, longDown, TEST_EVENT_UP,
-			TEST_EVENT_LONG, TEST_EVENT_DOWN, TEST_EVENT_PRESS) ==
+	assert(!gesture.pending);
+	assert(gesture.context == RADIO_GUIDE_CONTEXT_VFO_SCAN);
+	assert(radioGuideScanHandleGreen(&gesture, false, RADIO_GUIDE_CONTEXT_VFO_SCAN,
+			longDown, TEST_EVENT_UP, TEST_EVENT_LONG, TEST_EVENT_DOWN, TEST_EVENT_PRESS) ==
 			RADIO_GUIDE_SCAN_GREEN_OPEN_GUIDE);
+	assert(gesture.context == RADIO_GUIDE_CONTEXT_VFO_SCAN);
+}
+
+static void test_pending_green_survives_automatic_scan_stop(void)
+{
+	radioGuideGreenGesture_t shortGesture = { 0 };
+	radioGuideGreenGesture_t longGesture = { 0 };
+	uint8_t initialPress = TEST_EVENT_DOWN | TEST_EVENT_PRESS;
+	uint8_t shortRelease = TEST_EVENT_UP;
+	uint8_t longDown = TEST_EVENT_DOWN | TEST_EVENT_LONG;
+
+	assert(radioGuideScanHandleGreen(&shortGesture, true, RADIO_GUIDE_CONTEXT_CHANNEL_SCAN,
+			initialPress, TEST_EVENT_UP, TEST_EVENT_LONG, TEST_EVENT_DOWN, TEST_EVENT_PRESS) ==
+			RADIO_GUIDE_SCAN_GREEN_DEFER);
+	/* The scanner can stop between the initial press and release. */
+	assert(radioGuideScanHandleGreen(&shortGesture, false, RADIO_GUIDE_CONTEXT_AUTOMATIC,
+			shortRelease, TEST_EVENT_UP, TEST_EVENT_LONG, TEST_EVENT_DOWN, TEST_EVENT_PRESS) ==
+			RADIO_GUIDE_SCAN_GREEN_CONSUME);
+	assert(!shortGesture.pending);
+	assert(shortGesture.context == RADIO_GUIDE_CONTEXT_CHANNEL_SCAN);
+
+	assert(radioGuideScanHandleGreen(&longGesture, true, RADIO_GUIDE_CONTEXT_VFO_SCAN,
+			initialPress, TEST_EVENT_UP, TEST_EVENT_LONG, TEST_EVENT_DOWN, TEST_EVENT_PRESS) ==
+			RADIO_GUIDE_SCAN_GREEN_DEFER);
+	/* The long event must use the VFO scan context captured before cleanup. */
+	assert(radioGuideScanHandleGreen(&longGesture, false, RADIO_GUIDE_CONTEXT_AUTOMATIC,
+			longDown, TEST_EVENT_UP, TEST_EVENT_LONG, TEST_EVENT_DOWN, TEST_EVENT_PRESS) ==
+			RADIO_GUIDE_SCAN_GREEN_OPEN_GUIDE);
+	assert(!longGesture.pending);
+	assert(longGesture.context == RADIO_GUIDE_CONTEXT_VFO_SCAN);
 }
 
 static void test_scan_cleanup_and_ptt_while_guide_is_open(void)
 {
 	bool scanActive = true;
 	bool scanSetupContext = true;
-	bool greenPending = false;
+	radioGuideGreenGesture_t greenGesture = { 0 };
 	uint8_t initialPress = TEST_EVENT_DOWN | TEST_EVENT_PRESS;
 	uint8_t longDown = TEST_EVENT_DOWN | TEST_EVENT_LONG;
 	radioGuideScanGreenAction_t scanAction;
 
-	assert(radioGuideScanHandleGreen(&greenPending, scanActive, initialPress, TEST_EVENT_UP,
-			TEST_EVENT_LONG, TEST_EVENT_DOWN, TEST_EVENT_PRESS) ==
+	assert(radioGuideScanHandleGreen(&greenGesture, scanActive, RADIO_GUIDE_CONTEXT_VFO_SCAN,
+			initialPress, TEST_EVENT_UP, TEST_EVENT_LONG, TEST_EVENT_DOWN, TEST_EVENT_PRESS) ==
 			RADIO_GUIDE_SCAN_GREEN_DEFER);
-	scanAction = radioGuideScanHandleGreen(&greenPending, scanActive, longDown, TEST_EVENT_UP,
-			TEST_EVENT_LONG, TEST_EVENT_DOWN, TEST_EVENT_PRESS);
+	scanAction = radioGuideScanHandleGreen(&greenGesture, scanActive, RADIO_GUIDE_CONTEXT_AUTOMATIC,
+			longDown, TEST_EVENT_UP, TEST_EVENT_LONG, TEST_EVENT_DOWN, TEST_EVENT_PRESS);
 	assert(scanAction == RADIO_GUIDE_SCAN_GREEN_STOP_AND_OPEN_GUIDE);
 	if (scanAction == RADIO_GUIDE_SCAN_GREEN_STOP_AND_OPEN_GUIDE)
 	{
@@ -255,6 +287,7 @@ int main(void)
 	test_green_footer_action_tracks_screen();
 	test_shortcuts_wrap_and_numeric_topics();
 	test_green_short_and_long_scan_events();
+	test_pending_green_survives_automatic_scan_stop();
 	test_scan_cleanup_and_ptt_while_guide_is_open();
 	test_quickkey_guide_is_read_only();
 	puts("Radio Guide navigation tests passed.");

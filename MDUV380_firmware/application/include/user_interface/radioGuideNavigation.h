@@ -73,13 +73,20 @@ typedef enum
 	RADIO_GUIDE_GREEN_ACTION_INDEX
 } radioGuideGreenAction_t;
 
+typedef struct
+{
+	bool pending;
+	radioGuideContext_t context;
+} radioGuideGreenGesture_t;
+
 typedef enum
 {
 	RADIO_GUIDE_SCAN_GREEN_NONE = 0,
 	RADIO_GUIDE_SCAN_GREEN_DEFER,
 	RADIO_GUIDE_SCAN_GREEN_STOP,
 	RADIO_GUIDE_SCAN_GREEN_OPEN_GUIDE,
-	RADIO_GUIDE_SCAN_GREEN_STOP_AND_OPEN_GUIDE
+	RADIO_GUIDE_SCAN_GREEN_STOP_AND_OPEN_GUIDE,
+	RADIO_GUIDE_SCAN_GREEN_CONSUME
 } radioGuideScanGreenAction_t;
 
 typedef enum
@@ -94,9 +101,9 @@ void radioGuideNavigationInitialize(radioGuideNavigationState_t *state,
 radioGuideNavigationAction_t radioGuideNavigationHandleKey(radioGuideNavigationState_t *state,
 		const radioGuideKeyMap_t *keyMap, int key, uint8_t event);
 radioGuideGreenAction_t radioGuideNavigationGreenAction(const radioGuideNavigationState_t *state);
-radioGuideScanGreenAction_t radioGuideScanHandleGreen(bool *greenPending,
-		bool scanActive, uint8_t event, uint8_t eventUp, uint8_t eventLong,
-		uint8_t eventDown, uint8_t eventPress);
+radioGuideScanGreenAction_t radioGuideScanHandleGreen(radioGuideGreenGesture_t *gesture,
+		bool scanActive, radioGuideContext_t currentContext, uint8_t event,
+		uint8_t eventUp, uint8_t eventLong, uint8_t eventDown, uint8_t eventPress);
 radioGuideScanCleanup_t radioGuidePttScanCleanup(bool scanActive, bool toneActive,
 		bool currentMenuIsVFO);
 bool radioGuideQuickkeyExecutionAllowed(int currentMenu, int channelMenu, int vfoMenu);

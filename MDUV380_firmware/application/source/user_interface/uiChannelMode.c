@@ -119,7 +119,7 @@ static void initSortedChannels(void);
 static char currentZoneName[SCREEN_LINE_BUFFER_SIZE];
 static int directChannelNumber = 0;
 #if defined(PLATFORM_MDUV380)
-static bool channelScanGreenPending = false;
+static radioGuideGreenGesture_t channelScanGreenGesture;
 #endif
 
 static CodeplugChannel_t scanNextChannelData = { .rxFreq = 0 };
@@ -1175,10 +1175,13 @@ static void handleEvent(uiEvent_t *ev)
 
 #if defined(PLATFORM_MDUV380)
 	if ((ev->events & KEY_EVENT) && (ev->keys.key == KEY_GREEN) &&
-			(directChannelNumber == 0) && uiDataGlobal.Scan.active)
+			(((directChannelNumber == 0) && uiDataGlobal.Scan.active) ||
+				channelScanGreenGesture.pending))
 	{
-		radioGuideScanGreenAction_t action = radioGuideScanHandleGreen(&channelScanGreenPending,
-				true, ev->keys.event, KEY_MOD_UP, KEY_MOD_LONG, KEY_MOD_DOWN, KEY_MOD_PRESS);
+		bool scanActive = uiDataGlobal.Scan.active;
+		radioGuideScanGreenAction_t action = radioGuideScanHandleGreen(&channelScanGreenGesture,
+				scanActive, RADIO_GUIDE_CONTEXT_CHANNEL_SCAN, ev->keys.event,
+				KEY_MOD_UP, KEY_MOD_LONG, KEY_MOD_DOWN, KEY_MOD_PRESS);
 
 		if (action == RADIO_GUIDE_SCAN_GREEN_DEFER)
 		{
@@ -1191,9 +1194,10 @@ static void handleEvent(uiEvent_t *ev)
 			scanStop(true);
 		}
 
-		if (action == RADIO_GUIDE_SCAN_GREEN_STOP_AND_OPEN_GUIDE)
+		if ((action == RADIO_GUIDE_SCAN_GREEN_STOP_AND_OPEN_GUIDE) ||
+				(action == RADIO_GUIDE_SCAN_GREEN_OPEN_GUIDE))
 		{
-			menuShortcutHelpSetContext(RADIO_GUIDE_CONTEXT_CHANNEL_SCAN);
+			menuShortcutHelpSetContext(channelScanGreenGesture.context);
 			menuSystemPushNewMenu(MENU_SHORTCUT_HELP);
 			return;
 		}
@@ -1201,6 +1205,11 @@ static void handleEvent(uiEvent_t *ev)
 		if (action == RADIO_GUIDE_SCAN_GREEN_STOP)
 		{
 			keyboardReset();
+			return;
+		}
+
+		if (action == RADIO_GUIDE_SCAN_GREEN_CONSUME)
+		{
 			return;
 		}
 	}
@@ -3208,9 +3217,6 @@ static void scanStop(bool loadChannel)
 
 void uiChannelModeStopScanning(void)
 {
-#if defined(PLATFORM_MDUV380)
-	channelScanGreenPending = false;
-#endif
 	uiDataGlobal.Scan.active = false;
 	uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN; // Force screen refresh
 

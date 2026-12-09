@@ -132,29 +132,41 @@ radioGuideGreenAction_t radioGuideNavigationGreenAction(const radioGuideNavigati
 	return state->showingIndex ? RADIO_GUIDE_GREEN_ACTION_OPEN : RADIO_GUIDE_GREEN_ACTION_INDEX;
 }
 
-radioGuideScanGreenAction_t radioGuideScanHandleGreen(bool *greenPending,
-		bool scanActive, uint8_t event, uint8_t eventUp, uint8_t eventLong,
-		uint8_t eventDown, uint8_t eventPress)
+radioGuideScanGreenAction_t radioGuideScanHandleGreen(radioGuideGreenGesture_t *gesture,
+		bool scanActive, radioGuideContext_t currentContext, uint8_t event,
+		uint8_t eventUp, uint8_t eventLong, uint8_t eventDown, uint8_t eventPress)
 {
 	bool isDown = ((event & eventDown) != 0U);
 	bool isPress = ((event & eventPress) != 0U);
 	bool isLong = ((event & eventLong) != 0U);
 
-	if (scanActive && isDown && isPress && !isLong)
+	if (gesture->pending)
 	{
-		*greenPending = true;
-		return RADIO_GUIDE_SCAN_GREEN_DEFER;
+		if ((event & (eventUp | eventLong)) == eventUp)
+		{
+			gesture->pending = false;
+			return scanActive ? RADIO_GUIDE_SCAN_GREEN_STOP : RADIO_GUIDE_SCAN_GREEN_CONSUME;
+		}
+
+		if (isDown && isLong && !isPress)
+		{
+			gesture->pending = false;
+			return scanActive ? RADIO_GUIDE_SCAN_GREEN_STOP_AND_OPEN_GUIDE : RADIO_GUIDE_SCAN_GREEN_OPEN_GUIDE;
+		}
+
+		return RADIO_GUIDE_SCAN_GREEN_NONE;
 	}
 
-	if (*greenPending && ((event & (eventUp | eventLong)) == eventUp))
+	if (scanActive && isDown && isPress && !isLong)
 	{
-		*greenPending = false;
-		return scanActive ? RADIO_GUIDE_SCAN_GREEN_STOP : RADIO_GUIDE_SCAN_GREEN_NONE;
+		gesture->pending = true;
+		gesture->context = currentContext;
+		return RADIO_GUIDE_SCAN_GREEN_DEFER;
 	}
 
 	if (isDown && isLong && !isPress)
 	{
-		*greenPending = false;
+		gesture->context = currentContext;
 		return scanActive ? RADIO_GUIDE_SCAN_GREEN_STOP_AND_OPEN_GUIDE : RADIO_GUIDE_SCAN_GREEN_OPEN_GUIDE;
 	}
 
