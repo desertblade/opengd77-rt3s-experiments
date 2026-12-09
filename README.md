@@ -449,9 +449,10 @@ topic preserved, and RED returns to the original parent menu.
 From an idle Channel screen, or from VFO with no frequency entry active, hold
 GREEN to open the matching topic directly. Numeric channel and frequency entry
 are not interrupted. LONG GREEN also opens the Channel page during Channel Scan.
-During a VFO frequency scan, it opens the VFO Scan page without stopping the
-scan. Dual Watch and Band Scope keep their existing key handling; stop either
-operation first, then open the guide through Options.
+During an active VFO frequency scan, short GREEN stops scanning; LONG GREEN
+stops scanning and opens the VFO Scan page. Closing the guide returns to the
+stopped scan-setup screen. Dual Watch and Band Scope keep their existing key
+handling; stop either operation first, then open the guide through Options.
 
 | Options entry | Topic index |
 |---|---|

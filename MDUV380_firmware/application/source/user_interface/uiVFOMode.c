@@ -107,6 +107,9 @@ static void emcomRenderVfo(int txTimeSecs, bool isTransmitting);
 
 static menuStatus_t menuVFOExitStatus = MENU_STATUS_SUCCESS;
 static menuStatus_t menuQuickVFOExitStatus = MENU_STATUS_SUCCESS;
+#if defined(PLATFORM_MDUV380)
+static bool vfoScanGreenPending = false;
+#endif
 
 static bool quickmenuNewChannelHandled = false; // Quickmenu new channel confirmation window
 
@@ -1188,14 +1191,40 @@ static void handleEvent(uiEvent_t *ev)
 	}
 
 #if defined(PLATFORM_MDUV380)
-	// Keep VFO scan state intact while showing its context-sensitive guide page.
+	// Let GREEN resolve as short or long before the general scan-stop handler
+	// consumes its initial KEY_MOD_DOWN | KEY_MOD_PRESS event.
 	if ((ev->events & KEY_EVENT) && (uiDataGlobal.FreqEnter.index == 0) &&
-			KEYCHECK_LONGDOWN(ev->keys, KEY_GREEN) && (KEYCHECK_LONGDOWN_REPEAT(ev->keys, KEY_GREEN) == false) &&
+			(ev->keys.key == KEY_GREEN) &&
 			uiVFOModeFrequencyScanningIsActiveAndEnabled(NULL, NULL))
 	{
-		menuShortcutHelpSetVFOScanContext();
-		menuSystemPushNewMenu(MENU_SHORTCUT_HELP);
-		return;
+		if (uiDataGlobal.Scan.active && KEYCHECK_DOWN(ev->keys, KEY_GREEN) && KEYCHECK_PRESS(ev->keys, KEY_GREEN))
+		{
+			vfoScanGreenPending = true;
+			return;
+		}
+
+		if (vfoScanGreenPending && KEYCHECK_SHORTUP(ev->keys, KEY_GREEN))
+		{
+			vfoScanGreenPending = false;
+			if (uiDataGlobal.Scan.active)
+			{
+				uiVFOModeStopScanning();
+			}
+			return;
+		}
+
+		if (KEYCHECK_LONGDOWN(ev->keys, KEY_GREEN) &&
+				(KEYCHECK_LONGDOWN_REPEAT(ev->keys, KEY_GREEN) == false))
+		{
+			vfoScanGreenPending = false;
+			if (uiDataGlobal.Scan.active)
+			{
+				uiVFOModeStopScanning();
+			}
+			menuShortcutHelpSetVFOScanContext();
+			menuSystemPushNewMenu(MENU_SHORTCUT_HELP);
+			return;
+		}
 	}
 #endif
 
