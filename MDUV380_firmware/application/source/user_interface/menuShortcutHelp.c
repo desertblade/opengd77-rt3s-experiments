@@ -59,8 +59,6 @@ static const char radioGuideText[RADIO_GUIDE_TEXT_COUNT][LANGUAGE_TEXTS_LENGTH] 
 		[RADIO_GUIDE_TEXT_FM_SQUELCH] = "Squelch",
 		[RADIO_GUIDE_TEXT_DMR_TG] = "TG/Contact",
 		[RADIO_GUIDE_TEXT_PREV_NEXT_ZONE] = "Prev/next zone",
-		[RADIO_GUIDE_TEXT_CONFIRM_CHANNEL] = "Confirm channel",
-		[RADIO_GUIDE_TEXT_CONFIRM_FREQUENCY] = "Complete freq.",
 		[RADIO_GUIDE_TEXT_SWEEP_RESOLUTION] = "Sweep resolution",
 		[RADIO_GUIDE_TEXT_SCOPE_GAIN] = "Adjust gain",
 		[RADIO_GUIDE_TEXT_CHANNEL_SCAN_TITLE] = "CHANNEL SCAN",
@@ -73,7 +71,7 @@ static const char radioGuideText[RADIO_GUIDE_TEXT_COUNT][LANGUAGE_TEXTS_LENGTH] 
 		[RADIO_GUIDE_TEXT_SCAN_SKIP_CHANNEL] = "Skip channel",
 		[RADIO_GUIDE_TEXT_SCAN_SKIP_FREQUENCY] = "Skip frequency",
 		[RADIO_GUIDE_TEXT_SCAN_SIGNAL_POLICY] = "Stop/Pause/Hold",
-		[RADIO_GUIDE_TEXT_SCAN_OTHER_STOP] = "Other key stops",
+		[RADIO_GUIDE_TEXT_SCAN_OTHER_STOP] = "Any key stops",
 		[RADIO_GUIDE_TEXT_SCAN_STOP_ACTIVE] = "Stop Scan",
 		[RADIO_GUIDE_TEXT_SCAN_SK2_BACKLIGHT] = "Backlight",
 		[RADIO_GUIDE_TEXT_SCAN_SET_LIMITS] = "Set low/high",
@@ -259,7 +257,6 @@ static const guideLine_t channelShortcuts[] =
 	{ GUIDE_KEY_UP_DN_DMR, RADIO_GUIDE_TEXT_DMR_TG },
 	{ GUIDE_KEY_SK2_KNOB, RADIO_GUIDE_TEXT_PREV_NEXT_ZONE },
 	{ GUIDE_KEY_NUMBERS, RADIO_GUIDE_TEXT_CHANNEL_NUMBER },
-	{ GUIDE_KEY_GREEN, RADIO_GUIDE_TEXT_CONFIRM_CHANNEL },
 	{ GUIDE_KEY_SK2_GREEN, RADIO_GUIDE_TEXT_CHANNEL_DETAILS },
 	{ GUIDE_KEY_LONG_HASH, RADIO_GUIDE_TEXT_REVERSE_REPEATER },
 	{ GUIDE_KEY_RED, RADIO_GUIDE_TEXT_TO_VFO },
@@ -272,7 +269,6 @@ static const guideLine_t vfoShortcuts[] =
 	{ GUIDE_KEY_KNOB, RADIO_GUIDE_TEXT_TUNE_FREQUENCY },
 	{ GUIDE_KEY_SK2_KNOB, RADIO_GUIDE_TEXT_SELECT_RX_TX },
 	{ GUIDE_KEY_NUMBERS, RADIO_GUIDE_TEXT_FREQUENCY },
-	{ GUIDE_KEY_GREEN, RADIO_GUIDE_TEXT_CONFIRM_FREQUENCY },
 	{ GUIDE_KEY_RED, RADIO_GUIDE_TEXT_TO_CHANNEL },
 	{ GUIDE_KEY_LONG_RED, RADIO_GUIDE_TEXT_VFO_AB },
 	{ GUIDE_KEY_UP_DN_FM, RADIO_GUIDE_TEXT_FM_SQUELCH },
@@ -418,7 +414,7 @@ static const char *guideKeyLabel(guideKey_t key)
 {
 	switch (key)
 	{
-		case GUIDE_KEY_GREEN: return "GREEN";
+		case GUIDE_KEY_GREEN: return "GRN";
 		case GUIDE_KEY_RED: return "RED";
 		case GUIDE_KEY_SK1_1: return "SK1+1";
 		case GUIDE_KEY_SK1_2: return "SK1+2";
@@ -426,8 +422,8 @@ static const char *guideKeyLabel(guideKey_t key)
 		case GUIDE_KEY_SK1_5: return "SK1+5";
 		case GUIDE_KEY_SK1_9: return "SK1+9";
 		case GUIDE_KEY_SK1_RED: return "SK1+RED";
-		case GUIDE_KEY_SK1_GREEN: return "SK1+GREEN";
-		case GUIDE_KEY_SK2_GREEN: return "SK2+GREEN";
+		case GUIDE_KEY_SK1_GREEN: return "SK1+GRN";
+		case GUIDE_KEY_SK2_GREEN: return "SK2+GRN";
 		case GUIDE_KEY_LONG_HASH: return "LONG #";
 		case GUIDE_KEY_FRONT_UP_DOWN: return "UP/DN";
 		case GUIDE_KEY_LONG_0: return "LONG 0";
@@ -450,17 +446,17 @@ static const char *guideKeyLabel(guideKey_t key)
 		case GUIDE_KEY_SCOPE_SK1_3: return "SK1+3";
 		case GUIDE_KEY_HASH_SK2_HASH: return "# / SK2+#";
 		case GUIDE_KEY_SK2_RED: return "SK2+RED";
-		case GUIDE_KEY_LONG_GREEN: return "LONG GREEN";
+		case GUIDE_KEY_LONG_GREEN: return "LONG GRN";
 		case GUIDE_KEY_KNOB: return "KNOB";
 		case GUIDE_KEY_SCAN_UP_KNOB: return "UP/CW KNOB";
 		case GUIDE_KEY_FRONT_DOWN: return "DN";
 		case GUIDE_KEY_SCAN_STAR: return "* PAUSED";
-		case GUIDE_KEY_OTHER: return "OTHER KEY";
+		case GUIDE_KEY_OTHER: return "ANY KEY";
 		case GUIDE_KEY_SK2: return "SK2";
 		case GUIDE_KEY_SCAN_SIGNAL: return "SIGNAL";
 		case GUIDE_KEY_GROUP: return "GROUP";
 		case GUIDE_KEY_UP_DN_FM: return "UP/DN FM";
-		case GUIDE_KEY_OTHER_KEY: return "OTHER KEY";
+		case GUIDE_KEY_OTHER_KEY: return "ANY KEY";
 		case GUIDE_KEY_UP_DN_DMR: return "UP/DN DMR";
 		case GUIDE_KEY_SK2_UP_DOWN: return "SK2+UP/DN";
 		case GUIDE_KEY_LONG_RED: return "LONG RED";
@@ -476,7 +472,7 @@ static const char *guideKeyLabel(guideKey_t key)
 		case GUIDE_KEY_SHORT_SK2: return "SHORT SK2";
 		case GUIDE_KEY_MAIN_MENU: return "MAIN MENU";
 		case GUIDE_KEY_APRS_VIEW: return "# / UP/DN";
-		case GUIDE_KEY_MESSAGES: return "1 / GREEN";
+		case GUIDE_KEY_MESSAGES: return "1 / GRN";
 		case GUIDE_KEY_OPTIONS: return "OPTIONS";
 		case GUIDE_KEY_CHANNEL: return "CHANNEL";
 		case GUIDE_KEY_GPS_FIX: return "GPS / FIX";
@@ -642,7 +638,7 @@ static void radioGuideDraw(void)
 			char topicTitle[HELP_INDEX_TITLE_BUFFER_SIZE];
 			if (row == RADIO_GUIDE_PAGE_QUICKKEYS)
 			{
-				snprintf(topicTitle, sizeof(topicTitle), "%s (LONG 0)",
+				snprintf(topicTitle, sizeof(topicTitle), "%s (LONG 1)",
 						radioGuideText[guidePages[row].title]);
 			}
 			else
@@ -723,7 +719,7 @@ static void radioGuideDraw(void)
 		snprintf(footerFirstLine, sizeof(footerFirstLine), "UP/DN/KNOB:%s",
 				radioGuideText[RADIO_GUIDE_TEXT_PAGE_NAVIGATION]);
 	}
-	snprintf(footerSecondLine, sizeof(footerSecondLine), "GREEN:%s RED:%s",
+	snprintf(footerSecondLine, sizeof(footerSecondLine), "GRN:%s RED:%s",
 			radioGuideText[greenText],
 			radioGuideText[RADIO_GUIDE_TEXT_EXIT]);
 	radioGuideApplyTheme(THEME_ITEM_BG_HEADER_TEXT, THEME_ITEM_BG, nightThemeItems);

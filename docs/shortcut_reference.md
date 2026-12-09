@@ -115,6 +115,9 @@ LONG GREEN opens the Radio Guide page for the current operating context:
 Short GREEN stops an active Channel or VFO scan. Numeric channel and frequency
 entry are not interrupted by LONG GREEN.
 
+On the topic index, keys **1–9** open topics 1–9 and **0** opens topic 10.
+**LONG 1** opens topic 11, Quickkeys; a short **1** still opens topic 1.
+
 ## Channel Scan
 
 | Key | Action |
@@ -124,7 +127,7 @@ entry are not interrupted by LONG GREEN.
 | DN while moving | Reverse scan direction |
 | DN while paused | Stop scanning; it does not reverse |
 | * while fully paused | Add the active channel to the temporary nuisance list and resume |
-| OTHER KEY | Stop scanning; the first press is consumed |
+| ANY KEY | Stop scanning; the first press is consumed |
 | SK2+UP/DN | Stop instead of running the arrow-key scan action |
 | SK2 alone | Keep scanning and allow the backlight |
 | SK1 while fully paused | Show channel settings while held |
@@ -173,7 +176,7 @@ destination filtering is enabled; **None** accepts any destination.
 | UP or clockwise KNOB | Step one frequency in the scan direction and continue/resume |
 | DN | Reverse direction, including while paused |
 | * while fully paused | Add the active frequency to the temporary nuisance list and resume |
-| OTHER KEY | Stop the active scan; the first press is consumed |
+| ANY KEY | Stop the active scan; the first press is consumed |
 | LONG DN when stopped | Exit setup and return to normal VFO mode |
 | LONG RED when stopped | Switch VFO A/B and leave the scan screen |
 
@@ -269,7 +272,7 @@ Watch. Each VFO keeps its own FM or DMR configuration.
 | SK2+UP/DN | Adjust the RSSI noise floor |
 | SK1+0 | Tune the VFO to the strongest detected peak, when one is available |
 | SK1+3 | Select the next valid band preset |
-| OTHER KEY | Stop Band Scope; the stopping key is consumed |
+| ANY KEY | Stop Band Scope; the stopping key is consumed |
 
 The three tuning controls do different things. The unmodified rotary knob moves
 the center frequency using the VFO's configured step. **SK1+KNOB** changes how

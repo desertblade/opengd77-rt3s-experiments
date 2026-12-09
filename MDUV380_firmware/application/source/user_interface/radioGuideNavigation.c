@@ -65,7 +65,7 @@ void radioGuideNavigationInitialize(radioGuideNavigationState_t *state,
 radioGuideNavigationAction_t radioGuideNavigationHandleKey(radioGuideNavigationState_t *state,
 		const radioGuideKeyMap_t *keyMap, int key, uint8_t event)
 {
-	if (state->showingIndex && (key == keyMap->digit0) && ((event & keyMap->eventLong) != 0U))
+	if (state->showingIndex && (key == keyMap->digit1) && ((event & keyMap->eventLong) != 0U))
 	{
 		state->pageIndex = RADIO_GUIDE_PAGE_QUICKKEYS;
 		state->showingIndex = false;

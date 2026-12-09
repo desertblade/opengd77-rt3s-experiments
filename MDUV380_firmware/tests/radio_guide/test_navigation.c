@@ -168,6 +168,25 @@ static void test_shortcuts_wrap_and_numeric_topics(void)
 	assert(!state.showingIndex);
 }
 
+static void test_long_1_opens_quickkeys(void)
+{
+	radioGuideNavigationState_t state;
+	radioGuideNavigationInitialize(&state, TEST_MENU_MAIN, RADIO_GUIDE_CONTEXT_AUTOMATIC,
+			TEST_MENU_CHANNEL, TEST_MENU_VFO);
+
+	assert(radioGuideNavigationHandleKey(&state, &keys, '1', TEST_EVENT_DOWN | TEST_EVENT_LONG) ==
+			RADIO_GUIDE_NAVIGATION_REDRAW);
+	assert(state.pageIndex == RADIO_GUIDE_PAGE_QUICKKEYS);
+	assert(!state.showingIndex);
+
+	radioGuideNavigationInitialize(&state, TEST_MENU_MAIN, RADIO_GUIDE_CONTEXT_AUTOMATIC,
+			TEST_MENU_CHANNEL, TEST_MENU_VFO);
+	assert(radioGuideNavigationHandleKey(&state, &keys, '0', TEST_EVENT_DOWN | TEST_EVENT_LONG) ==
+			RADIO_GUIDE_NAVIGATION_NONE);
+	assert(state.pageIndex == RADIO_GUIDE_PAGE_MODES_LOCKS);
+	assert(state.showingIndex);
+}
+
 static void test_green_short_and_long_scan_events(void)
 {
 	radioGuideGreenGesture_t gesture = { 0 };
@@ -286,6 +305,7 @@ int main(void)
 	test_initial_context_and_parent_return();
 	test_green_footer_action_tracks_screen();
 	test_shortcuts_wrap_and_numeric_topics();
+	test_long_1_opens_quickkeys();
 	test_green_short_and_long_scan_events();
 	test_pending_green_survives_automatic_scan_stop();
 	test_scan_cleanup_and_ptt_while_guide_is_open();
