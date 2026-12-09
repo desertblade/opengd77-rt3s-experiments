@@ -1,6 +1,6 @@
 /*
- * RT3S on-radio guide. Its text comes from the language table and its pages
- * mirror the shortcut tables in README.md.
+ * RT3S on-radio guide. Its English text table stays with this object so the
+ * linker places it in .upper_text; its pages mirror README.md.
  */
 #include "user_interface/uiGlobals.h"
 #include "user_interface/uiLocalisation.h"
@@ -11,6 +11,122 @@
 #include <string.h>
 
 #if defined(PLATFORM_MDUV380)
+
+/* Stored with menuShortcutHelp.o, which the linker places in .upper_text. */
+static const char radioGuideText[RADIO_GUIDE_TEXT_COUNT][LANGUAGE_TEXTS_LENGTH] =
+{
+		[RADIO_GUIDE_TEXT_CHANNEL_TITLE] = "CHANNEL KEYS",
+		[RADIO_GUIDE_TEXT_VFO_TITLE] = "VFO SHORTCUTS",
+		[RADIO_GUIDE_TEXT_QUICKKEYS_TITLE] = "QUICKKEYS",
+		[RADIO_GUIDE_TEXT_PREV_NEXT_CHANNEL] = "Prev/next ch.",
+		[RADIO_GUIDE_TEXT_CHANNEL_VFO] = "Channel <-> VFO",
+		[RADIO_GUIDE_TEXT_TO_VFO] = "To VFO",
+		[RADIO_GUIDE_TEXT_APRS_ON_OFF] = "Beaconing on/off",
+		[RADIO_GUIDE_TEXT_SEND_BEACON] = "Send one beacon",
+		[RADIO_GUIDE_TEXT_APRS_RX_BACKGROUND] = "BG RX on/off",
+		[RADIO_GUIDE_TEXT_BLACKOUT] = "Blackout",
+		[RADIO_GUIDE_TEXT_SOS_TWICE] = "2x SOS",
+		[RADIO_GUIDE_TEXT_DAY_NIGHT] = "Day/night",
+		[RADIO_GUIDE_TEXT_BAND_SCOPE] = "Band scope",
+		[RADIO_GUIDE_TEXT_REVERSE_REPEATER] = "REV: swap RX/TX",
+		[RADIO_GUIDE_TEXT_TUNE_FREQUENCY] = "Tune freq.",
+		[RADIO_GUIDE_TEXT_TO_CHANNEL] = "To channel",
+		[RADIO_GUIDE_TEXT_CHANNEL_NUMBER] = "Enter channel #",
+		[RADIO_GUIDE_TEXT_FREQUENCY] = "Enter frequency",
+		[RADIO_GUIDE_TEXT_SCOPE_BARS_WATERFALL] = "Bars/waterfall",
+		[RADIO_GUIDE_TEXT_SCOPE_PEAK] = "Tune to peak",
+		[RADIO_GUIDE_TEXT_SCOPE_NEXT_BAND] = "Next band",
+		[RADIO_GUIDE_TEXT_SHORTCUT_HELP] = "Shortcut help",
+		[RADIO_GUIDE_TEXT_PAGE_NAVIGATION] = "Topics",
+		[RADIO_GUIDE_TEXT_EXIT] = "Exit",
+		[RADIO_GUIDE_TEXT_APRS_RX_TOGGLE] = "APRS RX on/off",
+		[RADIO_GUIDE_TEXT_SIDE_KEYS_TITLE] = "SIDE KEYS",
+		[RADIO_GUIDE_TEXT_GENERAL_MUTE] = "Mute/unmute",
+		[RADIO_GUIDE_TEXT_GENERAL_FM_FMN] = "Toggle FM/FMN",
+		[RADIO_GUIDE_TEXT_GENERAL_TS_TOGGLE] = "Toggle TS1/2",
+		[RADIO_GUIDE_TEXT_GENERAL_TS_CLEAR] = "Clear TX",
+		[RADIO_GUIDE_TEXT_GENERAL_LOCK_KEYPAD] = "Lock keypad",
+		[RADIO_GUIDE_TEXT_GENERAL_LOCK_PTT] = "Toggle PTT lock",
+		[RADIO_GUIDE_TEXT_GENERAL_UNLOCK_KEYS] = "Unlock keys",
+		[RADIO_GUIDE_TEXT_MODES_LOCKS_TITLE] = "MODES & LOCKS",
+		[RADIO_GUIDE_TEXT_ANNOUNCE_DETAILS] = "Details",
+		[RADIO_GUIDE_TEXT_DMR_MONITOR] = "Monitor",
+		[RADIO_GUIDE_TEXT_CHANNEL_DETAILS] = "Channel details",
+		[RADIO_GUIDE_TEXT_QUICK_MENU] = "Quick Menu",
+		[RADIO_GUIDE_TEXT_FM_SQUELCH] = "Squelch",
+		[RADIO_GUIDE_TEXT_DMR_TG] = "TG/Contact",
+		[RADIO_GUIDE_TEXT_PREV_NEXT_ZONE] = "Prev/next zone",
+		[RADIO_GUIDE_TEXT_CONFIRM_CHANNEL] = "Confirm channel",
+		[RADIO_GUIDE_TEXT_CONFIRM_FREQUENCY] = "Complete freq.",
+		[RADIO_GUIDE_TEXT_SWEEP_RESOLUTION] = "Sweep resolution",
+		[RADIO_GUIDE_TEXT_SCOPE_GAIN] = "Adjust gain",
+		[RADIO_GUIDE_TEXT_CHANNEL_SCAN_TITLE] = "CHANNEL SCAN",
+		[RADIO_GUIDE_TEXT_VFO_SCAN_TITLE] = "VFO SCAN",
+		[RADIO_GUIDE_TEXT_SCAN_START] = "Scan this zone",
+		[RADIO_GUIDE_TEXT_SCAN_ENTER_SETUP] = "Enter setup mode",
+		[RADIO_GUIDE_TEXT_SCAN_START_RESUME] = "Start / resume",
+		[RADIO_GUIDE_TEXT_SCAN_STEP_PAUSED] = "Step if paused",
+		[RADIO_GUIDE_TEXT_SCAN_REVERSE_MOVING] = "Reverse moving",
+		[RADIO_GUIDE_TEXT_SCAN_SKIP_PAUSED] = "Full pause only",
+		[RADIO_GUIDE_TEXT_SCAN_SIGNAL_POLICY] = "Stop/Pause/Hold",
+		[RADIO_GUIDE_TEXT_SCAN_OTHER_STOP] = "Other key stops",
+		[RADIO_GUIDE_TEXT_SCAN_STOP_ACTIVE] = "Stop Scan",
+		[RADIO_GUIDE_TEXT_SCAN_SK2_BACKLIGHT] = "Backlight",
+		[RADIO_GUIDE_TEXT_SCAN_SET_LIMITS] = "Set low/high",
+		[RADIO_GUIDE_TEXT_SCAN_PAD_LIMIT] = "Pad limit zeros",
+		[RADIO_GUIDE_TEXT_SCAN_STEP_RESUME] = "Step / resume",
+		[RADIO_GUIDE_TEXT_SCAN_REVERSE] = "Reverse dir.",
+		[RADIO_GUIDE_TEXT_NET_CONTROL] = "Net control",
+		[RADIO_GUIDE_TEXT_WAYPOINTS] = "Waypoints",
+		[RADIO_GUIDE_TEXT_SKED] = "Sked",
+		[RADIO_GUIDE_TEXT_DECODERS] = "Decoders",
+		[RADIO_GUIDE_TEXT_DMR_SMS] = "DMR SMS",
+		[RADIO_GUIDE_TEXT_DUAL_WATCH_TITLE] = "DUAL WATCH",
+		[RADIO_GUIDE_TEXT_DMR_TITLE] = "DMR",
+		[RADIO_GUIDE_TEXT_APRS_TITLE] = "APRS",
+		[RADIO_GUIDE_TEXT_GUIDE_MOVE] = "MOVE",
+		[RADIO_GUIDE_TEXT_GUIDE_OPEN] = "OPEN",
+		[RADIO_GUIDE_TEXT_GUIDE_INDEX] = "INDEX",
+		[RADIO_GUIDE_TEXT_DUAL_WATCH_SELECT] = "Select Dual W.",
+		[RADIO_GUIDE_TEXT_DUAL_WATCH_START] = "Start Dual Watch",
+		[RADIO_GUIDE_TEXT_DMR_GROUP_LIMIT] = "Only if group >1",
+		[RADIO_GUIDE_TEXT_APRS_RX_MENU] = "Open APRS RX",
+		[RADIO_GUIDE_TEXT_DMR_GROUP_HEADER] = "RX GROUP",
+		[RADIO_GUIDE_TEXT_DMR_SETTINGS_HEADER] = "TS / COLOR CODE",
+		[RADIO_GUIDE_TEXT_BAND_SCOPE_TITLE] = "Band scope",
+		[RADIO_GUIDE_TEXT_SELECT_RX_TX] = "UP=RX; DN=TX",
+		[RADIO_GUIDE_TEXT_SCOPE_START] = "Start sweep",
+		[RADIO_GUIDE_TEXT_VFO_AB] = "Switch VFO A/B",
+		[RADIO_GUIDE_TEXT_MODE_TOGGLE] = "Switch FM/DMR",
+		[RADIO_GUIDE_TEXT_TX_POWER] = "TX Power",
+		[RADIO_GUIDE_TEXT_FREQ_STEP_MENU] = "Details",
+		[RADIO_GUIDE_TEXT_DUAL_WATCH_PTT] = "Stops; PTT again",
+		[RADIO_GUIDE_TEXT_DUAL_WATCH_ALTERNATE] = "Alternates A/B",
+		[RADIO_GUIDE_TEXT_DUAL_WATCH_DISPLAY] = "A/B frequencies",
+		[RADIO_GUIDE_TEXT_DUAL_WATCH_CONFIG] = "Tune VFO A & B",
+		[RADIO_GUIDE_TEXT_SCAN_FREQ_STEP] = "VFO Step Freq",
+		[RADIO_GUIDE_TEXT_SCAN_DEFAULT_LIMITS] = "RX to RX+1MHz",
+		[RADIO_GUIDE_TEXT_SCAN_CHANNEL_FLAGS] = "Zone/All Skip",
+		[RADIO_GUIDE_TEXT_SIDE_REPEAT_PROMPT] = "Repeat prompt",
+		[RADIO_GUIDE_TEXT_SIDE_ADOPT_CALLER] = "Use caller data",
+		[RADIO_GUIDE_TEXT_SIDE_RUN_QUICKKEY] = "Run assigned QK",
+		[RADIO_GUIDE_TEXT_APRS_RX_VIEW] = "Views / entries",
+		[RADIO_GUIDE_TEXT_APRS_MESSAGES] = "1=new; GRN reply",
+		[RADIO_GUIDE_TEXT_APRS_OPTIONS] = "Mode/comment",
+		[RADIO_GUIDE_TEXT_APRS_CHANNEL_CONFIG] = "Channel APRS cfg",
+		[RADIO_GUIDE_TEXT_APRS_POSITION] = "GPS/fixed pos.",
+		[RADIO_GUIDE_TEXT_APRS_REPLIES] = "Edit canned text",
+		[RADIO_GUIDE_TEXT_APRS_QUICKKEY] = "Assign APRS RX",
+		[RADIO_GUIDE_TEXT_SCOPE_CENTER] = "Center: VFO step",
+		[RADIO_GUIDE_TEXT_SCOPE_SPAN] = "Sweep span",
+		[RADIO_GUIDE_TEXT_DMR_INPUTS] = "TG/PC/Contact",
+		[RADIO_GUIDE_TEXT_DMR_APPLY] = "Apply temp ID",
+		[RADIO_GUIDE_TEXT_DMR_RESTORE] = "Restore TG",
+		[RADIO_GUIDE_TEXT_DMR_CC_PATH] = "Details > DMR CC",
+		[RADIO_GUIDE_TEXT_SCOPE_NOISE_FLOOR] = "RSSI floor",
+		[RADIO_GUIDE_TEXT_THEME_LONG_RESET] = "Long: reset",
+};
+
 
 #define HELP_ROW_HEIGHT  FONT_SIZE_1_HEIGHT
 #define HELP_FOOTER_H    17
@@ -474,7 +590,7 @@ static void radioGuideClipQuickkeyDescription(char *description, size_t bufferSi
 static void radioGuideDraw(void)
 {
 	const guidePage_t *page = &guidePages[guidePage];
-	const char *title = (guideShowingIndex ? currentLanguage->radio_guide : currentLanguage->radio_guide_text[page->title]);
+	const char *title = (guideShowingIndex ? currentLanguage->radio_guide : radioGuideText[page->title]);
 	const uint16_t *nightThemeItems = NULL;
 #if defined(HAS_EMCOM_UI)
 	uint16_t emcomNightThemeItems[THEME_ITEM_MAX];
@@ -514,7 +630,7 @@ static void radioGuideDraw(void)
 			radioGuideApplyTheme(THEME_ITEM_FG_DEFAULT, THEME_ITEM_BG, nightThemeItems);
 			displayPrintCore(HELP_INDEX_NUMBER_X, y, number, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
 			char topicTitle[LANGUAGE_TEXTS_LENGTH];
-			snprintf(topicTitle, sizeof(topicTitle), "%s", currentLanguage->radio_guide_text[guidePages[row].title]);
+			snprintf(topicTitle, sizeof(topicTitle), "%s", radioGuideText[guidePages[row].title]);
 			radioGuideUppercase(topicTitle);
 			displayPrintCore(HELP_INDEX_TITLE_X, y, topicTitle, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
 		}
@@ -542,7 +658,7 @@ static void radioGuideDraw(void)
 				if (line->key == GUIDE_KEY_SECTION_HEADER)
 				{
 					char sectionTitle[LANGUAGE_TEXTS_LENGTH];
-					snprintf(sectionTitle, sizeof(sectionTitle), "%s", currentLanguage->radio_guide_text[line->text]);
+					snprintf(sectionTitle, sizeof(sectionTitle), "%s", radioGuideText[line->text]);
 					radioGuideUppercase(sectionTitle);
 					radioGuideApplyTheme(THEME_ITEM_FG_DEFAULT, THEME_ITEM_BG, nightThemeItems);
 					displayPrintCore(0, y, sectionTitle, FONT_SIZE_1_BOLD, TEXT_ALIGN_CENTER, false);
@@ -554,7 +670,7 @@ static void radioGuideDraw(void)
 				{
 					radioGuideApplyTheme(THEME_ITEM_FG_DEFAULT, THEME_ITEM_BG, nightThemeItems);
 					displayPrintCore(HELP_KEY_X, y, guideKeyLabel(line->key), FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
-					displayPrintCore(HELP_TEXT_X, y, currentLanguage->radio_guide_text[line->text], FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+					displayPrintCore(HELP_TEXT_X, y, radioGuideText[line->text], FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
 				}
 			}
 		}
@@ -566,17 +682,17 @@ static void radioGuideDraw(void)
 	if (guideShowingIndex)
 	{
 		snprintf(footerFirstLine, sizeof(footerFirstLine), "UP/DN/KNOB:%s 1-0:%s",
-				currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_GUIDE_MOVE],
-				currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_GUIDE_OPEN]);
+				radioGuideText[RADIO_GUIDE_TEXT_GUIDE_MOVE],
+				radioGuideText[RADIO_GUIDE_TEXT_GUIDE_OPEN]);
 	}
 	else
 	{
 		snprintf(footerFirstLine, sizeof(footerFirstLine), "UP/DN/KNOB:%s",
-				currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_PAGE_NAVIGATION]);
+				radioGuideText[RADIO_GUIDE_TEXT_PAGE_NAVIGATION]);
 	}
 	snprintf(footerSecondLine, sizeof(footerSecondLine), "GREEN:%s RED:%s",
-			currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_GUIDE_INDEX],
-			currentLanguage->radio_guide_text[RADIO_GUIDE_TEXT_EXIT]);
+			radioGuideText[RADIO_GUIDE_TEXT_GUIDE_INDEX],
+			radioGuideText[RADIO_GUIDE_TEXT_EXIT]);
 	radioGuideApplyTheme(THEME_ITEM_BG_HEADER_TEXT, THEME_ITEM_BG, nightThemeItems);
 	displayFillRect(0, footerY, DISPLAY_SIZE_X, HELP_FOOTER_H, false);
 	radioGuideApplyTheme(THEME_ITEM_FG_HEADER_TEXT, THEME_ITEM_BG_HEADER_TEXT, nightThemeItems);
