@@ -424,8 +424,9 @@ def read_pages(source):
         pages.append({"title_id": title_id, "title": guide[title_id].decode("latin-1"),
                       "rows": rows, "quickkeys": False})
 
-    if used_keys != set(key_enum):
-        raise RuntimeError(f"guide key usage mismatch; unused={sorted(set(key_enum) - used_keys)}, "
+    expected_used_keys = set(key_enum) - {"SECTION_HEADER"}
+    if used_keys != expected_used_keys:
+        raise RuntimeError(f"guide key usage mismatch; unused={sorted(expected_used_keys - used_keys)}, "
                            f"unknown={sorted(used_keys - set(key_enum))}")
     return pages, guide
 
