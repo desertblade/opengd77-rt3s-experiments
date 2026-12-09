@@ -127,6 +127,8 @@ static const char radioGuideText[RADIO_GUIDE_TEXT_COUNT][LANGUAGE_TEXTS_LENGTH] 
 		[RADIO_GUIDE_TEXT_DMR_CC_PATH] = "Details > DMR CC",
 		[RADIO_GUIDE_TEXT_SCOPE_NOISE_FLOOR] = "RSSI floor",
 		[RADIO_GUIDE_TEXT_THEME_LONG_RESET] = "Long: reset",
+		[RADIO_GUIDE_TEXT_QUICKKEYS_SETUP_PREFIX] = "EDIT: OPTIONS >",
+		[RADIO_GUIDE_TEXT_QUICKKEYS_SETUP_SUFFIX] = " QUICKKEYS",
 };
 
 
@@ -140,6 +142,7 @@ static const char radioGuideText[RADIO_GUIDE_TEXT_COUNT][LANGUAGE_TEXTS_LENGTH] 
 #define HELP_QUICKKEY_TEXT_X 48
 #define HELP_QUICKKEY_DESCRIPTION_BUFFER_SIZE 64
 #define HELP_FONT_1_WIDTH 6
+#define HELP_QUICKKEY_SLOT_COUNT 10U
 #define ARRAY_COUNT(a)   (sizeof(a) / sizeof((a)[0]))
 
 typedef enum
@@ -404,7 +407,7 @@ static const guidePage_t guidePages[] =
 	{ RADIO_GUIDE_TEXT_DMR_TITLE, dmrGuide, ARRAY_COUNT(dmrGuide), false },
 	{ RADIO_GUIDE_TEXT_SIDE_KEYS_TITLE, sideKeyGuide, ARRAY_COUNT(sideKeyGuide), false },
 	{ RADIO_GUIDE_TEXT_APRS_TITLE, aprsGuide, ARRAY_COUNT(aprsGuide), false },
-	{ RADIO_GUIDE_TEXT_QUICKKEYS_TITLE, NULL, 10, true }
+	{ RADIO_GUIDE_TEXT_QUICKKEYS_TITLE, NULL, 12, true }
 };
 
 _Static_assert(ARRAY_COUNT(guidePages) == RADIO_GUIDE_PAGE_COUNT, "guide page indexes must match guidePages");
@@ -635,7 +638,15 @@ static void radioGuideDraw(void)
 			radioGuideApplyTheme(THEME_ITEM_FG_DEFAULT, THEME_ITEM_BG, nightThemeItems);
 			displayPrintCore(HELP_INDEX_NUMBER_X, y, number, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
 			char topicTitle[LANGUAGE_TEXTS_LENGTH];
-			snprintf(topicTitle, sizeof(topicTitle), "%s", radioGuideText[guidePages[row].title]);
+			if (row == RADIO_GUIDE_PAGE_QUICKKEYS)
+			{
+				snprintf(topicTitle, sizeof(topicTitle), "%s (LONG 0)",
+						radioGuideText[guidePages[row].title]);
+			}
+			else
+			{
+				snprintf(topicTitle, sizeof(topicTitle), "%s", radioGuideText[guidePages[row].title]);
+			}
 			radioGuideUppercase(topicTitle);
 			displayPrintCore(HELP_INDEX_TITLE_X, y, topicTitle, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
 		}
@@ -646,7 +657,7 @@ static void radioGuideDraw(void)
 		{
 			int16_t y = (MENU_HEADER_HEIGHT + 1 + (row * HELP_ROW_HEIGHT));
 
-			if (page->quickkeyAssignments)
+			if (page->quickkeyAssignments && (row < HELP_QUICKKEY_SLOT_COUNT))
 			{
 				char keyLabel[8];
 				char description[HELP_QUICKKEY_DESCRIPTION_BUFFER_SIZE];
@@ -656,6 +667,14 @@ static void radioGuideDraw(void)
 				radioGuideClipQuickkeyDescription(description, sizeof(description));
 				displayPrintCore(HELP_KEY_X, y, keyLabel, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
 				displayPrintCore(HELP_QUICKKEY_TEXT_X, y, description, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+			}
+			else if (page->quickkeyAssignments && (row == (HELP_QUICKKEY_SLOT_COUNT + 1U)))
+			{
+				char setupText[LANGUAGE_TEXTS_LENGTH * 2];
+				snprintf(setupText, sizeof(setupText), "%s%s",
+						radioGuideText[RADIO_GUIDE_TEXT_QUICKKEYS_SETUP_PREFIX],
+						radioGuideText[RADIO_GUIDE_TEXT_QUICKKEYS_SETUP_SUFFIX]);
+				displayPrintCore(0, y, setupText, FONT_SIZE_1, TEXT_ALIGN_CENTER, false);
 			}
 			else
 			{

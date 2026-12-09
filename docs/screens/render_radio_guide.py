@@ -355,10 +355,15 @@ def read_pages(source):
             raise RuntimeError(
                 f"page {index + 1} title RADIO_GUIDE_TEXT_{title_id} is missing from English")
         if dynamic == "true":
-            if rows_name != "NULL" or fixed_count is None or int(fixed_count) != len(sample_quickkeys):
+            if (rows_name != "NULL" or fixed_count is None or
+                    int(fixed_count) != (len(sample_quickkeys) + 2)):
                 raise RuntimeError(f"dynamic QuickKeys page definition is inconsistent at {title_id}")
             rows = [(f"SK2+{slot}", description, None)
                     for slot, description in enumerate(sample_quickkeys)]
+            rows.append(("SPACER", "", None))
+            setup_text = (guide["QUICKKEYS_SETUP_PREFIX"] +
+                          guide["QUICKKEYS_SETUP_SUFFIX"]).decode("latin-1")
+            rows.append(("SETUP", setup_text, "QUICKKEYS_SETUP"))
             pages.append({"title_id": title_id, "title": guide[title_id].decode("latin-1"),
                           "rows": rows, "quickkeys": True})
             continue
@@ -385,7 +390,9 @@ def build_topic_index(pages):
                                   "radioGuidePage_t;", "RADIO_GUIDE_PAGE_")
     if default not in page_names or len(pages) != len(page_names):
         raise RuntimeError("topic index selection does not map to the page definitions")
-    rows = [(str(index + 1), page["title"], page["title_id"])
+    rows = [(str(index + 1),
+             page["title"] + (" (LONG 0)" if page["title_id"] == "QUICKKEYS_TITLE" else ""),
+             page["title_id"])
             for index, page in enumerate(pages)]
     return {
         "title_id": "TOPIC_INDEX",
@@ -565,6 +572,12 @@ def validate_layout(layout, pages, languages):
                     raise RuntimeError(f"topic-index row {row_index + 1} extends beyond the display")
                 continue
             if page["quickkeys"]:
+                if key == "SPACER":
+                    continue
+                if key == "SETUP":
+                    if len(description) * layout["font_width"] > layout["width"]:
+                        raise RuntimeError("QuickKeys setup instruction exceeds display width")
+                    continue
                 clipped = clip_quickkey_description(description, layout["quickkey_chars"])
                 if len(clipped) > layout["quickkey_chars"]:
                     raise RuntimeError(f"QuickKeys sample row {row_index} exceeds its column")
@@ -644,10 +657,16 @@ def render_page(page, guide, layout, theme_name):
             screen.text(layout["index_number_x"], y, key, 1, palette["fg"])
             screen.text(layout["index_title_x"], y, firmware_upper(description), 1, palette["fg"])
         elif page["quickkeys"]:
-            screen.text(layout["key_x"], y, key, 1, palette["fg"])
-            screen.text(layout["quickkey_text_x"], y,
-                        clip_quickkey_description(description, layout["quickkey_chars"]),
-                        1, palette["fg"])
+            if key == "SPACER":
+                continue
+            elif key == "SETUP":
+                x = (layout["width"] - len(description) * layout["font_width"]) // 2
+                screen.text(x, y, description, 1, palette["fg"])
+            else:
+                screen.text(layout["key_x"], y, key, 1, palette["fg"])
+                screen.text(layout["quickkey_text_x"], y,
+                            clip_quickkey_description(description, layout["quickkey_chars"]),
+                            1, palette["fg"])
         elif key == "SECTION_HEADER":
             x = (layout["width"] - len(description) * layout["font_width"]) // 2
             screen.text(x, y, firmware_upper(description), "1b", palette["fg"])
