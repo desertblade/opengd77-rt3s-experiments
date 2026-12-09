@@ -339,6 +339,7 @@ const stringsTable_t polishLanguage =
 .aprs_comment			= "Komentarz", // MaxLen: 16 (with ':' + text) - APRS options: beacon comment
 .aprs_replies			= "Odpowiedzi", // MaxLen: 16 (with ':' + 2 digits) - APRS options: canned message texts
 .aprs_global			= "Globalny", // MaxLen: 16
+.global_squelch			= "Wspólny SQL",
 };
 /********************************************************************
  *

@@ -8,6 +8,9 @@ marked *(untested)* build and pass host tests but still need on-air checking.
 ## Unreleased
 
 * **EMCOM palette control:** *Options → Display → Palette* applies the selected built-in EMCOM style across theme-driven screens or allows saved custom themes to override it. The choice persists across reboots without erasing custom themes.
+**Flash the new language pack** (`OpenGD77_Languages.zip`, version 10) together with this firmware to use the translated Global SQL label.
+
+* **Global squelch.** *Options → Radio → Global SQL* gives FM reception and DMR carrier detection one squelch level that survives channel changes and power off. Turning it on copies the current FM level or the band default in DMR. Adjusting the global level in FM also overwrites the saved band defaults. With *Global SQL* off, FM uses the channel or VFO setting and DMR uses the saved band default. After upgrading, reassign saved Radio options quickkeys from the VHF squelch entry onward. *(Untested on the radio.)*
 
 ## R20260131-SP7TQ.10 — 2026-12-08
 

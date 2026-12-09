@@ -1689,7 +1689,7 @@ void uiUtilityDisplayInformation(const char *str, displayInformation_t line, int
 				displayPrintCenteredDoubleHeight(DISPLAY_Y_POS_CSS_INFO, buf, FONT_SIZE_1, dblHeight);
 
 				p = buf;
-				p += snprintf(p, bufLen, "SQL:%d%%", 5 * (((currentChannelData->sql == 0) ? nonVolatileSettings.squelchDefaults[currentRadioDevice->trxCurrentBand[TRX_RX_FREQ_BAND]] : currentChannelData->sql) - 1));
+				p += snprintf(p, bufLen, "SQL:%d%%", 5 * (trxGetAnalogSquelchLevel(currentRadioDevice->trxCurrentBand[TRX_RX_FREQ_BAND]) - 1));
 			}
 			else
 			{
@@ -2990,7 +2990,7 @@ ANNOUNCE_STATIC void announceSquelchLevel(bool voicePromptWasPlaying)
 		voicePromptsAppendLanguageString(currentLanguage->squelch);
 	}
 
-	snprintf(buf, BUFFER_LEN, "%d%%", 5 * (((currentChannelData->sql == 0) ? nonVolatileSettings.squelchDefaults[currentRadioDevice->trxCurrentBand[TRX_RX_FREQ_BAND]] : currentChannelData->sql)-1));
+	snprintf(buf, BUFFER_LEN, "%d%%", 5 * (trxGetAnalogSquelchLevel(currentRadioDevice->trxCurrentBand[TRX_RX_FREQ_BAND]) - 1));
 	voicePromptsAppendString(buf);
 }
 
