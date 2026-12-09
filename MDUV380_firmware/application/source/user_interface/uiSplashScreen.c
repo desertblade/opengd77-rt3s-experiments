@@ -49,6 +49,13 @@ static void tintCustomBootImageForNight(void)
 		return;
 	}
 
+#if defined(HAS_EMCOM_UI)
+	if (emcomStyleEnabled() == false)
+	{
+		return;
+	}
+#endif
+
 	uint16_t *pixels = displayGetScreenBuffer();
 	for (uint32_t i = 0; i < (DISPLAY_SIZE_X * DISPLAY_SIZE_Y); i++)
 	{

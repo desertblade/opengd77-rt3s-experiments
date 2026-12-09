@@ -2467,7 +2467,7 @@ static void handleDownKey(uiEvent_t *ev)
 static uint8_t vfoSweepGetWaterfallPaletteMode(void)
 {
 #if defined(HAS_EMCOM_UI)
-	uint8_t mode = ((DAYTIME_CURRENT == NIGHT) ? 0x01U : 0x00U);
+	uint8_t mode = ((emcomStyleEnabled() && (DAYTIME_CURRENT == NIGHT)) ? 0x01U : 0x00U);
 	if (emcomShapeCues())
 	{
 		mode |= 0x02U;
