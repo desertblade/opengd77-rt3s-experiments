@@ -183,7 +183,8 @@ stays at each frequency; it does not change the frequency increment.
 UP and clockwise KNOB advance by the configured step and continue scanning.
 DN reverses direction even while paused; with SK2 held, UP/DN stop the scan
 instead of performing their scan action. The `*` nuisance shortcut requires a
-fully confirmed signal pause and SK2 released. It is available only in normal
+fully confirmed signal pause (not the short signal-check pause) and SK2
+released. It is available only in normal
 VFO frequency-scan mode, not Dual Watch or Band Scope, and the temporary list
 clears when a new scan starts. SK2 alone allows the backlight. Any other key
 stops the scan and is consumed. While active, LONG DN is also a direction
