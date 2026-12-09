@@ -657,45 +657,49 @@ static void radioGuideDraw(void)
 		{
 			int16_t y = (MENU_HEADER_HEIGHT + 1 + (row * HELP_ROW_HEIGHT));
 
-			if (page->quickkeyAssignments && (row < HELP_QUICKKEY_SLOT_COUNT))
+			if (page->quickkeyAssignments)
 			{
-				char keyLabel[8];
-				char description[HELP_QUICKKEY_DESCRIPTION_BUFFER_SIZE];
+				if (row < HELP_QUICKKEY_SLOT_COUNT)
+				{
+					char keyLabel[8];
+					char description[HELP_QUICKKEY_DESCRIPTION_BUFFER_SIZE];
 
-				snprintf(keyLabel, sizeof(keyLabel), "SK2+%u", (unsigned int)row);
-				quickkeyGetSlotDescription(row, description, sizeof(description));
-				radioGuideClipQuickkeyDescription(description, sizeof(description));
-				displayPrintCore(HELP_KEY_X, y, keyLabel, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
-				displayPrintCore(HELP_QUICKKEY_TEXT_X, y, description, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+					snprintf(keyLabel, sizeof(keyLabel), "SK2+%u", (unsigned int)row);
+					quickkeyGetSlotDescription(row, description, sizeof(description));
+					radioGuideClipQuickkeyDescription(description, sizeof(description));
+					displayPrintCore(HELP_KEY_X, y, keyLabel, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+					displayPrintCore(HELP_QUICKKEY_TEXT_X, y, description, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+				}
+				else if (row == (HELP_QUICKKEY_SLOT_COUNT + 1U))
+				{
+					char setupText[LANGUAGE_TEXTS_LENGTH * 2];
+					snprintf(setupText, sizeof(setupText), "%s%s",
+							radioGuideText[RADIO_GUIDE_TEXT_QUICKKEYS_SETUP_PREFIX],
+							radioGuideText[RADIO_GUIDE_TEXT_QUICKKEYS_SETUP_SUFFIX]);
+					displayPrintCore(0, y, setupText, FONT_SIZE_1, TEXT_ALIGN_CENTER, false);
+				}
+
+				// Row HELP_QUICKKEY_SLOT_COUNT is intentionally blank as a spacer.
+				continue;
 			}
-			else if (page->quickkeyAssignments && (row == (HELP_QUICKKEY_SLOT_COUNT + 1U)))
+
+			const guideLine_t *line = &page->rows[row];
+			if (line->key == GUIDE_KEY_SECTION_HEADER)
 			{
-				char setupText[LANGUAGE_TEXTS_LENGTH * 2];
-				snprintf(setupText, sizeof(setupText), "%s%s",
-						radioGuideText[RADIO_GUIDE_TEXT_QUICKKEYS_SETUP_PREFIX],
-						radioGuideText[RADIO_GUIDE_TEXT_QUICKKEYS_SETUP_SUFFIX]);
-				displayPrintCore(0, y, setupText, FONT_SIZE_1, TEXT_ALIGN_CENTER, false);
+				char sectionTitle[LANGUAGE_TEXTS_LENGTH];
+				snprintf(sectionTitle, sizeof(sectionTitle), "%s", radioGuideText[line->text]);
+				radioGuideUppercase(sectionTitle);
+				radioGuideApplyTheme(THEME_ITEM_FG_DEFAULT, THEME_ITEM_BG, nightThemeItems);
+				displayPrintCore(0, y, sectionTitle, FONT_SIZE_1_BOLD, TEXT_ALIGN_CENTER, false);
+				radioGuideApplyTheme(THEME_ITEM_FG_DECORATION, THEME_ITEM_BG, nightThemeItems);
+				displayDrawFastHLine(HELP_KEY_X, (y + HELP_ROW_HEIGHT - 1), (DISPLAY_SIZE_X - (HELP_KEY_X * 2)), true);
+				radioGuideApplyTheme(THEME_ITEM_FG_DEFAULT, THEME_ITEM_BG, nightThemeItems);
 			}
 			else
 			{
-				const guideLine_t *line = &page->rows[row];
-				if (line->key == GUIDE_KEY_SECTION_HEADER)
-				{
-					char sectionTitle[LANGUAGE_TEXTS_LENGTH];
-					snprintf(sectionTitle, sizeof(sectionTitle), "%s", radioGuideText[line->text]);
-					radioGuideUppercase(sectionTitle);
-					radioGuideApplyTheme(THEME_ITEM_FG_DEFAULT, THEME_ITEM_BG, nightThemeItems);
-					displayPrintCore(0, y, sectionTitle, FONT_SIZE_1_BOLD, TEXT_ALIGN_CENTER, false);
-					radioGuideApplyTheme(THEME_ITEM_FG_DECORATION, THEME_ITEM_BG, nightThemeItems);
-					displayDrawFastHLine(HELP_KEY_X, (y + HELP_ROW_HEIGHT - 1), (DISPLAY_SIZE_X - (HELP_KEY_X * 2)), true);
-					radioGuideApplyTheme(THEME_ITEM_FG_DEFAULT, THEME_ITEM_BG, nightThemeItems);
-				}
-				else
-				{
-					radioGuideApplyTheme(THEME_ITEM_FG_DEFAULT, THEME_ITEM_BG, nightThemeItems);
-					displayPrintCore(HELP_KEY_X, y, guideKeyLabel(line->key), FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
-					displayPrintCore(HELP_TEXT_X, y, radioGuideText[line->text], FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
-				}
+				radioGuideApplyTheme(THEME_ITEM_FG_DEFAULT, THEME_ITEM_BG, nightThemeItems);
+				displayPrintCore(HELP_KEY_X, y, guideKeyLabel(line->key), FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+				displayPrintCore(HELP_TEXT_X, y, radioGuideText[line->text], FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
 			}
 		}
 	}
