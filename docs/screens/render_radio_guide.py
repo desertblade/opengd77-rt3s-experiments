@@ -310,6 +310,9 @@ def parse_rows(source, array_name, guide, key_labels):
             raise RuntimeError(f"{array_name} references missing English string {text_id}")
         if name == "SECTION_HEADER":
             rows.append((name, guide[text_id].decode("latin-1"), text_id))
+        elif name == "FOOTER_HINT":
+            suffix = guide["DUAL_WATCH_START_SUFFIX"].decode("latin-1")
+            rows.append((name, guide[text_id].decode("latin-1") + suffix, text_id))
         elif name not in key_labels:
             raise RuntimeError(f"{array_name} references missing key label GUIDE_KEY_{name}")
         else:
@@ -507,6 +510,10 @@ def parse_languages(layout, guide, pages):
                 if layout["index_title_x"] + len(description) * layout["font_width"] > layout["width"]:
                     raise RuntimeError(f"English topic title {text_id} exceeds the index column")
                 continue
+            if key == "FOOTER_HINT":
+                if len(description) * layout["font_width"] > layout["width"]:
+                    raise RuntimeError(f"English footer hint {text_id} exceeds display width")
+                continue
             value = guide[text_id]
             if key == "SECTION_HEADER":
                 if len(value) * layout["font_width"] > layout["width"]:
@@ -604,7 +611,8 @@ def validate_layout(layout, pages, languages):
             raise RuntimeError(
                 f"{page['title_id']} has {len(rows)} rows; display capacity is {layout['max_rows']}")
         first_y = layout["body_y"]
-        last_y = first_y + (len(rows) - 1) * layout["row_height"]
+        normal_rows = len(rows) - int(any(key == "FOOTER_HINT" for key, _, _ in rows))
+        last_y = first_y + max(0, normal_rows - 1) * layout["row_height"]
         if last_y + layout["font_height"] > layout["footer_y"]:
             raise RuntimeError(f"{page['title_id']} last row overlaps the footer")
         if first_y < layout["header_height"]:
@@ -615,6 +623,17 @@ def validate_layout(layout, pages, languages):
 
         for row_index, (key, description, text_id) in enumerate(rows):
             y = first_y + row_index * layout["row_height"]
+            if key == "FOOTER_HINT":
+                hint_y = layout["footer_y"] - layout["row_height"]
+                if row_index != len(rows) - 1:
+                    raise RuntimeError(f"{page['title_id']} footer hint must be the final guide row")
+                if hint_y < last_y + layout["font_height"]:
+                    raise RuntimeError(f"{page['title_id']} footer hint overlaps the guide rows")
+                if hint_y + layout["font_height"] > layout["footer_y"]:
+                    raise RuntimeError(f"{page['title_id']} footer hint overlaps the footer")
+                if len(description) * layout["font_width"] > layout["width"]:
+                    raise RuntimeError(f"{page['title_id']} footer hint exceeds display width")
+                continue
             if y + layout["font_height"] > layout["footer_y"]:
                 raise RuntimeError(f"{page['title_id']} row {row_index + 1} overlaps the footer")
             if page.get("is_index"):
@@ -722,6 +741,10 @@ def render_page(page, guide, layout, theme_name):
                 screen.text(layout["quickkey_text_x"], y,
                             clip_quickkey_description(description, layout["quickkey_chars"]),
                             1, palette["fg"])
+        elif key == "FOOTER_HINT":
+            y = layout["footer_y"] - layout["row_height"]
+            x = (layout["width"] - len(description) * layout["font_width"]) // 2
+            screen.text(x, y, firmware_upper(description), 1, palette["fg"])
         elif key == "SECTION_HEADER":
             x = (layout["width"] - len(description) * layout["font_width"]) // 2
             screen.text(x, y, firmware_upper(description), "1b", palette["fg"])
