@@ -1557,7 +1557,8 @@ void themeInit(bool SPIFlashAvailable)
 
 		if (codeplugGetOpenGD77CustomData(CODEPLUG_CUSTOM_DATA_TYPE_THEME_DAY, (uint8_t *) &themingTmp)
 #if defined(HAS_EMCOM_UI)
-				&& ((emcomStyleEnabled() == false) || (themeIsClassicDefault(themingTmp, false) == false))
+				&& ((emcomStyleEnabled() == false) ||
+					((settingsIsOptionBitSet(BIT_UI_EMCOM_BUILTIN_PALETTE) == false) && (themeIsClassicDefault(themingTmp, false) == false)))
 #endif
 				)
 		{
@@ -1569,7 +1570,8 @@ void themeInit(bool SPIFlashAvailable)
 
 		if (codeplugGetOpenGD77CustomData(CODEPLUG_CUSTOM_DATA_TYPE_THEME_NIGHT, (uint8_t *) &themingTmp)
 #if defined(HAS_EMCOM_UI)
-				&& ((emcomStyleEnabled() == false) || (themeIsClassicDefault(themingTmp, true) == false))
+				&& ((emcomStyleEnabled() == false) ||
+					((settingsIsOptionBitSet(BIT_UI_EMCOM_BUILTIN_PALETTE) == false) && (themeIsClassicDefault(themingTmp, true) == false)))
 #endif
 				)
 		{

@@ -421,8 +421,8 @@ static void updateBrowerScreen(bool isFirstRun)
 
 #if defined(HAS_EMCOM_UI)
 	displayThemeApply(THEME_ITEM_FG_DECORATION, THEME_ITEM_BG);
-	displayPrintCore(3, (DISPLAY_SIZE_Y - 16), "* APPLIES CURRENT EMCOM", FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
-	displayPrintCore(3, (DISPLAY_SIZE_Y - 8), "THEME  SK2+GRN SAVES", FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+	displayPrintCore(3, (DISPLAY_SIZE_Y - 16), "* APPLIES EMCOM THEME", FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+	displayPrintCore(3, (DISPLAY_SIZE_Y - 8), "SK2+GRN SAVES", FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
 	displayThemeResetToDefault();
 #endif
 

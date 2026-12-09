@@ -165,6 +165,13 @@ typedef enum
 #else
 	BIT_EVENT_LOG_OFF               = (SETTINGS_BITS_BANK_0 | (1 << 22)), // Fork: event log recording paused (bit unused without a trackball)
 #endif
+#if defined(HAS_EMCOM_UI)
+#if defined(PLATFORM_MD2017)
+	BIT_UI_EMCOM_BUILTIN_PALETTE    = (SETTINGS_BITS_BANK_0 | (1 << 24)), // Use the selected EMCOM palette system-wide
+#else
+	BIT_UI_EMCOM_BUILTIN_PALETTE    = (SETTINGS_BITS_BANK_0 | (1 << 23)), // Use the selected EMCOM palette system-wide
+#endif
+#endif
 #if defined(PLATFORM_MDUV380) && !defined(PLATFORM_VARIANT_UV380_PLUS_10W)
 	BIT_FORCE_10W_RADIO             = (SETTINGS_BITS_BANK_0 | (1 << 24)),
 #endif

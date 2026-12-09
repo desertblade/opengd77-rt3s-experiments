@@ -5,6 +5,10 @@ This is an independent fork maintained by **Marcin SP7TQ**, based on the
 upstream [OpenGD77](https://www.opengd77.com/) R20260131 source. Features
 marked *(untested)* build and pass host tests but still need on-air checking.
 
+## Unreleased
+
+* **EMCOM palette control:** *Options → Display → Palette* applies the selected built-in EMCOM style across theme-driven screens or allows saved custom themes to override it. The choice persists across reboots without erasing custom themes.
+
 ## R20260131-SP7TQ.10 — 2026-12-08
 
 **Flash the new language pack** (`OpenGD77_Languages.zip`, version 9) together with this firmware; the radio does not load older packs.
