@@ -398,6 +398,22 @@ static void quickkeyDescribe(uint16_t value, char *buf, size_t bufLen)
 	}
 }
 
+void quickkeyGetSlotDescription(uint8_t slot, char *buffer, uint8_t bufferLength)
+{
+	if (bufferLength == 0)
+	{
+		return;
+	}
+
+	if (slot >= QUICKKEYS_NUM_SLOTS)
+	{
+		snprintf(buffer, bufferLength, "%s", currentLanguage->none);
+		return;
+	}
+
+	quickkeyDescribe(codeplugGetQuickkeyFunctionID('0' + slot), buffer, bufferLength);
+}
+
 // ---------------------------------------------------------------------------
 // Choice cycling
 // ---------------------------------------------------------------------------

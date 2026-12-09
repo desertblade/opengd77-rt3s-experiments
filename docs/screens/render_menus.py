@@ -45,7 +45,8 @@ MAIN = [('ZONE', 'Zone'), ('CONTACTS', 'Contacts'), ('CHANNEL', 'Channel details
         ('RADIOCHECK', 'Radio check'), ('NET', 'Net control'), ('APRS', 'APRS RX'), ('GPS', 'GPS'), ('SSTV', 'SSTV'), ('LOG', 'Event log'),
         ('RADIOINFO', 'Radio infos'), ('SATELLITE', 'Satellite'), ('INFO', 'Firmware info')]
 OPTS = [('GENERAL', 'General'), ('RADIO', 'Radio'), ('DISPLAY', 'Display'), ('SOUND', 'Sound'), ('LANGUAGE', 'Language'),
-        ('CALIBRATION', 'Calibration'), ('THEME', 'Theme'), ('APRSCFG', 'APRS'), ('RESET', 'Reset config'), ('QUICKKEYS', 'Quickkeys')]
+        ('CALIBRATION', 'Calibration'), ('THEME', 'Theme'), ('APRSCFG', 'APRS'), ('RESET', 'Reset config'), ('QUICKKEYS', 'Quickkeys'),
+        ('INFO', 'Radio guide')]
 
 def _main_extra():
     option_list('OPCJE EKRANU', DISPLAY_OPTS, 3).png(os.path.join(HERE, 'options_display.png'))
@@ -117,5 +118,6 @@ if __name__ == '__main__':
     _main_extra()
     launcher('MENU', MAIN, 10).png(os.path.join(HERE, 'menu_main.png'))
     launcher('OPTIONS', OPTS, 2).png(os.path.join(HERE, 'menu_options.png'))
+    launcher('OPTIONS', OPTS, len(OPTS) - 1).png(os.path.join(HERE, 'menu_options_guide.png'))
     launcher('MENU', MAIN, 5, R.NIGHT).png(os.path.join(HERE, 'menu_night.png'))
     print('ok')
