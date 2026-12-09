@@ -333,9 +333,10 @@ FM channel or VFO, monitor temporarily switches to DMR autodetection.
 | Key | Action |
 |---|---|
 | SHORT SK1 | Repeat the current voice prompt; stop playback if a prompt is already playing |
-| HOLD SK1 | Details when voice prompts are enabled |
+| HOLD SK1 | Show channel settings and receive/transmit details while held |
+| XLONG SK1 | Announce those details; requires voice prompts enabled |
 | SHORT SK2 | During a displayed DMR caller, adopt its TG/private ID and differing TS/CC on release |
-| HOLD SK2 | Monitor with squelch off; release to restore the prior mode and receive settings |
+| XLONG SK2 | Enter momentary DMR monitor; release to restore the saved receive settings |
 | SK1+GREEN | open the quick menu |
 | SK2+GREEN | open Channel Details |
 | SK1+RED (short) | toggle day/night theme |
@@ -344,20 +345,21 @@ FM channel or VFO, monitor temporarily switches to DMR autodetection.
 | SK1+9 twice | Confirm SOS on/off with two presses within 3 seconds |
 | SK2+DIGIT | run the QuickKey assigned to that digit |
 
-SK1 short and extra-long prompt actions depend on voice prompts being enabled. A
-short SK1 release repeats the current prompt, or stops playback if a prompt is
-already playing. Holding SK1 temporarily displays channel settings and
-receive/transmit details; holding SK1 longer speaks those details when prompts
-are enabled. If speech is playing, the short-release or long-hold
-prompt action stops it. Channel scan must be stopped or fully paused before
-these displays are available.
+SK1 short-release and extra-long announcement actions require voice prompts to
+be enabled. A short SK1 release repeats the current prompt, or stops playback
+if a prompt is already playing. Separately, holding SK1 displays channel
+settings and receive/transmit details while held; the visual display does not
+require voice prompts. An extra-long SK1 hold announces those details when
+prompts are enabled. If speech is playing, either prompt action stops it.
+Channel scan must be stopped or fully paused before the visual details can be
+displayed.
 
 SK2 short release adopts incoming DMR caller settings while caller data is
 displayed and the received TG/private ID, timeslot, or colour code differs from
 the transmit settings. When needed, the firmware applies a manual timeslot
 override. With no active caller data, SK2 short has no caller-adoption action.
-Monitor starts after holding SK2 and is momentary; DMR squelch and filtering are
-disabled until release restores the saved receive settings. While monitor is
+Monitor starts after an extra-long SK2 hold and is momentary; DMR squelch and
+filtering are disabled until release restores the saved receive settings. While monitor is
 active, other input first exits the monitor and is consumed, so press the
 desired shortcut again. SK1+GREEN opens Quick Menu on release; holding SK2 as
 well invokes the existing battery prompt.
