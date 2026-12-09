@@ -115,7 +115,8 @@ colours are hard-coded, so a custom theme cannot fix them.
 * Use `tools/opengd77_screenshot.py`, or the web tool once it exists, for
   before and after shots for the guide.
 * Day and night both use the selected EMCOM palette throughout theme-driven
-  screens. Saved custom themes load in Classic mode.
+  screens unless a customized saved theme overrides it. Ignore a saved theme
+  that matches the Classic default so it does not mask the EMCOM palette.
 
 **Also:** the band scope and waterfall colour map, and the SSTV and APRS radar
 colours. Check whether they also need a mono map (a grey ramp). Decide this

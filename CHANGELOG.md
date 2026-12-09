@@ -5,9 +5,6 @@ This is an independent fork maintained by **Marcin SP7TQ**, based on the
 upstream [OpenGD77](https://www.opengd77.com/) R20260131 source. Features
 marked *(untested)* build and pass host tests but still need on-air checking.
 
-## Unreleased
-
-* Saved custom themes are no longer applied in EMCOM, EMCOM mono, or EMCOM contr styles; select Classic to use them.
 ## R20260131-SP7TQ.10 — 2026-12-08
 
 **Flash the new language pack** (`OpenGD77_Languages.zip`, version 9) together with this firmware; the radio does not load older packs.
