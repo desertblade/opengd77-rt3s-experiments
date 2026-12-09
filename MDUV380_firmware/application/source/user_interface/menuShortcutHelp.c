@@ -28,7 +28,7 @@ static const char radioGuideText[RADIO_GUIDE_TEXT_COUNT][LANGUAGE_TEXTS_LENGTH] 
 		[RADIO_GUIDE_TEXT_BLACKOUT] = "Blackout",
 		[RADIO_GUIDE_TEXT_SOS_TWICE] = "2x SOS",
 		[RADIO_GUIDE_TEXT_DAY_NIGHT] = "Day/night",
-		[RADIO_GUIDE_TEXT_BAND_SCOPE] = "Band scope",
+		[RADIO_GUIDE_TEXT_BAND_SCOPE] = "Band Scope",
 		[RADIO_GUIDE_TEXT_REVERSE_REPEATER] = "REV: swap RX/TX",
 		[RADIO_GUIDE_TEXT_TUNE_FREQUENCY] = "Tune freq.",
 		[RADIO_GUIDE_TEXT_TO_CHANNEL] = "To channel",
@@ -96,7 +96,7 @@ static const char radioGuideText[RADIO_GUIDE_TEXT_COUNT][LANGUAGE_TEXTS_LENGTH] 
 		[RADIO_GUIDE_TEXT_APRS_RX_MENU] = "Open APRS RX",
 		[RADIO_GUIDE_TEXT_DMR_GROUP_HEADER] = "RX GROUP",
 		[RADIO_GUIDE_TEXT_DMR_SETTINGS_HEADER] = "TS / COLOR CODE",
-		[RADIO_GUIDE_TEXT_BAND_SCOPE_TITLE] = "Band scope",
+		[RADIO_GUIDE_TEXT_BAND_SCOPE_TITLE] = "Band Scope",
 		[RADIO_GUIDE_TEXT_SELECT_RX_TX] = "UP=RX; DN=TX",
 		[RADIO_GUIDE_TEXT_SCOPE_START] = "Start sweep",
 		[RADIO_GUIDE_TEXT_VFO_AB] = "Switch VFO A/B",
@@ -113,7 +113,7 @@ static const char radioGuideText[RADIO_GUIDE_TEXT_COUNT][LANGUAGE_TEXTS_LENGTH] 
 		[RADIO_GUIDE_TEXT_SIDE_REPEAT_PROMPT] = "Repeat prompt",
 		[RADIO_GUIDE_TEXT_SIDE_ADOPT_CALLER] = "Use caller data",
 		[RADIO_GUIDE_TEXT_APRS_RX_VIEW] = "Views / entries",
-		[RADIO_GUIDE_TEXT_APRS_MESSAGES] = "1=new; GRN reply",
+		[RADIO_GUIDE_TEXT_APRS_MESSAGES] = "New / reply",
 		[RADIO_GUIDE_TEXT_APRS_OPTIONS] = "Mode/comment",
 		[RADIO_GUIDE_TEXT_APRS_CHANNEL_CONFIG] = "Channel APRS cfg",
 		[RADIO_GUIDE_TEXT_APRS_POSITION] = "GPS/fixed pos.",
@@ -429,14 +429,14 @@ static const char *guideKeyLabel(guideKey_t key)
 		case GUIDE_KEY_LONG_HASH: return "LONG #";
 		case GUIDE_KEY_FRONT_UP_DOWN: return "UP/DN";
 		case GUIDE_KEY_LONG_0: return "LONG 0";
-		case GUIDE_KEY_LONG_SK1: return "HOLD SK1";
+		case GUIDE_KEY_LONG_SK1: return "LONG SK1";
 		case GUIDE_KEY_EXTRA_LONG_SK1: return "XLONG SK1";
 		case GUIDE_KEY_HOLD_SK2: return "HOLD SK2";
 		case GUIDE_KEY_STAR_FM: return "* FM";
 		case GUIDE_KEY_STAR_DMR: return "* DMR";
 		case GUIDE_KEY_LONG_STAR: return "LONG *";
-		case GUIDE_KEY_MENU_STAR: return "MENU *";
-		case GUIDE_KEY_MENU_HASH: return "MENU #";
+		case GUIDE_KEY_MENU_STAR: return "MENU + *";
+		case GUIDE_KEY_MENU_HASH: return "MENU + #";
 		case GUIDE_KEY_SK2_STAR: return "SK2+*";
 		case GUIDE_KEY_LONG_FRONT_UP: return "LONG UP";
 		case GUIDE_KEY_LONG_FRONT_DOWN: return "LONG DN";
@@ -453,7 +453,7 @@ static const char *guideKeyLabel(guideKey_t key)
 		case GUIDE_KEY_SCAN_UP_KNOB: return "UP/CW KNOB";
 		case GUIDE_KEY_FRONT_DOWN: return "DN";
 		case GUIDE_KEY_SCAN_STAR: return "*";
-		case GUIDE_KEY_OTHER: return "OTHER";
+		case GUIDE_KEY_OTHER: return "OTHER KEY";
 		case GUIDE_KEY_SK2: return "SK2";
 		case GUIDE_KEY_SCAN_SIGNAL: return "SIGNAL";
 		case GUIDE_KEY_GROUP: return "GROUP";
@@ -473,8 +473,8 @@ static const char *guideKeyLabel(guideKey_t key)
 		case GUIDE_KEY_SHORT_SK1: return "SHORT SK1";
 		case GUIDE_KEY_SHORT_SK2: return "SHORT SK2";
 		case GUIDE_KEY_MAIN_MENU: return "MAIN MENU";
-		case GUIDE_KEY_APRS_VIEW: return "# / UP-DN";
-		case GUIDE_KEY_MESSAGES: return "MESSAGES";
+		case GUIDE_KEY_APRS_VIEW: return "# / UP/DN";
+		case GUIDE_KEY_MESSAGES: return "1 / GREEN";
 		case GUIDE_KEY_OPTIONS: return "OPTIONS";
 		case GUIDE_KEY_CHANNEL: return "CHANNEL";
 		case GUIDE_KEY_GPS_FIX: return "GPS / FIX";

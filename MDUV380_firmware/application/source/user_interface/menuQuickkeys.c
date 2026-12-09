@@ -110,7 +110,7 @@ const char *quickkeyActionGetName(quickkeyAction_t action)
 		case QUICKKEY_ACTION_DAY_NIGHT:
 			return "Day/Night";
 		case QUICKKEY_ACTION_BAND_SCOPE:
-			return "Band scope";
+			return "Band Scope";
 		case QUICKKEY_ACTION_SWEEP_TUNE_PEAK:
 			return "Scope: to peak";
 		case QUICKKEY_ACTION_APRS_RX_TOGGLE:

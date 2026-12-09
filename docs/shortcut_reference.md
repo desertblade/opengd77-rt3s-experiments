@@ -84,15 +84,15 @@ selection shortcut.
 | LONG * | clear the manual timeslot override |
 | LONG 0 | mute / unmute audio |
 | SK2+UP/DN | TX Power |
-| MENU * | lock the keypad from the main menu |
-| MENU # | toggle PTT lock from the main menu |
+| MENU + * | lock the keypad from the main menu |
+| MENU + # | toggle PTT lock from the main menu |
 | SK2+* on the lock screen | unlock the keypad and PTT locks |
 | RED | switch between Channel and VFO when idle |
 | LONG GREEN | open the guide from idle Channel or VFO |
 
 SK2+* has two state-dependent actions: it switches FM/DMR on an unlocked,
 normal Channel or VFO screen, and it unlocks the keypad and PTT locks
-from the lock screen. MENU * and MENU # take their lock actions while the main
+from the lock screen. MENU + * and MENU + # take their lock actions while the main
 menu is open. LONG SK2+UP jumps directly to the highest available transmit
 power setting. RED switches between Channel and VFO only when frequency or
 channel-number entry is not active; RED cancels those entries instead. In
@@ -253,7 +253,7 @@ Watch. Each VFO keeps its own FM or DMR configuration.
 | SK2+UP/DN | Adjust the RSSI noise floor |
 | SK1+0 | Tune the VFO to the strongest detected peak, when one is available |
 | SK1+3 | Select the next valid band preset |
-| Any other unhandled keypad key | Stop Band Scope; the stopping key is consumed |
+| OTHER KEY | Stop Band Scope; the stopping key is consumed |
 
 The three tuning controls do different things. The unmodified rotary knob moves
 the center frequency using the VFO's configured step. **SK1+KNOB** changes how
@@ -333,7 +333,7 @@ switches to DMR autodetection.
 | Key | Action |
 |---|---|
 | SHORT SK1 | Repeat the current voice prompt; stop playback if a prompt is already playing |
-| HOLD SK1 | Show channel settings and receive/transmit details while held |
+| LONG SK1 | Show channel settings and receive/transmit details while held |
 | XLONG SK1 | Announce those details; requires voice prompts enabled |
 | SHORT SK2 | During a displayed DMR caller, adopt its TG/private ID and differing TS/CC on release |
 | HOLD SK2 | Enter DMR monitor |
@@ -343,7 +343,7 @@ switches to DMR autodetection.
 | SK1+RED (long) | clear the theme override; return to automatic theme |
 | SK1+5 | blackout on / off |
 | SK1+9 twice | Confirm SOS on/off with two presses within 3 seconds |
-| SK2+DIGIT | run the QuickKey assigned to that digit |
+| SK2+DIGIT | run the Quickkey assigned to that digit |
 
 SK1 short-release and extra-long announcement actions require voice prompts to
 be enabled. A short SK1 release repeats the current prompt, or stops playback
@@ -383,7 +383,7 @@ voice announcement.
 | `1` / GREEN in APRS RX | `1` starts a new message; GREEN opens a reply to the selected station/message |
 | Options → APRS | set beacon mode, location, power, timing, comment and canned replies |
 | Channel Details → APRS Config | assign an APRS codeplug profile to the current channel |
-| Options → QuickKeys | assign APRS RX to a slot, then open it with SK2+DIGIT |
+| Options → Quickkeys | assign APRS RX to a slot, then open it with SK2+DIGIT |
 
 The fixed shortcuts have separate jobs. SK1+1 toggles the enabled/suspended
 state; it does not select a beacon mode. SK1+2 requests one beacon rather than
@@ -420,5 +420,5 @@ enter its recipient. Choose a canned reply and press GREEN to send it as-is, or
 RIGHT to edit it first. A typed message can also be entered and sent from the
 editor. Message sending requires the current channel's APRS profile and an
 allowed transmit path. To reach APRS RX with **SK2+DIGIT**, first assign the
-APRS RX menu entry to that QuickKey slot in **Options → QuickKeys**; no fixed
+APRS RX menu entry to that Quickkey slot in **Options → Quickkeys**; no fixed
 SK2+digit assignment is reserved for APRS.
