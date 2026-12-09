@@ -314,6 +314,8 @@ def read_pages(source):
                                              "user_interface", "menuQuickkeys.c"))
     referenced_text_ids = set(re.findall(r"RADIO_GUIDE_TEXT_(\w+)", source))
     referenced_text_ids.update(re.findall(r"RADIO_GUIDE_TEXT_(\w+)", quickkey_source))
+    # COUNT is the radioGuideText[] array bound, not a text-table entry.
+    referenced_text_ids.discard("COUNT")
     # Keep this reserved English text ID available for a future guide row.
     reserved_text_ids = {"DUAL_WATCH_SELECT"}
     missing_text_ids = text_ids - referenced_text_ids - reserved_text_ids
