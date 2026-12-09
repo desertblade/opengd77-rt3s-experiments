@@ -8,6 +8,15 @@ marked *(untested)* build and pass host tests but still need on-air checking.
 ## Unreleased
 
 * Saved custom themes are no longer applied in EMCOM, EMCOM mono, or EMCOM contr styles; select Classic to use them.
+## R20260131-SP7TQ.10 — 2026-12-08
+
+**Flash the new language pack** (`OpenGD77_Languages.zip`, version 9) together with this firmware; the radio does not load older packs.
+
+* **Global APRS profile** (PR #52 by Flight3R, issue #31): *Options → APRS → Global* picks a codeplug APRS profile (it needs a TX frequency) that beacons from any channel or VFO, also those without an APRS profile; `Off` keeps the per-channel profiles. Messages and ACKs use the channel profile and fall back to the global one. PTT mode cannot be used with it (no APRS tails on voice channels); CTCSS / DCS and VOX locks still follow the channel's own profile. Automatic beacons that QSY wait while the current channel is busy and retry every second; a paused scan keeps its countdown. New language string: language pack version 9.
+* **Fix: radio froze while an APRS message was retried** (issue #64): with ECO power saving on (the default) the HR-C6000 is powered down between short receive windows when nothing is heard, which stops the I2S clock of the APRS receiver. Stopping that receiver before a transmission (a message retry 30 s later when no ACK came, an ACK, a beep) then hung in the ST HAL `HAL_I2S_DMAStop()`, whose timeouts never leave the wait loop: keys, volume knob and power off were dead until the battery was removed. The waits now give up after the timeout.
+* **Fix: APRS messages sent and then left behind** (issue #58): since SP7TQ.8 leaving the APRS RX screen switched the receiver off (issue #36), and with it the retries, the ACK and the reply of a message just sent, unless background RX was on. A sent message now keeps the APRS receiver on, on any screen, until it is acked or given up and for 5 minutes after it was sent, so replies from WXBOT and other services arrive (notification, messages list) and show up in the frames. Background RX (`SK1` + `4` on the VFO / channel screen) still receives all the time.
+* **DMR SMS: send a sent message again** (issue #70): `GREEN` on a message you sent opens it to the same recipient with its text as the typed text, so `GREEN` sends it again and `RIGHT` edits it first (a failed `!` one too).
+* **EMCOM status bar easier to read** (issues #59, #62): lit volume bars are 2 px wide at full height and unlit ones only a short floor, so the level reads at a glance; on the green RX / red TX bar the `GPS` and `a` indicators without a fix / beacon are drawn in the bar text colour in the thin font instead of a dim grey that disappeared on green.
 
 ## R20260131-SP7TQ.9 — 2026-12-03
 

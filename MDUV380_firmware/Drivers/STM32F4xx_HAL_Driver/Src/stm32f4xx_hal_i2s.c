@@ -1594,6 +1594,7 @@ HAL_StatusTypeDef HAL_I2S_DMAStop(I2S_HandleTypeDef *hi2s)
           /* Set the I2S State ready */
           hi2s->State = HAL_I2S_STATE_READY;
           errorcode   = HAL_ERROR;
+          break; /* SP7TQ fork: leave the wait (stock HAL spins forever when the I2S clock is gone, e.g. HR-C6000 powered down by ECO, issue #64) */
         }
       }
 
@@ -1608,6 +1609,7 @@ HAL_StatusTypeDef HAL_I2S_DMAStop(I2S_HandleTypeDef *hi2s)
           /* Set the I2S State ready */
           hi2s->State = HAL_I2S_STATE_READY;
           errorcode   = HAL_ERROR;
+          break; /* SP7TQ fork: leave the wait (stock HAL spins forever when the I2S clock is gone, e.g. HR-C6000 powered down by ECO, issue #64) */
         }
       }
 

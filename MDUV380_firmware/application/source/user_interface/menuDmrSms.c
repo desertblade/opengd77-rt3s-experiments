@@ -1046,8 +1046,13 @@ menuStatus_t menuDmrSms(uiEvent_t *ev, bool isFirstRun)
 				{
 					bool group = ((m.flags & DMR_SMS_FLAG_GROUP) != 0U);
 
-					// to the sender, or to the talkgroup / the recipient of a message we sent
+					// to the sender, or to the talkgroup / the recipient of a message we sent;
+					// a message we sent comes back as the typed text (GREEN sends it again, RIGHT edits it)
 					composeText[0] = 0;
+					if (DMR_SMS_IS_OUTGOING(m.flags))
+					{
+						snprintf(composeText, sizeof(composeText), "%s", m.text);
+					}
 					composeStart(((group || DMR_SMS_IS_OUTGOING(m.flags)) ? m.dst : m.src), group, VIEW_READ);
 				}
 				updateScreen();

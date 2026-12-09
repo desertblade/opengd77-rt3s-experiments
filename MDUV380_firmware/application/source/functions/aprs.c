@@ -48,6 +48,9 @@
 #endif
 #endif // CPU_MK22FN512VLL12
 #include "functions/aprs.h"
+#include "functions/aprsSchedule.h"
+#include "functions/dmrSms.h"
+#include "interfaces/i2s.h"
 #include "hardware/HR-C6000.h"
 #include "functions/satellite.h"
 #if defined(HAS_GPS)
@@ -60,7 +63,7 @@
 #define SMART_BEACONING_SPEED_MIN       54U // more than 1km/h (0.5399568034557235 kn == 1km/h)
 #define APRS_DESTINATION            "APOG77" // MAX 6 char (excluding terminator)
 #define APRS_CONFIG_SATELLITE            0U
-#define APRS_CONFIG_CHANNEL              1U
+#define APRS_CONFIG_BEACON              1U
 #define APRS_ANTI_COLLISION_MS_MAX    2000U
 #define APRS_USE_COURSETO_FOR_BEARING     1
 
@@ -192,6 +195,7 @@ typedef struct
 {
 	ticksTimer_t                 checkTimer;
 	ticksTimer_t                 nextBeaconTimer;
+	aprsSchedule_t               fixedSchedule;
 
 #if defined(APRS_USE_COURSETO_FOR_BEARING)
 	aprsBeaconingCoordinates_t   previousBearingPosition;
@@ -201,7 +205,7 @@ typedef struct
 	aprsBeaconingLocation_t      currentLocation;
 	aprsBeaconingLocation_t      previousLocation;
 
-	CodeplugAPRSConfig_t        aprsConfig[APRS_CONFIG_CHANNEL + 1];
+	CodeplugAPRSConfig_t        aprsConfig[APRS_CONFIG_BEACON + 1];
 
 	double                       fixedLocationLat;
 	double                       fixedLocationLon;
@@ -216,8 +220,9 @@ typedef struct
 	aprsBeaconingSettings_t      settings;
 
 	bool                         hasDoneQSY;
-	bool                         forcedManualBeaconing;
 	uint8_t                      beaconingFailureCounter;
+	bool                         scanWasActive;
+	bool                         fixedScheduleBeaconTx; // In-flight beacon for the current fixed schedule
 }  aprsBeaconingData_t;
 
 typedef struct
@@ -255,6 +260,7 @@ aprsBeaconingData_t aprsBcnData =
 		.messageInterval = APRS_BEACON_MESSAGE_INTERVAL_DEFAULT,
 #endif
 		.power = 0U,
+		.globalConfigIndex = 0U,
 		.smart =
 		{
 			.slowRate = APRS_SMART_BEACON_SLOW_RATE_DEFAULT,
@@ -267,7 +273,6 @@ aprsBeaconingData_t aprsBcnData =
 		}
 	},
 	.hasDoneQSY = false,
-	.forcedManualBeaconing = false,
 	.beaconingFailureCounter = 0U
 };
 
@@ -280,14 +285,15 @@ static volatile int bytePos = 0;
 static volatile int bitPos = 0;
 static volatile uint8_t dataByte;
 static AX25Encoder_t encoderData;
-static CodeplugAPRSConfig_t *aprsConfig;
+static CodeplugAPRSConfig_t channelMessageConfig;
+static uint8_t channelMessageConfigIndex;
+static bool channelMessageConfigValid;
 
 volatile aprsSendProgress_t aprsTxProgress = APRS_TX_IDLE; // used in the ISR
-static const char *customInfoField = NULL; // Fork: APRS messaging, sent instead of the position payload
 
 
 static bool aprsBeaconingStateEnabled(aprsBeaconingStates_t s);
-static bool aprsBeaconingLocationIsValid(aprsBeaconingLocation_t *location);
+static bool aprsBeaconingLocationIsValid(const aprsBeaconingLocation_t *location);
 static void enqueueCharNrzi(AX25Encoder_t *encoderData, uint8_t data, bool useBitStuffing);
 
 static void enqueueBit(AX25Encoder_t *encoderData, bool data)
@@ -382,7 +388,7 @@ static void enqueueFlagOfLength(AX25Encoder_t *encoderData, uint8_t len)
 	}
 }
 
-static void enqueueHeader(AX25Encoder_t *encoderData)
+static void enqueueHeader(AX25Encoder_t *encoderData, const CodeplugAPRSConfig_t *aprsConfig)
 {
 	//int len = MIN(strlen(APRS_DESTINATION), 6U);
 
@@ -437,7 +443,7 @@ static void enqueueHeader(AX25Encoder_t *encoderData)
 	enqueueCharNrzi(encoderData, 0xF0, true);
 }
 
-static void enqueuePayload(AX25Encoder_t *encoderData, const char *latStr, const char *lonStr, const char *courseAndSpeed, aprsChannelSettingsInUse_t *channelSettings, bool fromSatScreen)
+static void enqueuePayload(AX25Encoder_t *encoderData, const CodeplugAPRSConfig_t *aprsConfig, const char *latStr, const char *lonStr, const char *courseAndSpeed, const aprsChannelSettingsInUse_t *channelSettings, bool fromSatScreen)
 {
 	static const uint8_t DT_POS = '!';
 	uint8_t symbol = (aprsConfig->iconIndex + '!'); //'+'; // + = cross symbol. Y = yacht etc
@@ -608,38 +614,29 @@ static void aprsCompressLongitude(double lon, char *str)
 	str[4] = 0;
 }
 
-static bool aprsSendPacket(CodeplugAPRSConfig_t *config, aprsBeaconingLocation_t *previousLocation, aprsBeaconingLocation_t *currentLocation, aprsChannelSettingsInUse_t *channelSettings, bool fromSatScreen)
+static void enqueuePositionPayload(const CodeplugAPRSConfig_t *config, const aprsChannelSettingsInUse_t *channelSettings, bool fromSatScreen)
 {
+	const aprsBeaconingLocation_t *previousLocation = &aprsBcnData.previousLocation;
+	const aprsBeaconingLocation_t *currentLocation = &aprsBcnData.currentLocation;
 	double lat;
 	double lon;
 	char latStr[16];
 	char lonStr[16];
 	char courseSpeedStr[16];
 	bool courseAndSpeed = false;
-	bool gpsAndLocationAreValid = (aprsBeaconingStateEnabled(APRS_BEACONING_STATE_LOCATION_FROM_GPS) && aprsBeaconingLocationIsValid(previousLocation) && aprsBeaconingLocationIsValid(currentLocation));
-#if ! defined(PLATFORM_MD9600)
-	bool beaconingSilently = (aprsConfig->flags & CODEPLUG_APRS_CONFIG_FLAG_BEACONING_SILENTLY);
-#endif
+	bool usePosition = ((config->flags & CODEPLUG_APRS_CONFIG_FLAG_USE_POSITION) != 0);
+	bool gpsAndLocationAreValid = ((fromSatScreen == false) && (usePosition == false) &&
+			aprsBeaconingStateEnabled(APRS_BEACONING_STATE_HAS_GPS_FIX) &&
+			aprsBeaconingLocationIsValid(previousLocation) && aprsBeaconingLocationIsValid(currentLocation));
 
-	aprsConfig = config;
-
-	encoderData.bitStuffingCounter = 0;
-	encoderData.currentBitNRZI = false; // clear
-	memset(encoderData.packetBuffer, 0, AX25_PACKET_BUFFER_SIZE);
-	encoderData.packetBufferBitPosition = 0;
-
-	codeplugGetRadioName(myCall);
-	myCall[6] = 0; //truncate to 6 chars max
-
-	bool usePosition = (aprsConfig->flags & CODEPLUG_APRS_CONFIG_FLAG_USE_POSITION);
 	if (usePosition)
 	{
 		uint32_t lat24bits, lon24bits;
 
-		lat24bits = ((aprsConfig->latitude[2] << 16) | ( aprsConfig->latitude[1] << 8) | aprsConfig->latitude[0]);
+		lat24bits = ((config->latitude[2] << 16) | ( config->latitude[1] << 8) | config->latitude[0]);
 		lat = latLonFixed24ToDouble(lat24bits);
 
-		lon24bits = ((aprsConfig->longitude[2] << 16) | (aprsConfig->longitude[1] << 8) | aprsConfig->longitude[0]);
+		lon24bits = ((config->longitude[2] << 16) | (config->longitude[1] << 8) | config->longitude[0]);
 		lon = latLonFixed24ToDouble(lon24bits);
 	}
 	else
@@ -648,7 +645,7 @@ static bool aprsSendPacket(CodeplugAPRSConfig_t *config, aprsBeaconingLocation_t
 		lon = currentLocation->coords.longitude;
 	}
 
-	uint8_t ambiguity = (aprsConfig->flags & CODEPLUG_APRS_CONFIG_FLAG_AMBIGUITY_MASK) >> 5;
+	uint8_t ambiguity = (config->flags & CODEPLUG_APRS_CONFIG_FLAG_AMBIGUITY_MASK) >> 5;
 	if (ambiguity != 0U)
 	{
 		int tmp;
@@ -761,17 +758,33 @@ static bool aprsSendPacket(CodeplugAPRSConfig_t *config, aprsBeaconingLocation_t
 		}
 	}
 
-	enqueueFlagOfLength(&encoderData, 16U);
+	enqueuePayload(&encoderData, config, latStr, lonStr, (courseAndSpeed ? courseSpeedStr : NULL), channelSettings, fromSatScreen);
+}
 
-	encoderData.crc = 0xFFFF; // Initialise CRC now, after data has been sent as CRC does is only for data bytes
-	enqueueHeader(&encoderData);
-	if (customInfoField != NULL)
+static void aprsSendPacket(const CodeplugAPRSConfig_t *config, const aprsChannelSettingsInUse_t *channelSettings, bool fromSatScreen, const char *info)
+{
+#if ! defined(PLATFORM_MD9600)
+	bool beaconingSilently = ((config->flags & CODEPLUG_APRS_CONFIG_FLAG_BEACONING_SILENTLY) != 0);
+#endif
+
+	encoderData.bitStuffingCounter = 0;
+	encoderData.currentBitNRZI = false;
+	memset(encoderData.packetBuffer, 0, AX25_PACKET_BUFFER_SIZE);
+	encoderData.packetBufferBitPosition = 0;
+
+	codeplugGetRadioName(myCall);
+	myCall[6] = 0; //truncate to 6 chars max
+
+	enqueueFlagOfLength(&encoderData, 16U);
+	encoderData.crc = 0xFFFF; // CRC starts after the preamble.
+	enqueueHeader(&encoderData, config);
+	if (info != NULL)
 	{
-		enqueueString(&encoderData, customInfoField);
+		enqueueString(&encoderData, info);
 	}
 	else
 	{
-		enqueuePayload(&encoderData, latStr, lonStr, (courseAndSpeed ? courseSpeedStr : NULL), channelSettings, fromSatScreen);
+		enqueuePositionPayload(config, channelSettings, fromSatScreen);
 	}
 	enqueueCRC(&encoderData);
 	enqueueFlagOfLength(&encoderData, 3U);
@@ -784,7 +797,7 @@ static bool aprsSendPacket(CodeplugAPRSConfig_t *config, aprsBeaconingLocation_t
 #if defined(PLATFORM_MD9600)
 	encoderData.baudIs300 = false;
 #else // PLATFORM_MD9600
-	encoderData.baudIs300 = ((aprsConfig->flags & CODEPLUG_APRS_CONFIG_FLAG_300_BAUDS) != 0);
+	encoderData.baudIs300 = ((config->flags & CODEPLUG_APRS_CONFIG_FLAG_300_BAUDS) != 0);
 #endif // PLATFORM_MD9600
 
 #if defined(CPU_MK22FN512VLL12)
@@ -875,8 +888,6 @@ static bool aprsSendPacket(CodeplugAPRSConfig_t *config, aprsBeaconingLocation_t
 	aprsTxProgress = APRS_TX_IN_PROGRESS;
 	HAL_TIM_Base_Start_IT(&htim6);
 #endif // CPU_MK22FN512VLL12
-
-	return true;
 }
 
 void aprsBitStreamSender(void)
@@ -995,24 +1006,13 @@ static bool aprsBeaconingStateSetEnable(aprsBeaconingStates_t s, bool enabled)
 	return ret;
 }
 
-static bool gpsPVTIsValid(void)
-{
-#if defined(HAS_GPS)
-	if (SETTINGS_GPS_MODE_GET(nonVolatileSettings) > GPS_MODE_OFF)
-	{
-		return ((gpsData.Status & (GPS_STATUS_HAS_FIX | GPS_STATUS_HAS_POSITION | GPS_STATUS_HAS_SPEED | GPS_STATUS_HAS_TIME)) == (GPS_STATUS_HAS_FIX | GPS_STATUS_HAS_POSITION | GPS_STATUS_HAS_SPEED | GPS_STATUS_HAS_TIME));
-	}
-#endif
-
-	return false;
-}
-
 static bool gpsFixIsValid(void)
 {
 #if defined(HAS_GPS)
 	if (SETTINGS_GPS_MODE_GET(nonVolatileSettings) > GPS_MODE_OFF)
 	{
-		return ((gpsData.Status & GPS_STATUS_HAS_FIX) == GPS_STATUS_HAS_FIX);
+		const uint32_t required = (GPS_STATUS_HAS_FIX | GPS_STATUS_HAS_POSITION);
+		return ((gpsData.Status & required) == required);
 	}
 #endif
 
@@ -1027,15 +1027,9 @@ static void aprsBeaconingInvalidateLocation(aprsBeaconingLocation_t *location)
 	location->time = 0U;
 }
 
-static bool aprsBeaconingLocationIsValid(aprsBeaconingLocation_t *location)
+static bool aprsBeaconingLocationIsValid(const aprsBeaconingLocation_t *location)
 {
 	return (location->bearing != UINT16_MAX);
-}
-
-static bool aprsBeaconingCurrentPositionIsValid(void)
-{
-	return ((aprsBeaconingStateEnabled(APRS_BEACONING_STATE_LOCATION_FROM_GPS) && settingsLocationIsValid()) ||
-			(aprsBeaconingStateEnabled(APRS_BEACONING_STATE_LOCATION_FROM_CHANNEL) && ((isnan(aprsBcnData.fixedLocationLat) == 0) && (isnan(aprsBcnData.fixedLocationLon) == 0))));
 }
 
 static double aprsGetFixedPositionLatitude(void)
@@ -1050,11 +1044,11 @@ static double aprsGetFixedPositionLatitude(void)
 	{
 		if (aprsBeaconingStateEnabled(APRS_BEACONING_STATE_HAS_APRS_CONFIG))
 		{
-			if (aprsBcnData.aprsConfig[APRS_CONFIG_CHANNEL].flags & CODEPLUG_APRS_CONFIG_FLAG_USE_POSITION)
+			if (aprsBcnData.aprsConfig[APRS_CONFIG_BEACON].flags & CODEPLUG_APRS_CONFIG_FLAG_USE_POSITION)
 			{
-				uint32_t tLat = aprsBcnData.aprsConfig[APRS_CONFIG_CHANNEL].latitude[2];
-				tLat = (tLat << 8) + aprsBcnData.aprsConfig[APRS_CONFIG_CHANNEL].latitude[1];
-				tLat = (tLat << 8) + aprsBcnData.aprsConfig[APRS_CONFIG_CHANNEL].latitude[0];
+				uint32_t tLat = aprsBcnData.aprsConfig[APRS_CONFIG_BEACON].latitude[2];
+				tLat = (tLat << 8) + aprsBcnData.aprsConfig[APRS_CONFIG_BEACON].latitude[1];
+				tLat = (tLat << 8) + aprsBcnData.aprsConfig[APRS_CONFIG_BEACON].latitude[0];
 
 				aprsBcnData.fixedLocationLat = latLonFixed24ToDouble(tLat);
 
@@ -1088,11 +1082,11 @@ static double aprsGetFixedPositionLongitude(void)
 	{
 		if (aprsBeaconingStateEnabled(APRS_BEACONING_STATE_HAS_APRS_CONFIG))
 		{
-			if (aprsBcnData.aprsConfig[APRS_CONFIG_CHANNEL].flags & CODEPLUG_APRS_CONFIG_FLAG_USE_POSITION)
+			if (aprsBcnData.aprsConfig[APRS_CONFIG_BEACON].flags & CODEPLUG_APRS_CONFIG_FLAG_USE_POSITION)
 			{
-				uint32_t tLon = aprsBcnData.aprsConfig[APRS_CONFIG_CHANNEL].longitude[2];
-				tLon = (tLon << 8) + aprsBcnData.aprsConfig[APRS_CONFIG_CHANNEL].longitude[1];
-				tLon = (tLon << 8) + aprsBcnData.aprsConfig[APRS_CONFIG_CHANNEL].longitude[0];
+				uint32_t tLon = aprsBcnData.aprsConfig[APRS_CONFIG_BEACON].longitude[2];
+				tLon = (tLon << 8) + aprsBcnData.aprsConfig[APRS_CONFIG_BEACON].longitude[1];
+				tLon = (tLon << 8) + aprsBcnData.aprsConfig[APRS_CONFIG_BEACON].longitude[0];
 
 				aprsBcnData.fixedLocationLon = latLonFixed24ToDouble(tLon);
 
@@ -1135,6 +1129,78 @@ uint16_t aprsBeaconingGetBearing(void)
 	return aprsBcnData.currentCourse;
 }
 #endif // APRS_USE_COURSETO_FOR_BEARING
+
+static bool aprsBeaconingUpdateCurrentLocation(void)
+{
+	// A profile's fixed position takes precedence over either Location setting.
+	bool useProfilePosition = (aprsBeaconingStateEnabled(APRS_BEACONING_STATE_HAS_APRS_CONFIG) &&
+			((aprsBcnData.aprsConfig[APRS_CONFIG_BEACON].flags & CODEPLUG_APRS_CONFIG_FLAG_USE_POSITION) != 0));
+	bool locFromGPS = ((useProfilePosition == false) && aprsBeaconingStateEnabled(APRS_BEACONING_STATE_LOCATION_FROM_GPS));
+	bool gpsFix = (locFromGPS && gpsFixIsValid());
+
+	if (gpsFix != aprsBeaconingStateEnabled(APRS_BEACONING_STATE_HAS_GPS_FIX))
+	{
+		aprsBeaconingInvalidateLocation(&aprsBcnData.previousLocation);
+		aprsBeaconingStateSetEnable(APRS_BEACONING_STATE_HAS_GPS_FIX, gpsFix);
+	}
+
+	aprsBcnData.currentLocation.time = ticksGetMillis();
+	aprsBcnData.currentLocation.bearing = 0U;
+	aprsBcnData.currentLocation.speed = 0U;
+
+	if (useProfilePosition)
+	{
+		aprsBcnData.currentLocation.coords.latitude = aprsGetFixedPositionLatitude();
+		aprsBcnData.currentLocation.coords.longitude = aprsGetFixedPositionLongitude();
+	}
+	else if (locFromGPS)
+	{
+		// Location: GPS only uses a current fix; without one, nothing is sent.
+		aprsBcnData.currentLocation.coords.latitude = NAN;
+		aprsBcnData.currentLocation.coords.longitude = NAN;
+#if defined(HAS_GPS)
+		if (gpsFix)
+		{
+			aprsBcnData.currentLocation.coords.latitude = gpsData.LatitudeHiRes;
+			aprsBcnData.currentLocation.coords.longitude = gpsData.LongitudeHiRes;
+
+			if ((gpsData.Status & GPS_STATUS_HAS_SPEED) != 0)
+			{
+				if (gpsData.SpeedInHundredthKn > SMART_BEACONING_SPEED_MIN)
+				{
+#if defined(APRS_USE_COURSETO_FOR_BEARING)
+					aprsBcnData.currentLocation.bearing = aprsBeaconingGetBearing();
+#else
+					aprsBcnData.currentLocation.bearing = gpsData.CourseInHundredthDeg;
+#endif
+				}
+				if (gpsData.SpeedInHundredthKn > GPS_SPEED_THRESHOLD_MIN)
+				{
+					aprsBcnData.currentLocation.speed = gpsData.SpeedInHundredthKn;
+				}
+			}
+		}
+#endif
+	}
+	else
+	{
+		// Location: Radio info. Read it on every refresh, without caching, as
+		// a GPS fix keeps updating the saved position.
+		aprsBcnData.currentLocation.coords.latitude = (settingsLocationIsValid() ? settingsLocationGetLatitude() : NAN);
+		aprsBcnData.currentLocation.coords.longitude = (settingsLocationIsValid() ? settingsLocationGetLongitude() : NAN);
+	}
+
+	if ((isnan(aprsBcnData.currentLocation.coords.latitude) != 0) ||
+			(isnan(aprsBcnData.currentLocation.coords.longitude) != 0))
+	{
+		aprsBeaconingInvalidateLocation(&aprsBcnData.currentLocation);
+		aprsBeaconingInvalidateLocation(&aprsBcnData.previousLocation);
+		aprsBeaconingInvalidateFixedPosition();
+		return false;
+	}
+
+	return true;
+}
 
 static bool aprsSmartBeaconingCornerPegging(double *currentSpeedMPS, uint32_t *timeDiff)
 {
@@ -1225,6 +1291,62 @@ static void aprsBeaconingDecayTick(bool reset)
 	}
 }
 
+static bool aprsBeaconingUsesFixedSchedule(void)
+{
+	return (aprsBeaconingUsesGlobalConfiguration() &&
+			(aprsBcnData.settings.mode == APRS_BEACONING_MODE_AUTO) &&
+			(aprsBeaconingStateEnabled(APRS_BEACONING_STATE_DECAY_ALGO_ENABLED) == false));
+}
+
+static uint8_t aprsBeaconingConfigIndex(void)
+{
+	return (aprsBeaconingUsesGlobalConfiguration() ? aprsBcnData.settings.globalConfigIndex : currentChannelData->aprsConfigIndex);
+}
+
+static void aprsBeaconingReloadConfiguration(void)
+{
+	uint8_t index = aprsBeaconingConfigIndex();
+	CodeplugAPRSConfig_t *config = &aprsBcnData.aprsConfig[APRS_CONFIG_BEACON];
+	memset(config, 0, sizeof(*config));
+	bool valid = ((index > 0U) && ((aprsBeaconingUsesGlobalConfiguration() == false) || (index <= APRS_GLOBAL_CONFIG_MAX)) &&
+			codeplugAPRSGetDataForIndex(index, config));
+
+	if (valid && aprsBeaconingUsesGlobalConfiguration())
+	{
+		valid = ((config->txFrequency != 0U) && (trxGetBandFromFrequency(config->txFrequency) != FREQUENCY_OUT_OF_BAND));
+	}
+	aprsBeaconingStateSetEnable(APRS_BEACONING_STATE_HAS_APRS_CONFIG, valid);
+	aprsBeaconingInvalidateFixedPosition();
+}
+
+static void aprsBeaconingResetSchedule(void)
+{
+#if defined(RATE_MESSAGE_FEATURE)
+	aprsBcnData.rateMessageCount = 0U;
+#endif
+	aprsBcnData.decayMult = APRS_BEACON_DECAY_MULT_MIN;
+	aprsBcnData.triggerBeaconing = false;
+	aprsBcnData.beaconingFailureCounter = 0U;
+	aprsBeaconingInvalidateLocation(&aprsBcnData.previousLocation);
+	ticksTimerStart(&aprsBcnData.checkTimer, MILLISECS_PER_SEC);
+	aprsScheduleDisarm(&aprsBcnData.fixedSchedule);
+
+	uint32_t interval = initialIntervalsInSecs[aprsBcnData.settings.initialInterval] * MILLISECS_PER_SEC;
+	if (aprsBeaconingUsesGlobalConfiguration() && (aprsBcnData.settings.mode == APRS_BEACONING_MODE_AUTO))
+	{
+		// The first global automatic beacon is due after a full interval.
+		ticksTimerStart(&aprsBcnData.nextBeaconTimer, interval);
+		if (aprsBeaconingUsesFixedSchedule())
+		{
+			aprsScheduleArm(&aprsBcnData.fixedSchedule, ticksGetMillis(), interval);
+		}
+	}
+	else
+	{
+		ticksTimerReset(&aprsBcnData.nextBeaconTimer);
+	}
+}
+
 static void aprsBeaconingTxStateTick(uiEvent_t *ev)
 {
 	switch(aprsTxProgress)
@@ -1234,6 +1356,14 @@ static void aprsBeaconingTxStateTick(uiEvent_t *ev)
 			break;
 
 		case APRS_TX_FINISHED:
+			if (aprsBcnData.fixedScheduleBeaconTx)
+			{
+				// One completed beacon also satisfies slots elapsed during transmission.
+				(void)aprsScheduleTick(&aprsBcnData.fixedSchedule, ticksGetMillis());
+				aprsScheduleAcknowledge(&aprsBcnData.fixedSchedule);
+				aprsBcnData.triggerBeaconing = false;
+				aprsBcnData.beaconingFailureCounter = 0U;
+			}
 			aprsTxEnded();// foreground parts of APRS send finished
 			// deliberate fall through
 		case APRS_TX_TERMINATE:
@@ -1259,11 +1389,6 @@ static void aprsBeaconingTxStateTick(uiEvent_t *ev)
 			if ((ev->buttons & BUTTON_PTT) == 0)
 			{
 				aprsTxProgress = APRS_TX_FINAL_STAGE;
-
-				if (aprsBcnData.forcedManualBeaconing || (aprsBcnData.settings.mode == APRS_BEACONING_MODE_MANUAL))
-				{
-					aprsBcnData.forcedManualBeaconing = false;
-				}
 			}
 			break;
 
@@ -1307,6 +1432,15 @@ static void aprsBeaconingTxStateTick(uiEvent_t *ev)
 				aprsBcnData.hasDoneQSY = false;
 			}
 
+			aprsBcnData.fixedScheduleBeaconTx = false;
+
+			if (aprsBcnData.scanWasActive && uiDataGlobal.Scan.active && (uiDataGlobal.Scan.state == SCAN_STATE_SCANNING))
+			{
+				// Restart the dwell on the restored frequency. Paused scans keep their countdown.
+				uiDataGlobal.Scan.timer.timeout = uiDataGlobal.Scan.dwellTime;
+			}
+			aprsBcnData.scanWasActive = false;
+
 			uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
 			aprsTxProgress = APRS_TX_IDLE;
 			break;
@@ -1322,9 +1456,10 @@ void aprsBeaconingInit(void)
 
 void aprsBeaconingStart(void)
 {
+	aprsBeaconingReloadConfiguration();
 	if (aprsBcnData.settings.mode != APRS_BEACONING_MODE_OFF)
 	{
-		aprsBeaconingResetTimers();
+		aprsBeaconingResetSchedule();
 		aprsBeaconingInvalidateLocation(&aprsBcnData.currentLocation);
 		aprsBeaconingStateSetEnable(APRS_BEACONING_STATE_ENABLED, true);
 		aprsBeaconingStateSetEnable(APRS_BEACONING_STATE_HAS_GPS_FIX, false);
@@ -1333,58 +1468,31 @@ void aprsBeaconingStart(void)
 
 void aprsBeaconingStop(void)
 {
-	if (aprsBcnData.settings.mode != APRS_BEACONING_MODE_OFF)
-	{
-		if (aprsTxProgress != APRS_TX_IDLE)
-		{
-#if defined(PLATFORM_MD9600)
-			uint16_t frontPanelButtons;
-			uiEvent_t ev = { .buttons = buttonsRead(&frontPanelButtons, uiDataGlobal.sk2latched), .keys = NO_KEYCODE, .rotary = 0, .function = 0, .events = NO_EVENT, .hasEvent = false, .time = ticksGetMillis() };
-#else
-			uiEvent_t ev = { .buttons = buttonsRead(), .keys = NO_KEYCODE, .rotary = 0, .function = 0, .events = NO_EVENT, .hasEvent = false, .time = ticksGetMillis() };
-#endif
-
-			aprsTxProgress = APRS_TX_FINISHED;
-			aprsBeaconingTxStateTick(&ev);
-		}
-
-		aprsBeaconingStateSetEnable(APRS_BEACONING_STATE_ENABLED, false);
-		ticksTimerReset(&aprsBcnData.checkTimer);
-	}
+	// Let the active frame finish with its already encoded payload. Its
+	// completion belongs to the old settings and cannot clear the next slot.
+	aprsBcnData.fixedScheduleBeaconTx = false;
+	aprsBeaconingStateSetEnable(APRS_BEACONING_STATE_ENABLED, false);
+	ticksTimerReset(&aprsBcnData.checkTimer);
+	aprsScheduleDisarm(&aprsBcnData.fixedSchedule);
 }
 
 void aprsBeaconingResetTimers(void)
 {
-	if ((uiDataGlobal.Scan.active == false) && (aprsBcnData.settings.mode != APRS_BEACONING_MODE_OFF))
+	// A global profile and its cadence are independent of channel/VFO changes.
+	if ((aprsBeaconingUsesGlobalConfiguration() == false) &&
+			(uiDataGlobal.Scan.active == false) && (aprsBcnData.settings.mode != APRS_BEACONING_MODE_OFF))
 	{
-		uint8_t APRSConfigIndex = currentChannelData->aprsConfigIndex;
-		bool    hasAPRSCfg = false;
-
-#if defined(RATE_MESSAGE_FEATURE)
-		aprsBcnData.rateMessageCount = 0U;
-#endif
-		aprsBcnData.decayMult = APRS_BEACON_DECAY_MULT_MIN;
-
-		aprsBeaconingInvalidateLocation(&aprsBcnData.previousLocation);
-		aprsBeaconingInvalidateFixedPosition();
-
-		ticksTimerStart(&aprsBcnData.checkTimer, MILLISECS_PER_SEC); // 1s timer
-		ticksTimerReset(&aprsBcnData.nextBeaconTimer);
-
-		if (APRSConfigIndex != 0)
-		{
-			if (codeplugAPRSGetDataForIndex(APRSConfigIndex, &aprsBcnData.aprsConfig[APRS_CONFIG_CHANNEL]))
-			{
-				hasAPRSCfg = true;
-			}
-		}
-
-		aprsBeaconingStateSetEnable(APRS_BEACONING_STATE_HAS_APRS_CONFIG, hasAPRSCfg);
+		aprsBeaconingReloadConfiguration();
+		aprsBeaconingResetSchedule();
 	}
 
 	if (aprsBeaconingStateEnabled(APRS_BEACONING_STATE_HAS_APRS_SATELLITE_CONFIG))
 	{
 		aprsBeaconingStateSetEnable(APRS_BEACONING_STATE_HAS_APRS_SATELLITE_CONFIG, false);
+		if (aprsBeaconingUsesGlobalConfiguration())
+		{
+			aprsBeaconingReloadConfiguration();
+		}
 	}
 }
 
@@ -1392,6 +1500,7 @@ void aprsBeaconingPrepareSatelliteConfig(void)
 {
 	bool hasAprsConfig = false;
 	int APRSConfigIndex = codeplugAPRSGetIndexOfName(currentActiveSatellite->name);
+	memset(&aprsBcnData.aprsConfig[APRS_CONFIG_SATELLITE], 0, sizeof(CodeplugAPRSConfig_t));
 
 	if (APRSConfigIndex != 0)
 	{
@@ -1488,275 +1597,297 @@ aprsBeaconingMode_t aprsBeaconingGetMode(void)
 	return aprsBcnData.settings.mode;
 }
 
-// Returns true if the beacon has been sent.
+static void aprsBeaconingRenderTxLabel(bool fromSatScreen)
+{
+	if (uiNotificationIsVisible())
+	{
+		uiNotificationHide(false);
+	}
+#if defined(HAS_EMCOM_UI)
+	if ((fromSatScreen == false) && emcomScreenActive())
+	{
+		emcomDrawTxBanner("APRS Tx");
+		displayRender();
+		return;
+	}
+#endif
+
+	int16_t yPos = (fromSatScreen ?
+#if defined(HAS_COLOURS)
+			(DISPLAY_SIZE_Y / 4)
+#else
+			DISPLAY_Y_POS_CONTACT
+#endif
+			: DISPLAY_Y_POS_TX_TIMER);
+	ucFont_t font = (fromSatScreen ? FONT_SIZE_3 : FONT_SIZE_4);
+	int16_t fontHeight = (fromSatScreen ? FONT_SIZE_3_HEIGHT : FONT_SIZE_4_HEIGHT);
+	displayThemeApply(THEME_ITEM_FG_TX_COUNTER, THEME_ITEM_BG);
+#if defined(HAS_COLOURS)
+	displayFillRect(0, yPos, DISPLAY_SIZE_X, fontHeight, true);
+#else
+	int16_t tBorder = (fromSatScreen ? 0 : 6);
+	int16_t bBorder = (fromSatScreen ? -1 : 12);
+	displayFillRect(0, (yPos + tBorder), DISPLAY_SIZE_X, (fontHeight - bBorder), true);
+#endif
+	displayPrintCentered(yPos, "APRS Tx", font);
+	displayThemeResetToDefault();
+	displayRender();
+}
+
+static bool aprsRfBusy(bool appendToVoiceTx)
+{
+#if defined(HAS_DMR_SMS_TX)
+	// Its last burst may be out, but SMS still owns RF until its TX cleanup.
+	if (dmrSmsTxBusy())
+	{
+		return true;
+	}
+#endif
+	return ((appendToVoiceTx == false) && (trxTransmissionEnabled || trxIsTransmitting));
+}
+
+static inline bool aprsCurrentChannelBusy(int radioMode)
+{
+	return (LedRead(LED_GREEN) || ((audioAmpGetStatus() & AUDIO_AMP_CHANNEL_RF) != 0) ||
+			((radioMode == RADIO_MODE_DIGITAL) && (slotState != DMR_STATE_IDLE)) ||
+			(uiDataGlobal.Scan.active && (uiDataGlobal.Scan.state != SCAN_STATE_SCANNING)));
+}
+
+// Position beacons and data frames borrow the same RF path. Let the APRS
+// state machine restore it after a successful TX or a busy-channel rejection.
+static bool aprsStartIndependentTx(uint32_t txFrequency, bool qsy)
+{
+#if defined(I2S_APRS_RX)
+	i2sAprsRxStop(); // aprsRxTick() can resume capture when RF is restored
+#endif
+	rxPowerSavingSetState(ECOPHASE_POWERSAVE_INACTIVE);
+#if defined(HAS_GPS)
+	if (SETTINGS_GPS_MODE_GET(nonVolatileSettings) > GPS_MODE_OFF)
+	{
+		gpsDataInputStartStop(false);
+	}
+#endif
+
+	watchdogRun(false);
+	if (qsy)
+	{
+		radioSetTRxDevice(RADIO_DEVICE_PRIMARY);
+		trxSetFrequency(txFrequency, txFrequency, DMR_MODE_AUTO);
+		trxSetModeAndBandwidth(RADIO_MODE_ANALOG, false);
+		trxSetRxCSS(RADIO_DEVICE_PRIMARY, CODEPLUG_CSS_TONE_NONE);
+		aprsBcnData.hasDoneQSY = true;
+		vTaskDelay((40U / portTICK_PERIOD_MS));
+		// Refresh the RX indicators on the APRS frequency before the busy check.
+		trxCheckAnalogSquelch();
+	}
+
+	// Avoid a collision on the APRS frequency.
+	uint32_t waitingForXmit = (APRS_ANTI_COLLISION_MS_MAX / RSSI_NOISE_SAMPLE_PERIOD_PIT);
+	while ((waitingForXmit > 0U) && (LedRead(LED_GREEN) || ((audioAmpGetStatus() & AUDIO_AMP_CHANNEL_RF) != 0)))
+	{
+		vTaskDelay((RSSI_NOISE_SAMPLE_PERIOD_PIT / portTICK_PERIOD_MS));
+		waitingForXmit--;
+		trxCheckAnalogSquelch();
+	}
+	watchdogRun(true);
+
+	if (waitingForXmit == 0U)
+	{
+#if defined(HAS_GPS)
+		if (SETTINGS_GPS_MODE_GET(nonVolatileSettings) > GPS_MODE_OFF)
+		{
+			gpsDataInputStartStop(true);
+		}
+#endif
+		return false;
+	}
+
+	if (qsy && (aprsBcnData.settings.power != 0U))
+	{
+		trxSetPowerFromLevel((aprsBcnData.settings.power - 1U));
+	}
+
+	LedWrite(LED_GREEN, 0);
+	LedWrite(LED_RED, 1);
+	HRC6000ClearIsWakingState();
+	// TX CSS shares registers with RX CSS, so leave the RX filter intact during the busy check.
+	trxSetTxCSS(CODEPLUG_CSS_TONE_NONE);
+	trxSetTX();
+
+	uint32_t start = ticksGetMillis();
+	while ((ticksGetMillis() - start) < APRS_XMIT_TX_DELAY)
+	{
+		vTaskDelay((1U / portTICK_PERIOD_MS));
+	}
+
+	return true;
+}
+
+// Returns true if the beacon has started.
 bool aprsBeaconingSendBeacon(bool fromSatScreen, bool forcedManualBeaconing)
 {
-	aprsChannelSettingsInUse_t channelSettings;
+	const CodeplugAPRSConfig_t *config = &aprsBcnData.aprsConfig[(fromSatScreen ? APRS_CONFIG_SATELLITE : APRS_CONFIG_BEACON)];
+	aprsBeaconingMode_t beaconMode = aprsBcnData.settings.mode;
+	int radioMode = trxGetMode();
+	bool pttMode = ((fromSatScreen == false) && (beaconMode == APRS_BEACONING_MODE_PTT));
+	bool useExistingTx = (fromSatScreen || pttMode);
+	bool globalBeacon = ((fromSatScreen == false) && aprsBeaconingUsesGlobalConfiguration());
+	bool unsupportedScan = (uiDataGlobal.Scan.toneActive ||
+			((menuSystemGetRootMenuNumber() == UI_VFO_MODE) && uiVFOModeSweepSessionIsActive()));
 
-	if (uiDataGlobal.Scan.active ||
-			(trxGetMode() == RADIO_MODE_NONE) ||
-			((trxGetMode() == RADIO_MODE_DIGITAL) && (aprsBcnData.aprsConfig[APRS_CONFIG_CHANNEL].txFrequency == 0U)) ||
-			settingsIsOptionBitSet(BIT_TX_INHIBIT) ||
-			(fromSatScreen && (aprsBeaconingStateEnabled(APRS_BEACONING_STATE_HAS_APRS_SATELLITE_CONFIG) == false)) ||
-			((fromSatScreen == false) &&
-					((aprsBcnData.settings.mode == APRS_BEACONING_MODE_OFF)
-							|| (aprsBeaconingStateEnabled(APRS_BEACONING_STATE_ENABLED) == false)
-							|| (aprsBeaconingStateEnabled(APRS_BEACONING_STATE_HAS_APRS_CONFIG) == false)
-					)
-			)
-			|| (aprsTxProgress != APRS_TX_IDLE))
+	if ((uiDataGlobal.Scan.active && (globalBeacon == false)) || unsupportedScan ||
+			(radioMode == RADIO_MODE_NONE) || aprsBeaconingIsTransmitting() || aprsRfBusy(useExistingTx) ||
+			settingsIsOptionBitSet(BIT_TX_INHIBIT))
 	{
 		return false;
 	}
 
-	// Ignore PTT rate when in satellite mode.
-	if ((fromSatScreen == false) && (aprsBcnData.settings.mode == APRS_BEACONING_MODE_PTT))
+	if (fromSatScreen)
 	{
-		if ((ticksTimerHasExpired(&aprsBcnData.nextBeaconTimer) == false)
-				|| (aprsBeaconingStateEnabled(APRS_BEACONING_STATE_HAS_APRS_CONFIG) == false))
+		if ((radioMode != RADIO_MODE_ANALOG) || (aprsBeaconingStateEnabled(APRS_BEACONING_STATE_HAS_APRS_SATELLITE_CONFIG) == false))
 		{
 			return false;
 		}
 	}
-
-	// Copy currentChannelData settings, as it could change because of QSY
-	channelSettings.chMode = currentChannelData->chMode;
-	channelSettings.rxFreq = currentChannelData->rxFreq;
-	channelSettings.txFreq = currentChannelData->txFreq;
-	channelSettings.rxTone = currentChannelData->rxTone;
-	channelSettings.wideBW = trxGetBandwidthIs25kHz();
-
-	/// Build and Send beacon Here
-#if defined(RATE_MESSAGE_FEATURE)
-	if (((aprsBcnData.rateMessageCount % aprsBcnData.settings.messageInterval) == 0))
+	else if ((beaconMode == APRS_BEACONING_MODE_OFF) || (beaconMode > APRS_BEACONING_MODE_SMART_BEACONING) ||
+			(aprsBeaconingStateEnabled(APRS_BEACONING_STATE_ENABLED) == false) ||
+			(aprsBeaconingStateEnabled(APRS_BEACONING_STATE_HAS_APRS_CONFIG) == false))
 	{
-
+		return false;
 	}
-#endif
 
-	bool anyManualMode = (fromSatScreen || forcedManualBeaconing || (aprsBcnData.settings.mode == APRS_BEACONING_MODE_PTT) || (aprsBcnData.settings.mode == APRS_BEACONING_MODE_MANUAL));
-
-	// check config validity
-	if (anyManualMode)
+	// PTT appends to the analog voice transmission and cannot use a global profile.
+	if ((pttMode && (globalBeacon || (radioMode != RADIO_MODE_ANALOG) || (ticksTimerHasExpired(&aprsBcnData.nextBeaconTimer) == false))) ||
+			((radioMode == RADIO_MODE_DIGITAL) && (config->txFrequency == 0U)))
 	{
-		char buffer[SCREEN_LINE_BUFFER_SIZE];
-		bool configIsValid = ((fromSatScreen && aprsBeaconingStateEnabled(APRS_BEACONING_STATE_HAS_APRS_SATELLITE_CONFIG)) ||
-				((fromSatScreen == false) && aprsBeaconingStateEnabled(APRS_BEACONING_STATE_HAS_APRS_CONFIG)));
-		bool positionIsValid = (fromSatScreen ? false : aprsBeaconingCurrentPositionIsValid());
+		return false;
+	}
 
-		aprsBcnData.forcedManualBeaconing = forcedManualBeaconing;
-
-		if (fromSatScreen && (positionIsValid == false))
+	bool anyManualMode = (useExistingTx || forcedManualBeaconing || (beaconMode == APRS_BEACONING_MODE_MANUAL));
+	bool positionIsValid;
+	if (fromSatScreen)
+	{
+		// A fixed satellite profile is sufficient on its own. Otherwise use the
+		// radio's saved/current position, as for the original satellite screen.
+		positionIsValid = ((config->flags & CODEPLUG_APRS_CONFIG_FLAG_USE_POSITION) != 0);
+		if ((positionIsValid == false) && settingsLocationIsValid())
 		{
-			// Use current position (from settings and/or GPS)
-			if (settingsLocationIsValid())
-			{
-				aprsBeaconingSetCurrentLocation(settingsLocationGetLatitude(), settingsLocationGetLongitude());
-				positionIsValid = true;
-			}
+			aprsBeaconingSetCurrentLocation(settingsLocationGetLatitude(), settingsLocationGetLongitude());
+			positionIsValid = true;
 		}
+	}
+	else
+	{
+		positionIsValid = aprsBeaconingUpdateCurrentLocation();
+	}
 
-		snprintf(buffer, SCREEN_LINE_BUFFER_SIZE, "%s%c",
-				((configIsValid && positionIsValid) ? "APRS Tx" : (positionIsValid ? currentLanguage->APRS : currentLanguage->location)),
-				((configIsValid && positionIsValid) ? '\0' : '?'));
-
-		if (configIsValid && positionIsValid)
+	if (positionIsValid == false)
+	{
+		if (anyManualMode)
 		{
-			int16_t yPos = (fromSatScreen ?
-#if defined(HAS_COLOURS)
-					(DISPLAY_SIZE_Y / 4)
-#else
-					DISPLAY_Y_POS_CONTACT
-#endif
-					: DISPLAY_Y_POS_TX_TIMER);
-			ucFont_t font = (fromSatScreen ? FONT_SIZE_3 : FONT_SIZE_4);
-			int16_t fontHeight = (fromSatScreen ? FONT_SIZE_3_HEIGHT : FONT_SIZE_4_HEIGHT);
-#if ! defined(HAS_COLOURS)
-			int16_t tBorder = (fromSatScreen ? 0 : 6);
-			int16_t bBorder = (fromSatScreen ? -1 : 12);
-#endif
-
-#if defined(HAS_EMCOM_UI)
-			if ((fromSatScreen == false) && emcomScreenActive())
-			{
-				emcomDrawTxBanner(buffer); // Fork: over the EMCOM panel, not across the channel name
-			}
-			else
-#endif
-			{
-				displayThemeApply(THEME_ITEM_FG_TX_COUNTER, THEME_ITEM_BG);
-#if defined(HAS_COLOURS)
-				displayFillRect(0, yPos, DISPLAY_SIZE_X, fontHeight, true);
-#else
-				displayFillRect(0, (yPos + tBorder), DISPLAY_SIZE_X, (fontHeight - bBorder), true);
-#endif
-				displayPrintCentered(yPos, buffer, font);
-				displayThemeResetToDefault();
-			}
-			displayRender();
-		}
-		else
-		{
+			char buffer[SCREEN_LINE_BUFFER_SIZE];
+			snprintf(buffer, sizeof(buffer), "%s?", currentLanguage->location);
 			uiNotificationShowKind(UI_ALERT_ERROR, NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 1500, buffer, true);
 			soundSetMelody(MELODY_ERROR_BEEP);
+		}
+		return false;
+	}
+
+	aprsChannelSettingsInUse_t channelSettings =
+	{
+		.chMode = currentChannelData->chMode,
+		.rxFreq = currentChannelData->rxFreq,
+		.txFreq = currentChannelData->txFreq,
+		.rxTone = currentChannelData->rxTone,
+		.wideBW = trxGetBandwidthIs25kHz(),
+	};
+
+	if (useExistingTx == false)
+	{
+		bool qsy = (config->txFrequency != 0U);
+		uint32_t txFrequency = (qsy ? config->txFrequency : radioDevices[RADIO_DEVICE_PRIMARY].currentTxFrequency);
+		if ((txFrequency == 0U) || (trxGetBandFromFrequency(txFrequency) == FREQUENCY_OUT_OF_BAND) ||
+				((qsy == false) && (codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_RX_ONLY) != 0)) ||
+				((nonVolatileSettings.txFreqLimited != BAND_LIMITS_NONE) && (trxCheckFrequencyInAmateurBand(txFrequency) == false)
+#if defined(PLATFORM_MD9600)
+					&& (qsy == false) && (codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_OUT_OF_BAND) == 0)
+#endif
+				))
+		{
+			return false;
+		}
+
+		// Defer before retuning so the pending beacon can retry on the next check.
+		if (qsy && (anyManualMode == false) && aprsCurrentChannelBusy(radioMode))
+		{
+			return false;
+		}
+
+		aprsBcnData.scanWasActive = uiDataGlobal.Scan.active;
+		if (aprsStartIndependentTx(txFrequency, qsy) == false)
+		{
+			aprsTxProgress = APRS_TX_FAILED_WAITING_TO_BEACON;
 			return false;
 		}
 	}
-
-	if (fromSatScreen == false)
+#if defined(I2S_APRS_RX)
+	else
 	{
-		bool aprsConfigHasFrequencyQSY = (aprsBcnData.aprsConfig[APRS_CONFIG_CHANNEL].txFrequency != 0U);
-		uint32_t txFrequency = (aprsConfigHasFrequencyQSY ? aprsBcnData.aprsConfig[APRS_CONFIG_CHANNEL].txFrequency : currentChannelData->txFreq);
-
-		// toggle xmit
-		switch (aprsBcnData.settings.mode)
-		{
-			case APRS_BEACONING_MODE_MANUAL:
-			case APRS_BEACONING_MODE_AUTO:
-			case APRS_BEACONING_MODE_SMART_BEACONING:
-				if ((txFrequency != 0U)
-						&&
-						(aprsConfigHasFrequencyQSY ? true : (codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_RX_ONLY) == 0))
-						&&
-						((nonVolatileSettings.txFreqLimited == BAND_LIMITS_NONE) || trxCheckFrequencyInAmateurBand(txFrequency)
-#if defined(PLATFORM_MD9600)
-								|| (aprsConfigHasFrequencyQSY ? true : (codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_OUT_OF_BAND) != 0))
-#endif
-						)
-						&&
-						aprsBeaconingStateEnabled(APRS_BEACONING_STATE_HAS_APRS_CONFIG))
-				{
-					rxPowerSavingSetState(ECOPHASE_POWERSAVE_INACTIVE);
-
-#if defined(HAS_GPS)
-					if (SETTINGS_GPS_MODE_GET(nonVolatileSettings) > GPS_MODE_OFF)
-					{
-						gpsDataInputStartStop(false);
-					}
+		i2sAprsRxStop();
+	}
 #endif
 
-					watchdogRun(false);
+	aprsBcnData.fixedScheduleBeaconTx = ((useExistingTx == false) && aprsBeaconingUsesFixedSchedule());
 
-					// Needs to QSY ?
-					// The current channel configuration will be restored
-					// once the frame is sent (see aprsBeaconingTick())
-					if (aprsConfigHasFrequencyQSY)
-					{
-						radioSetTRxDevice(RADIO_DEVICE_PRIMARY);
-
-						trxSetFrequency(txFrequency, txFrequency, DMR_MODE_AUTO);
-						trxSetModeAndBandwidth(RADIO_MODE_ANALOG, false);
-						trxSetRxCSS(RADIO_DEVICE_PRIMARY, CODEPLUG_CSS_TONE_NONE);
-						trxSetTxCSS(CODEPLUG_CSS_TONE_NONE);
-
-						aprsBcnData.hasDoneQSY = true;
-
-						vTaskDelay((40U / portTICK_PERIOD_MS));
-					}
-
-					// Avoid collision.
-					uint32_t waitingForXmit = (APRS_ANTI_COLLISION_MS_MAX / RSSI_NOISE_SAMPLE_PERIOD_PIT);
-					while((waitingForXmit > 0) && (LedRead(LED_GREEN) || ((audioAmpGetStatus() & AUDIO_AMP_CHANNEL_RF) != 0)))
-					{
-						vTaskDelay((RSSI_NOISE_SAMPLE_PERIOD_PIT / portTICK_PERIOD_MS));
-						waitingForXmit--;
-						trxCheckAnalogSquelch();
-					}
-
-					watchdogRun(true);
-
-					if (waitingForXmit == 0U)
-					{
-#if defined(HAS_GPS)
-						if (SETTINGS_GPS_MODE_GET(nonVolatileSettings) > GPS_MODE_OFF)
-						{
-							gpsDataInputStartStop(true);
-						}
-#endif
-						aprsTxProgress = APRS_TX_FAILED_WAITING_TO_BEACON;
-
-						return false;
-					}
-
-					// Temporary change the TX power output, if needed, and only if
-					// the QSY is enabled in the APRS config.
-					// The power will be set back to the "normal" value when
-					// restoring the frequency.
-					if (aprsBcnData.hasDoneQSY && (aprsBcnData.settings.power != 0U))
-					{
-						trxSetPowerFromLevel((aprsBcnData.settings.power - 1U));
-					}
-
-					LedWrite(LED_GREEN, 0);
-					LedWrite(LED_RED, 1);
-
-					HRC6000ClearIsWakingState();
-					trxSetTX();
-
-					// TX Delay;
-					uint32_t m = ticksGetMillis();
-					while((ticksGetMillis() - m) < APRS_XMIT_TX_DELAY)
-					{
-						vTaskDelay((1U / portTICK_PERIOD_MS));
-					}
-				}
-				else
-				{
-					return false;
-				}
-				break;
-
-			default:
-				break;
-
-		}
+	// Render before AFSK starts. Background transmissions do not draw over menus.
+	int currentMenu = menuSystemGetCurrentMenuNumber();
+	if (anyManualMode || (currentMenu == UI_CHANNEL_MODE) || (currentMenu == UI_VFO_MODE))
+	{
+		aprsBeaconingRenderTxLabel(fromSatScreen);
 	}
 
-	aprsSendPacket(&aprsBcnData.aprsConfig[(fromSatScreen ? APRS_CONFIG_SATELLITE : APRS_CONFIG_CHANNEL)], &aprsBcnData.previousLocation, &aprsBcnData.currentLocation, &channelSettings, fromSatScreen);
+	aprsSendPacket(config, &channelSettings, fromSatScreen, NULL);
 
 #if defined(RATE_MESSAGE_FEATURE)
 	aprsBcnData.rateMessageCount = (aprsBcnData.rateMessageCount + 1) % aprsBcnData.settings.messageInterval;
 #endif
 
-	if (anyManualMode)
+	if (anyManualMode && (fromSatScreen == false))
 	{
-		if (aprsBcnData.settings.mode == APRS_BEACONING_MODE_PTT)
+		if (pttMode)
 		{
 			ticksTimerStart(&aprsBcnData.nextBeaconTimer, (initialIntervalsInSecs[aprsBcnData.settings.initialInterval] * MILLISECS_PER_SEC));
 		}
-
 		memcpy(&aprsBcnData.previousLocation, &aprsBcnData.currentLocation, sizeof(aprsBeaconingLocation_t));
 	}
 
 	return true;
 }
 
-// Fork: APRS messaging. Own callsign as sent in the AX.25 source field ("SP7TQ-9").
-// Uses the APRS configuration of the current channel / VFO (loaded if needed).
-static bool aprsLoadChannelConfig(void)
+// Messages, ACKs and SOS prefer the current channel's profile and fall back to a valid global one.
+static const CodeplugAPRSConfig_t *aprsLoadInfoConfig(void)
 {
-	if (aprsBeaconingStateEnabled(APRS_BEACONING_STATE_HAS_APRS_CONFIG))
+	uint8_t index = currentChannelData->aprsConfigIndex;
+	if (channelMessageConfigIndex != index)
 	{
-		return true;
+		memset(&channelMessageConfig, 0, sizeof(channelMessageConfig));
+		channelMessageConfigIndex = index;
+		channelMessageConfigValid = ((index != 0U) && codeplugAPRSGetDataForIndex(index, &channelMessageConfig));
 	}
 
-	static int16_t loadedIndex = -1; // cache: the codeplug is in the SPI flash
-	static bool loadedOk = false;
-
-	if (loadedIndex != (int16_t)currentChannelData->aprsConfigIndex)
+	if (channelMessageConfigValid)
 	{
-		loadedIndex = (int16_t)currentChannelData->aprsConfigIndex;
-		loadedOk = ((loadedIndex != 0) &&
-				codeplugAPRSGetDataForIndex(currentChannelData->aprsConfigIndex, &aprsBcnData.aprsConfig[APRS_CONFIG_CHANNEL]));
+		return &channelMessageConfig;
 	}
 
-	return loadedOk;
+	return ((aprsBeaconingUsesGlobalConfiguration() && aprsBeaconingStateEnabled(APRS_BEACONING_STATE_HAS_APRS_CONFIG)) ?
+			&aprsBcnData.aprsConfig[APRS_CONFIG_BEACON] : NULL);
 }
 
 bool aprsGetOwnCallsign(char *buf, size_t size)
 {
 	char call[16];
-	bool hasConfig = aprsLoadChannelConfig();
+	const CodeplugAPRSConfig_t *config = aprsLoadInfoConfig();
 
 	codeplugGetRadioName(call);
 	call[6] = 0;
@@ -1774,25 +1905,25 @@ bool aprsGetOwnCallsign(char *buf, size_t size)
 		}
 	}
 
-	if (hasConfig && (aprsBcnData.aprsConfig[APRS_CONFIG_CHANNEL].senderSSID != 0))
+	if ((config != NULL) && (config->senderSSID != 0))
 	{
-		snprintf(buf, size, "%s-%u", call, (unsigned)aprsBcnData.aprsConfig[APRS_CONFIG_CHANNEL].senderSSID);
+		snprintf(buf, size, "%s-%u", call, (unsigned)config->senderSSID);
 	}
 	else
 	{
 		snprintf(buf, size, "%s", call);
 	}
 
-	return ((call[0] != 0) && hasConfig);
+	return ((call[0] != 0) && (config != NULL));
 }
 
-// Fork: beacon comment of the APRS configuration used by the current channel / VFO,
+// Fork: comment of the active beacon profile (global or channel / VFO),
 // edited on the radio (Options > APRS > Comment) and written back to the codeplug,
 // so the CPS reads the same text. The codeplug field holds 23 chars + NUL.
-bool aprsChannelCommentGet(char *buf, size_t size)
+bool aprsBeaconingCommentGet(char *buf, size_t size)
 {
-	CodeplugAPRSConfig_t cfg;
-	uint8_t index = currentChannelData->aprsConfigIndex;
+	CodeplugAPRSConfig_t cfg = { 0 };
+	uint8_t index = aprsBeaconingConfigIndex();
 	size_t n = 0;
 
 	buf[0] = 0;
@@ -1810,15 +1941,15 @@ bool aprsChannelCommentGet(char *buf, size_t size)
 	return true;
 }
 
-bool aprsChannelCommentSet(const char *text)
+bool aprsBeaconingCommentSet(const char *text)
 {
-	CodeplugAPRSConfig_t cfg;
-	uint8_t index = currentChannelData->aprsConfigIndex;
+	CodeplugAPRSConfig_t cfg = { 0 };
+	uint8_t index = aprsBeaconingConfigIndex();
 	size_t n = strlen(text);
 
 	char current[APRS_COMMENT_MAX_LEN + 1];
 
-	if (aprsChannelCommentGet(current, sizeof(current)) == false)
+	if (aprsBeaconingCommentGet(current, sizeof(current)) == false)
 	{
 		return false; // no APRS configuration
 	}
@@ -1841,118 +1972,55 @@ bool aprsChannelCommentSet(const char *text)
 		return false;
 	}
 
-	// The beacons and messages use this copy (the configuration of the current channel)
-	memcpy(&aprsBcnData.aprsConfig[APRS_CONFIG_CHANNEL], &cfg, sizeof(CodeplugAPRSConfig_t));
+	if (index == channelMessageConfigIndex)
+	{
+		channelMessageConfig = cfg;
+		channelMessageConfigValid = true;
+	}
+	aprsBeaconingReloadConfiguration();
 	return true;
 }
 
 // Sends one UI frame with the given information field (e.g. ":SP5ABC   :hello{1"),
-// with the source, SSID and path of the channel APRS configuration, on the APRS
+// with the source, SSID and path of the selected info frame profile, on the APRS
 // QSY frequency when one is configured. Blocks for the channel-busy wait, like
 // the beacons. The end of the transmission is handled by aprsBeaconingTick().
 aprsInfoTxResult_t aprsSendInfoFrame(const char *info)
 {
-	aprsChannelSettingsInUse_t channelSettings;
-	CodeplugAPRSConfig_t *cfg = &aprsBcnData.aprsConfig[APRS_CONFIG_CHANNEL];
-
-	if ((aprsTxProgress != APRS_TX_IDLE) || aprsBcnData.hasDoneQSY || uiDataGlobal.Scan.active || trxTransmissionEnabled ||
-			(trxGetMode() == RADIO_MODE_NONE))
+	if (aprsBeaconingIsTransmitting() || uiDataGlobal.Scan.active || uiDataGlobal.Scan.toneActive ||
+			aprsRfBusy(false) || (trxGetMode() == RADIO_MODE_NONE))
 	{
 		return APRS_INFO_TX_BUSY;
 	}
 
-	if (settingsIsOptionBitSet(BIT_TX_INHIBIT))
+	if ((info == NULL) || settingsIsOptionBitSet(BIT_TX_INHIBIT))
 	{
 		return APRS_INFO_TX_NOT_ALLOWED;
 	}
 
-	if (aprsLoadChannelConfig() == false)
+	const CodeplugAPRSConfig_t *config = aprsLoadInfoConfig();
+	if (config == NULL)
 	{
 		return APRS_INFO_TX_NO_CONFIG;
 	}
 
-	bool qsy = (cfg->txFrequency != 0U);
-	uint32_t txFrequency = (qsy ? cfg->txFrequency : currentChannelData->txFreq);
+	bool qsy = (config->txFrequency != 0U);
+	uint32_t txFrequency = (qsy ? config->txFrequency : radioDevices[RADIO_DEVICE_PRIMARY].currentTxFrequency);
 
-	if ((txFrequency == 0U) ||
+	if ((txFrequency == 0U) || (trxGetBandFromFrequency(txFrequency) == FREQUENCY_OUT_OF_BAND) ||
 			((qsy == false) && ((trxGetMode() != RADIO_MODE_ANALOG) || codeplugChannelGetFlag(currentChannelData, CHANNEL_FLAG_RX_ONLY))) ||
 			((nonVolatileSettings.txFreqLimited != BAND_LIMITS_NONE) && (trxCheckFrequencyInAmateurBand(txFrequency) == false)))
 	{
 		return APRS_INFO_TX_NOT_ALLOWED;
 	}
 
-	channelSettings.chMode = currentChannelData->chMode;
-	channelSettings.rxFreq = currentChannelData->rxFreq;
-	channelSettings.txFreq = currentChannelData->txFreq;
-	channelSettings.rxTone = currentChannelData->rxTone;
-	channelSettings.wideBW = trxGetBandwidthIs25kHz();
-
-	rxPowerSavingSetState(ECOPHASE_POWERSAVE_INACTIVE);
-#if defined(HAS_GPS)
-	if (SETTINGS_GPS_MODE_GET(nonVolatileSettings) > GPS_MODE_OFF)
+	if (aprsStartIndependentTx(txFrequency, qsy) == false)
 	{
-		gpsDataInputStartStop(false);
-	}
-#endif
-
-	watchdogRun(false);
-
-	if (qsy)
-	{
-		radioSetTRxDevice(RADIO_DEVICE_PRIMARY);
-		trxSetFrequency(txFrequency, txFrequency, DMR_MODE_AUTO);
-		trxSetModeAndBandwidth(RADIO_MODE_ANALOG, false);
-		trxSetRxCSS(RADIO_DEVICE_PRIMARY, CODEPLUG_CSS_TONE_NONE);
-		trxSetTxCSS(CODEPLUG_CSS_TONE_NONE);
-		aprsBcnData.hasDoneQSY = true;
-		vTaskDelay((40U / portTICK_PERIOD_MS));
-	}
-
-	// Avoid collision.
-	uint32_t waitingForXmit = (APRS_ANTI_COLLISION_MS_MAX / RSSI_NOISE_SAMPLE_PERIOD_PIT);
-	while ((waitingForXmit > 0) && (LedRead(LED_GREEN) || ((audioAmpGetStatus() & AUDIO_AMP_CHANNEL_RF) != 0)))
-	{
-		vTaskDelay((RSSI_NOISE_SAMPLE_PERIOD_PIT / portTICK_PERIOD_MS));
-		waitingForXmit--;
-		trxCheckAnalogSquelch();
-	}
-
-	watchdogRun(true);
-
-	if (waitingForXmit == 0U)
-	{
-#if defined(HAS_GPS)
-		if (SETTINGS_GPS_MODE_GET(nonVolatileSettings) > GPS_MODE_OFF)
-		{
-			gpsDataInputStartStop(true);
-		}
-#endif
-		// restores the frequency (QSY) through the normal end-of-TX states
 		aprsTxProgress = (aprsBcnData.hasDoneQSY ? APRS_TX_FAILED_WAITING_TO_BEACON : APRS_TX_IDLE);
 		return APRS_INFO_TX_CHANNEL_BUSY;
 	}
 
-	if (aprsBcnData.hasDoneQSY && (aprsBcnData.settings.power != 0U))
-	{
-		trxSetPowerFromLevel((aprsBcnData.settings.power - 1U));
-	}
-
-	LedWrite(LED_GREEN, 0);
-	LedWrite(LED_RED, 1);
-
-	HRC6000ClearIsWakingState();
-	trxSetTX();
-
-	uint32_t m = ticksGetMillis();
-	while ((ticksGetMillis() - m) < APRS_XMIT_TX_DELAY)
-	{
-		vTaskDelay((1U / portTICK_PERIOD_MS));
-	}
-
-	customInfoField = info;
-	aprsSendPacket(cfg, &aprsBcnData.previousLocation, &aprsBcnData.currentLocation, &channelSettings, false);
-	customInfoField = NULL;
-
+	aprsSendPacket(config, NULL, false, info);
 	return APRS_INFO_TX_SENT;
 }
 
@@ -1961,22 +2029,26 @@ bool aprsBeaconingIsTransmitting(void)
 	return (((aprsTxProgress == APRS_TX_IDLE) && (aprsBcnData.hasDoneQSY == false)) == false);
 }
 
-bool aprsBeaconingForcedManualBeaconingTriggered(void)
-{
-	return aprsBcnData.forcedManualBeaconing;
-}
-
 bool aprsBeaconingOnDifferentFrequency(void)
 {
-	return ((settingsIsOptionBitSet(BIT_TX_INHIBIT) == false) &&
-			(aprsBcnData.settings.mode != APRS_BEACONING_MODE_OFF) &&
-			aprsBeaconingStateEnabled(APRS_BEACONING_STATE_HAS_APRS_CONFIG) &&
-			(aprsBcnData.aprsConfig[APRS_CONFIG_CHANNEL].txFrequency != 0U));
+	return aprsBcnData.hasDoneQSY;
 }
 
 bool aprsBeaconingHasSatelliteConfiguration(void)
 {
 	return (aprsBeaconingStateEnabled(APRS_BEACONING_STATE_HAS_APRS_SATELLITE_CONFIG));
+}
+
+bool aprsBeaconingUsesGlobalConfiguration(void)
+{
+	return (aprsBcnData.settings.globalConfigIndex != 0U);
+}
+
+bool aprsBeaconingHasConfiguration(void)
+{
+	return (aprsBeaconingUsesGlobalConfiguration() ?
+			aprsBeaconingStateEnabled(APRS_BEACONING_STATE_HAS_APRS_CONFIG) :
+			(currentChannelData->aprsConfigIndex != 0U));
 }
 
 void aprsBeaconingUpdateConfigurationFromSystemSettings(void)
@@ -1994,6 +2066,11 @@ void aprsBeaconingUpdateConfigurationFromSystemSettings(void)
 	aprsBcnData.settings.smart.slowRate  = ((nonVolatileSettings.aprsBeaconingSettingsPart1[1] >> 14) & 0x7F);
 	aprsBcnData.settings.smart.highSpeed = ((nonVolatileSettings.aprsBeaconingSettingsPart1[1] >> 7) & 0x7F);
 	aprsBcnData.settings.smart.turnAngle =  (nonVolatileSettings.aprsBeaconingSettingsPart1[1] & 0x7F);
+	aprsBcnData.settings.globalConfigIndex = ((nonVolatileSettings.aprsBeaconingSettingsPart1[1] >> 26) & 0x0F);
+	if (aprsBcnData.settings.globalConfigIndex > APRS_GLOBAL_CONFIG_MAX)
+	{
+		aprsBcnData.settings.globalConfigIndex = 0U;
+	}
 
 #if defined(RATE_MESSAGE_FEATURE)
 	aprsBcnData.settings.messageInterval = messageInterval;
@@ -2004,6 +2081,10 @@ void aprsBeaconingUpdateConfigurationFromSystemSettings(void)
 	aprsBcnData.settings.power = ((nonVolatileSettings.aprsBeaconingSettingsPart2 >> 12) & 0x0F);
 	aprsBcnData.settings.state = ((nonVolatileSettings.aprsBeaconingSettingsPart2 >> 4) & 0xFF);
 	aprsBcnData.settings.initialInterval = (nonVolatileSettings.aprsBeaconingSettingsPart2 & 0x0F);
+	if (aprsBcnData.settings.initialInterval > APRS_BEACON_INITIAL_INTERVAL_MAX)
+	{
+		aprsBcnData.settings.initialInterval = APRS_BEACON_INITIAL_INTERVAL_DEFAULT;
+	}
 }
 
 void aprsBeaconingUpdateSystemSettingsFromConfiguration(void)
@@ -2023,7 +2104,8 @@ void aprsBeaconingUpdateSystemSettingsFromConfiguration(void)
 	messageInterval = (aprsBcnData.settings.messageInterval - APRS_BEACON_MESSAGE_INTERVAL_MIN);
 #endif
 
-	v32 = (((messageInterval & 0x1F) << 21) | ((aprsBcnData.settings.smart.slowRate & 0x7F) << 14) |
+	v32 = (((uint32_t)(aprsBcnData.settings.globalConfigIndex & 0x0F) << 26) |
+			((messageInterval & 0x1F) << 21) | ((aprsBcnData.settings.smart.slowRate & 0x7F) << 14) |
 			((aprsBcnData.settings.smart.highSpeed & 0x7F) << 7) | (aprsBcnData.settings.smart.turnAngle & 0x7F));
 
 	settingsSet(nonVolatileSettings.aprsBeaconingSettingsPart1[1], v32);
@@ -2072,101 +2154,38 @@ void aprsBeaconingTick(uiEvent_t *ev)
 	}
 #endif
 
-	if (((uiDataGlobal.Scan.active == false) && (aprsBcnData.settings.mode != APRS_BEACONING_MODE_OFF) && aprsBeaconingStateEnabled(APRS_BEACONING_STATE_ENABLED))
+	bool fixedSchedule = aprsBeaconingUsesFixedSchedule();
+	if (fixedSchedule && aprsScheduleTick(&aprsBcnData.fixedSchedule, ticksGetMillis()))
+	{
+		aprsBcnData.triggerBeaconing = true;
+	}
+
+	if ((((uiDataGlobal.Scan.active == false) || aprsBeaconingUsesGlobalConfiguration()) &&
+			(aprsBcnData.settings.mode != APRS_BEACONING_MODE_OFF) && aprsBeaconingStateEnabled(APRS_BEACONING_STATE_ENABLED))
 			&& aprsBeaconingStateEnabled(APRS_BEACONING_STATE_HAS_APRS_CONFIG) &&
 			(settingsIsOptionBitSet(BIT_TX_INHIBIT) == false))
 	{
 		if (ticksTimerHasExpired(&aprsBcnData.checkTimer))
 		{
-			bool locFromGPS = aprsBeaconingStateEnabled(APRS_BEACONING_STATE_LOCATION_FROM_GPS);
-			bool gpsHasPVT = (locFromGPS ? gpsPVTIsValid() : false);
-			bool forceEntering = (locFromGPS ? ((isnan(aprsBcnData.fixedLocationLat) == 0) ? false : true) : true); // every second check when GPS is OFF
+			bool positionReady = aprsBeaconingUpdateCurrentLocation();
 			uint32_t rearmTimerMilliseconds = MILLISECS_PER_SEC;
 
-			if (gpsHasPVT || forceEntering)
+			if (positionReady && (aprsBcnData.triggerBeaconing == false))
 			{
-				bool gpsFix             = (locFromGPS ? gpsFixIsValid() : true);
-				bool checkForBeaconing  = (locFromGPS ? ((isnan(aprsBcnData.fixedLocationLat) == 0) ? gpsFix : true) : true);
-
-				// Reset stored location when the Fix is lost or just acquired
-				if (aprsBeaconingStateEnabled(APRS_BEACONING_STATE_LOCATION_FROM_GPS))
+				if (aprsBcnData.settings.mode == APRS_BEACONING_MODE_SMART_BEACONING)
 				{
-					if (((gpsFix == false) && aprsBeaconingLocationIsValid(&aprsBcnData.previousLocation)) ||
-							(gpsFix && (aprsBeaconingStateEnabled(APRS_BEACONING_STATE_HAS_GPS_FIX) == false)))
+					if (aprsSmartBeaconingCheck())
 					{
-						aprsBeaconingInvalidateLocation(&aprsBcnData.previousLocation);
-						aprsBeaconingStateSetEnable(APRS_BEACONING_STATE_HAS_GPS_FIX, gpsFix);
+						aprsBcnData.triggerBeaconing = true;
 					}
 				}
-
-				if (checkForBeaconing)
+				else if ((aprsBcnData.settings.mode == APRS_BEACONING_MODE_AUTO) && (fixedSchedule == false) && ticksTimerHasExpired(&aprsBcnData.nextBeaconTimer))
 				{
-					aprsBcnData.currentLocation.time = ticksGetMillis();
-
-					if (locFromGPS)
-					{
-						aprsBcnData.currentLocation.coords.latitude  =
-#if defined(HAS_GPS)
-								gpsFix ? gpsData.LatitudeHiRes :
-#endif
-										aprsGetFixedPositionLatitude();
-
-						aprsBcnData.currentLocation.coords.longitude =
-#if defined(HAS_GPS)
-								gpsFix ? gpsData.LongitudeHiRes :
-#endif
-										aprsGetFixedPositionLongitude();
-
-						aprsBcnData.currentLocation.bearing          =
-#if defined(HAS_GPS)
-#if defined(APRS_USE_COURSETO_FOR_BEARING)
-								(gpsFix && (gpsData.SpeedInHundredthKn > SMART_BEACONING_SPEED_MIN)) ? aprsBeaconingGetBearing() :
-#else
-								(gpsFix && (gpsData.SpeedInHundredthKn > SMART_BEACONING_SPEED_MIN)) ? gpsData.CourseInHundredthDeg :
-#endif
-#endif
-										0U;
-						aprsBcnData.currentLocation.speed            =
-#if defined(HAS_GPS)
-								(gpsFix && (gpsData.SpeedInHundredthKn > GPS_SPEED_THRESHOLD_MIN)) ? gpsData.SpeedInHundredthKn :
-#endif
-										0U;
-					}
-					else
-					{
-						aprsBcnData.currentLocation.coords.latitude  = aprsGetFixedPositionLatitude();
-						aprsBcnData.currentLocation.coords.longitude = aprsGetFixedPositionLongitude();
-						aprsBcnData.currentLocation.bearing          = 0U;
-						aprsBcnData.currentLocation.speed            = 0U; // Fixed position
-					}
-
-					// No position is usable (GPS/Channel and settings ones), don't do anything for now.
-					if (isnan(aprsBcnData.currentLocation.coords.latitude) != 0)
-					{
-						aprsBeaconingInvalidateLocation(&aprsBcnData.currentLocation);
-						aprsBeaconingInvalidateLocation(&aprsBcnData.previousLocation);
-						aprsBeaconingInvalidateFixedPosition();
-						goto exitRearmTimer;
-					}
-
-					if (aprsBcnData.triggerBeaconing == false)
-					{
-						if (aprsBcnData.settings.mode == APRS_BEACONING_MODE_SMART_BEACONING)
-						{
-							if (aprsSmartBeaconingCheck())
-							{
-								aprsBcnData.triggerBeaconing = true;
-							}
-						}
-						else if ((aprsBcnData.settings.mode == APRS_BEACONING_MODE_AUTO) && ticksTimerHasExpired(&aprsBcnData.nextBeaconTimer))
-						{
-							aprsBcnData.triggerBeaconing = true;
-						}
-					}
+					aprsBcnData.triggerBeaconing = true;
 				}
 			}
 
-			if (aprsBcnData.triggerBeaconing)
+			if (aprsBcnData.triggerBeaconing && positionReady)
 			{
 				bool beaconSent = false;
 
@@ -2175,7 +2194,7 @@ void aprsBeaconingTick(uiEvent_t *ev)
 				{
 					beaconSent = aprsBeaconingSendBeacon(false, false);
 
-					if (beaconSent && (aprsBcnData.settings.mode != APRS_BEACONING_MODE_SMART_BEACONING)) // Pure time driven
+					if (beaconSent && (aprsBcnData.settings.mode != APRS_BEACONING_MODE_SMART_BEACONING) && (fixedSchedule == false)) // Pure time driven
 					{
 						double dist = 0.0;
 
@@ -2194,7 +2213,11 @@ void aprsBeaconingTick(uiEvent_t *ev)
 				// store current position as previous one for the next run
 				if (beaconSent)
 				{
-					aprsBcnData.triggerBeaconing = false;
+					// Fixed cadence is acknowledged after the frame finishes, not at key-up.
+					if (fixedSchedule == false)
+					{
+						aprsBcnData.triggerBeaconing = false;
+					}
 					memcpy(&aprsBcnData.previousLocation, &aprsBcnData.currentLocation, sizeof(aprsBeaconingLocation_t));
 					aprsBcnData.beaconingFailureCounter = 0U;
 				}
@@ -2208,7 +2231,6 @@ void aprsBeaconingTick(uiEvent_t *ev)
 				}
 			}
 
-			exitRearmTimer:
 			ticksTimerStart(&aprsBcnData.checkTimer, rearmTimerMilliseconds); // 1s timer
 		}
 	}

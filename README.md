@@ -304,9 +304,10 @@ them, also with a protanopia / deuteranopia simulation.
 ![EMCOM contr](docs/screens/emcom_contrast.png)
 
 **SOS:** `SK1+9` twice within 3 s (or the *SOS* quickkey action) starts APRS
-position beacons with the emergency symbol and `EMERGENCY SOS` (3 at one
-minute, then every two minutes) through the channel APRS configuration
-(its QSY frequency when set), and a flashing banner; the same again stops it.
+position beacons and shows a flashing banner. The beacons carry the emergency
+symbol and `EMERGENCY SOS` (3 at one-minute intervals, then every two minutes).
+SOS uses the channel APRS profile or falls back to a valid global profile.
+It transmits on that profile's QSY frequency when set. The same shortcut stops it.
 The beacons also go out while the Position, PACE, Coverage, Radio check,
 Net control, Waypoints, Sked, GPS, APRS RX, Event log, Last heard or lock screen is open. On the TX,
 satellite and SSTV screens, in menus and while editing they wait
@@ -558,6 +559,21 @@ the MCU runs at 8 kHz through a voice-band filter, while the sondes send
 3. Enter the landing prediction as a waypoint: GPS → waypoint page → `#`.
 4. Close in with fox-hunt mode on the RSSI screen.
 
+### Global APRS beaconing — *Options → APRS → Global*
+
+Select one of the first eight APRS profiles in the codeplug (1–8).
+The profile needs a valid QSY frequency for beacon TX. Independent beacons
+use that frequency from FM or DMR channels and VFOs, including during channel
+and VFO scans. Automatic global beacons wait while the current channel is
+receiving FM or DMR or while a scan is paused on a signal. A continuously open
+squelch keeps the channel busy. A manual beacon checks the APRS frequency
+straight away. Tone scan and VFO sweep pause beaconing. APRS Options rejects
+`PTT` mode with a global profile selected.
+Set `Global` to `Off` to use the APRS profile assigned to the current channel
+or VFO.
+In `Auto` mode with `Decay` off, global beacons keep a fixed schedule at the
+configured interval across channel and VFO changes.
+
 ### APRS receive — *main menu → APRS RX (or `9` on the RSSI screen); background: `SK1+4`*
 
 A software AFSK 1200 demodulator runs on the FM RX audio the HR-C6000
@@ -589,8 +605,9 @@ unread messages.
   editor first, the top row types a new one, `*` changes the recipient.
   After sending the screen goes back to the messages (the new one on top)
   with a `Sending to …` notification. Sent messages are retried
-  every 30 s, 3 times at most. Your call is the radio name + the SSID of the
-  channel APRS configuration, TX goes to its QSY frequency when set.
+  every 30 s, 3 times at most. The radio uses the channel APRS profile or
+  falls back to a valid global profile. Your call is the radio name + that
+  profile's SSID. Messages and ACKs use its QSY frequency when set.
 
 The DTMF (Goertzel, twist / energy checks), CW (repeater IDs, with WPM and
 tone) and STQC selcall decoders have their own screen, *main menu → Decoders*.

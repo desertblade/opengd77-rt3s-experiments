@@ -1920,9 +1920,11 @@ void uiUtilityRenderHeader(bool isVFODualWatchScanning, bool isVFOSweepScanning,
 #if defined(PLATFORM_GD77S)
 	const bool aprsIsTXing = false;
 	const bool aprsIsTransmittingOnSameQRG = false;
+	const bool hasAprsConfig = (currentChannelData->aprsConfigIndex != 0);
 #else
 	bool aprsIsTXing = aprsBeaconingIsTransmitting();
 	bool aprsIsTransmittingOnSameQRG = (aprsIsTXing && (aprsBeaconingOnDifferentFrequency() == false));
+	bool hasAprsConfig = aprsBeaconingHasConfiguration();
 #endif
 
 #if ! defined(HAS_COLOURS) || defined(PLATFORM_MD9600)
@@ -2150,8 +2152,8 @@ void uiUtilityRenderHeader(bool isVFODualWatchScanning, bool isVFOSweepScanning,
 	}
 
 	// APRS flag
-	if ((isVFOSweepScanning == false) && (isVFODualWatchScanning == false)
-			&& (currentChannelData->aprsConfigIndex != 0))
+	if ((isVFOSweepScanning == false) && hasAprsConfig &&
+			((isVFODualWatchScanning == false) || aprsBeaconingUsesGlobalConfiguration()))
 	{
 		bool aprsSuspended = false;
 		themeItem_t fgItem, bgItem;
@@ -2684,7 +2686,11 @@ ANNOUNCE_STATIC void announceRadioMode(bool voicePromptWasPlaying)
 	}
 	voicePromptsAppendPrompt(((radioMode == RADIO_MODE_DIGITAL) ? PROMPT_DMR : PROMPT_FM));
 
+#if defined(PLATFORM_GD77S)
 	if ((radioMode == RADIO_MODE_ANALOG) && (currentChannelData->aprsConfigIndex != 0))
+#else
+	if (((radioMode == RADIO_MODE_ANALOG) || aprsBeaconingUsesGlobalConfiguration()) && aprsBeaconingHasConfiguration())
+#endif
 	{
 		voicePromptsAppendLanguageString(currentLanguage->APRS);
 	}
@@ -4156,7 +4162,7 @@ void resetOriginalSettingsData(void)
 
 	originalNonVolatileSettings.magicNumber = unsetValue;
 #if !defined(PLATFORM_GD77S)
-	memcpy(((uint32_t *)&aprsSettingsCopy.smart.slowRate), &unsetValue, sizeof(uint32_t));
+	memcpy(&aprsSettingsCopy.smart, &unsetValue, sizeof(unsetValue));
 #endif
 }
 

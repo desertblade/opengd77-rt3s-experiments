@@ -303,7 +303,7 @@ menuStatus_t uiVFOMode(uiEvent_t *ev, bool isFirstRun)
 
 #if ! defined(PLATFORM_GD77S)
 		// Don't go any further while APRS is beaconing
-		if (aprsBeaconingForcedManualBeaconingTriggered() && aprsBeaconingIsTransmitting())
+		if (aprsBeaconingIsTransmitting())
 		{
 			return menuVFOExitStatus;
 		}
@@ -4041,6 +4041,14 @@ bool uiVFOModeSweepScanning(bool includePaused)
 	return ((menuSystemGetCurrentMenuNumber() == UI_VFO_MODE) &&
 			uiDataGlobal.Scan.active &&
 			(includePaused ? ((uiDataGlobal.Scan.state == SCAN_STATE_SCANNING) || (uiDataGlobal.Scan.state == SCAN_STATE_PAUSED)) : (uiDataGlobal.Scan.state == SCAN_STATE_SCANNING)) &&
+			(screenOperationMode[nonVolatileSettings.currentVFONumber] == VFO_SCREEN_OPERATION_SWEEP));
+}
+
+// Unlike uiVFOModeSweepScanning(), also true while a menu is open over the
+// VFO screen and in every scan state.
+bool uiVFOModeSweepSessionIsActive(void)
+{
+	return (uiDataGlobal.Scan.active &&
 			(screenOperationMode[nonVolatileSettings.currentVFONumber] == VFO_SCREEN_OPERATION_SWEEP));
 }
 

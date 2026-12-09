@@ -47,7 +47,7 @@ Na radiu: najnowsze na górze, typ w kolorowym polu, wybrany wpis w całości z 
 
 ### SOS: `SK1 + 9` dwa razy
 
-Dwa naciśnięcia `SK1 + 9` w ciągu 3 s (albo akcja quickkey *SOS*) włączają alarm: migający pasek `EMERGENCY SOS` i beacony APRS z pozycją, symbolem alarmu i tekstem `EMERGENCY SOS` (3 razy co minutę, potem co 2 minuty). Nadawanie idzie przez konfigurację APRS kanału (na jej częstotliwość QSY, jeśli jest ustawiona); bez niej radio pokaże `SOS: no APRS config`. Wyłączenie: znowu dwa razy `SK1 + 9`.
+Dwa naciśnięcia `SK1 + 9` w ciągu 3 s (albo akcja quickkey *SOS*) włączają alarm: migający pasek `EMERGENCY SOS` i beacony APRS z pozycją, symbolem alarmu i tekstem `EMERGENCY SOS` (3 razy co minutę, potem co 2 minuty). SOS używa profilu APRS kanału lub VFO. Gdy tam nie ma poprawnego profilu, używa poprawnego profilu z *Opcje → APRS → Globalny*. Radio nadaje na częstotliwości QSY używanego profilu, jeśli jest ustawiona. Gdy żaden profil nie jest dostępny, radio pokazuje `SOS: no APRS config`. Alarm wyłączasz ponownym dwukrotnym naciśnięciem `SK1 + 9`.
 
 ### Zrzuty ekranu
 
@@ -193,18 +193,18 @@ Klawisz `#` przełącza widoki: **ramki → stacje → radar → wiadomości →
 * **Ramki** (`APRS frames`): ostatnie ramki, `*` otwiera widok surowy wybranej ramki: pełna linia TNC2 (`NADAWCA>CEL,ŚCIEŻKA*:treść`) i zrzut hex bajtów.
 * **Stacje** (`APRS stations`): ostatnio słyszane stacje i obiekty, najnowsza na górze: znak, odległość, azymut, wiek. W dolnej linii prędkość, kurs i liczba odebranych ramek wybranej stacji.
 * **Radar** (`APRS radar`): północ u góry, Ty w środku, stacje jako kropki, wybrana w kółku. Po prawej znak, odległość, azymut, wiek i prędkość, na dole zasięg radaru (`R 10km`), dobierany sam do najdalszej stacji. Waypoint z menu GPS jest kwadracikiem.
-* **Wiadomości** (`APRS messages`): wiadomości APRS do Ciebie (`<`), biuletyny (`B`) i wysłane przez Ciebie (`>`), ze statusem `...` (czeka na ACK, z numerem próby), `ACK`, `REJ`, `FAIL` (brak ACK po 3 próbach) albo `noTX` (brak konfiguracji APRS na kanale). Liczba nieprzeczytanych to `M2` w linii statusu.
+* **Wiadomości** (`APRS messages`): wiadomości APRS do Ciebie (`<`), biuletyny (`B`) i wysłane przez Ciebie (`>`), ze statusem `...` (czeka na ACK, z numerem próby), `ACK`, `REJ`, `FAIL` (brak ACK po 3 próbach) albo `noTX` (wiadomość nie została nadana). Liczba nieprzeczytanych to `M2` w linii statusu.
 * **DTMF** (`DTMF decoder`): odebrane cyfry DTMF dużą czcionką; przerwa ponad 1,5 s rozdziela sekwencje spacją.
 * **CW** (`CW decoder`): dekodowany Morse (np. znaki przemienników) z prędkością w WPM i częstotliwością tonu; `#` w dolnej linii, gdy ton jest kluczowany.
 
 #### Wiadomości APRS
 
 * Wiadomość do Ciebie: powiadomienie `NADAWCA:treść` z dźwiękiem, radio samo odsyła ACK (ok. 2 s po odebraniu, gdy kanał jest wolny).
-* Twój znak to nazwa radia (callsign z ustawień) i SSID z konfiguracji APRS kanału/VFO. Bez konfiguracji APRS na kanale radio tylko odbiera, bez ACK (podpowiedź widać w pustym widoku wiadomości).
+* Twój znak to nazwa radia (callsign z ustawień) i SSID używanego profilu APRS. Wiadomości i ACK korzystają z profilu kanału lub VFO. Gdy tam nie ma poprawnego profilu, radio używa poprawnego profilu z *Opcje → APRS → Globalny*. Bez dostępnego profilu radio tylko odbiera.
 * **Odpowiedź:** w widoku wiadomości wybierz wiadomość i naciśnij `GREEN`. **Nowa wiadomość:** to samo w widoku stacji lub radaru na wybranej stacji, albo **`1`** w dowolnym widoku: wpisujesz znak adresata z klawiatury (np. `SP5ABC-9`), `GREEN` zatwierdza.
 * Na liście (`APRS message`, u góry `TO znak`) pierwszy wiersz to **`> Type a message...`**: `GREEN` otwiera edytor, wpisujesz własny tekst (do 67 znaków) i `GREEN` wysyła. Niżej 12 gotowych tekstów (domyślnie `QSL`, `OK`, `73`, `Roger`, `Thanks!`, `Yes`, `No`, `Call me`, `QRV?`, `QRX 5 min`, `On my way`, `QRT`; można je zmienić w *Opcje → APRS → Odpowiedzi*): `GREEN` wysyła wybrany. `*` na liście zmienia adresata, `RED` wraca.
 * Wysłanie złej treści (pusty tekst, sam odstęp) albo złego znaku daje sygnał błędu i edytor zostaje otwarty.
-* Wysłana wiadomość jest powtarzana co 30 s, maksymalnie 3 razy, aż przyjdzie ACK. Nadawanie idzie na częstotliwość QSY z konfiguracji APRS, jeśli jest ustawiona, inaczej na bieżącym kanale (tylko FM).
+* Wysłana wiadomość jest powtarzana co 30 s, maksymalnie 3 razy, aż przyjdzie ACK. Radio nadaje na częstotliwości QSY używanego profilu, jeśli jest ustawiona. Bez QSY nadaje na bieżącym kanale w FM.
 
 Pozycje są odczytywane z ramek zwykłych, skompresowanych, Mic-E (popularne w radiach mobilnych), obiektów i itemów. Twoja pozycja to fix GPS, a bez fixa lokalizacja z ustawień radia.
 
@@ -223,12 +223,16 @@ Klawisze w monitorze:
 
 ### Teksty APRS z radia: Opcje → APRS
 
-Na końcu listy *Opcje → APRS* są dwie pozycje, otwierane `GREEN` albo `►`:
+W *Opcje → APRS → Globalny* (`Global` w menu angielskim) wybierasz jeden z pierwszych ośmiu profili APRS z codepluga. Profil globalny wymaga poprawnej częstotliwości QSY. Po wyłączeniu tej opcji beacony korzystają z profilu przypisanego do bieżącego kanału lub VFO.
 
-* **Komentarz** (`Komentarz:tekst`): komentarz wysyłany z każdym beaconem pozycji. To pole konfiguracji APRS przypisanej do bieżącego kanału/VFO w codeplugu (do 23 znaków); zapis z radia trafia do codeplugu, więc CPS po odczycie radia pokaże ten sam tekst. Zmiana dotyczy wszystkich kanałów z tą samą konfiguracją APRS. Pusty tekst = beacon bez komentarza. `N/A` oznacza kanał bez konfiguracji APRS (edycja niemożliwa, sygnał błędu).
+Opcje APRS odrzucają zapis trybu `PTT` z wybranym profilem globalnym. Automatyczny beacon globalny czeka, gdy radio odbiera FM lub DMR albo skan zatrzymał się na sygnale. Stale otwarta blokada szumów utrzymuje stan zajętości kanału. Ręczne wywołanie beaconu od razu sprawdza zajętość częstotliwości APRS.
+
+Pozycje **Komentarz** i **Odpowiedzi** otwierasz klawiszem `GREEN` albo `►`.
+
+* **Komentarz** (`Komentarz:tekst`): tekst beaconu pozycji (do 23 znaków) w aktywnym profilu APRS. Jeśli zmieniasz wybór w pozycji `Globalny`, zatwierdź go przed edycją komentarza. Zapis z radia trafia do codepluga, więc CPS po odczycie radia pokaże ten sam tekst. Pusty tekst daje beacon bez komentarza. `N/A` oznacza, że profilu nie da się odczytać ani edytować.
 * **Odpowiedzi** (`Odpowiedzi:12`): 12 gotowych tekstów wiadomości dla ekranu APRS RX. `▲`/`▼` wybór, `GREEN` (albo `►`) edycja, `0` przywraca tekst domyślny, `RED` (albo `◄`) powrót. Numer na niebieskim polu = tekst zmieniony, na szarym = domyślny; w pasku tytułu pozycja (np. `3/12`). Zapisane w pamięci flash radia (przetrwają wyłączenie, nie są częścią codeplugu). Zapisanie pustego tekstu też przywraca domyślny.
 
-Komentarz i odpowiedzi zapisują się od razu po `GREEN` w edytorze — `RED` w *Opcje → APRS* tego nie cofa — a komentarz obowiązuje na wszystkich kanałach z tą samą konfiguracją APRS.
+Komentarz i odpowiedzi zapisują się od razu po `GREEN` w edytorze. Wyjście z *Opcje → APRS* przez `RED` zachowuje te zmiany. Komentarz obowiązuje wszędzie tam, gdzie beacon używa tego profilu.
 
 **Edytor tekstu** (ten sam dla komentarza, odpowiedzi, nowej wiadomości i znaku adresata) używa wpisywania jak przy nazwie kontaktu: kolejne naciśnięcia klawisza cyfry przełączają znaki (`2` → `a b c 2 A B C`, `1` → `1 . ! , @ - : ? ( ) / [ ] # < > = * + $ % ' & _ ^ }`, `0` → `0` i spacja, `*` → `*`); wybrany znak jest podświetlony, przyjmuje się po chwili albo po naciśnięciu innego klawisza. Znaki `|`, `~` i `{` są pomijane (zarezerwowane w APRS). Wpisywanie wstawia znak w miejscu kursora.
 

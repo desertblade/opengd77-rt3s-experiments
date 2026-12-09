@@ -277,7 +277,7 @@ menuStatus_t uiChannelMode(uiEvent_t *ev, bool isFirstRun)
 		uiChannelModeHeartBeatActivityForGD77S(ev);
 #else
 		// Don't go any further while APRS is beaconing
-		if (aprsBeaconingForcedManualBeaconingTriggered() && aprsBeaconingIsTransmitting())
+		if (aprsBeaconingIsTransmitting())
 		{
 			return menuChannelExitStatus;
 		}
