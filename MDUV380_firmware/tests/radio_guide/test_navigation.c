@@ -84,6 +84,19 @@ static void test_initial_context_and_parent_return(void)
 	assert(state.parentMenu == TEST_MENU_MAIN);
 }
 
+static void test_green_footer_action_tracks_screen(void)
+{
+	radioGuideNavigationState_t state;
+	radioGuideNavigationInitialize(&state, TEST_MENU_MAIN, false,
+			TEST_MENU_CHANNEL, TEST_MENU_VFO);
+	assert(radioGuideNavigationGreenAction(&state) == RADIO_GUIDE_GREEN_ACTION_OPEN);
+
+	assert(press(&state, TEST_KEY_GREEN) == RADIO_GUIDE_NAVIGATION_REDRAW);
+	assert(radioGuideNavigationGreenAction(&state) == RADIO_GUIDE_GREEN_ACTION_INDEX);
+	assert(press(&state, TEST_KEY_GREEN) == RADIO_GUIDE_NAVIGATION_REDRAW);
+	assert(radioGuideNavigationGreenAction(&state) == RADIO_GUIDE_GREEN_ACTION_OPEN);
+}
+
 static void test_shortcuts_wrap_and_numeric_topics(void)
 {
 	radioGuideNavigationState_t state;
@@ -211,6 +224,7 @@ static void test_quickkey_guide_is_read_only(void)
 int main(void)
 {
 	test_initial_context_and_parent_return();
+	test_green_footer_action_tracks_screen();
 	test_shortcuts_wrap_and_numeric_topics();
 	test_green_short_and_long_scan_events();
 	test_scan_cleanup_and_ptt_while_guide_is_open();

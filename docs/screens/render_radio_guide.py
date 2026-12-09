@@ -454,6 +454,7 @@ def parse_languages(layout, guide, pages):
     footer_lines = (
         b"UP/DN/KNOB:" + guide["GUIDE_MOVE"] + b" 1-0:" + guide["GUIDE_OPEN"],
         b"UP/DN/KNOB:" + guide["PAGE_NAVIGATION"],
+        b"GREEN:" + guide["GUIDE_OPEN"] + b" RED:" + guide["EXIT"],
         b"GREEN:" + guide["GUIDE_INDEX"] + b" RED:" + guide["EXIT"],
     )
     if any((len(line) > footer_capacity) or (len(line) >= 40) for line in footer_lines):
@@ -664,7 +665,8 @@ def render_page(page, guide, layout, theme_name):
                         " 1-0:" + guide["GUIDE_OPEN"].decode("latin-1"))
     else:
         footer_first = "UP/DN/KNOB:" + guide["PAGE_NAVIGATION"].decode("latin-1")
-    footer_second = ("GREEN:" + guide["GUIDE_INDEX"].decode("latin-1") +
+    green_action = "GUIDE_OPEN" if page.get("is_index") else "GUIDE_INDEX"
+    footer_second = ("GREEN:" + guide[green_action].decode("latin-1") +
                      " RED:" + guide["EXIT"].decode("latin-1"))
     screen.text(layout["footer_x"], footer_y + layout["footer_first_offset"],
                 footer_first, 1, palette["barFg"])

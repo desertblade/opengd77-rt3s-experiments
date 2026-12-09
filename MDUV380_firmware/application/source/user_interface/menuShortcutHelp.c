@@ -684,6 +684,9 @@ static void radioGuideDraw(void)
 	int16_t footerY = (DISPLAY_SIZE_Y - HELP_FOOTER_H);
 	char footerFirstLine[40];
 	char footerSecondLine[40];
+	radioGuideGreenAction_t greenAction = radioGuideNavigationGreenAction(&guideNavigation);
+	radioGuideTextIndex_t greenText = (greenAction == RADIO_GUIDE_GREEN_ACTION_OPEN) ?
+			RADIO_GUIDE_TEXT_GUIDE_OPEN : RADIO_GUIDE_TEXT_GUIDE_INDEX;
 	if (guideNavigation.showingIndex)
 	{
 		snprintf(footerFirstLine, sizeof(footerFirstLine), "UP/DN/KNOB:%s 1-0:%s",
@@ -696,7 +699,7 @@ static void radioGuideDraw(void)
 				radioGuideText[RADIO_GUIDE_TEXT_PAGE_NAVIGATION]);
 	}
 	snprintf(footerSecondLine, sizeof(footerSecondLine), "GREEN:%s RED:%s",
-			radioGuideText[RADIO_GUIDE_TEXT_GUIDE_INDEX],
+			radioGuideText[greenText],
 			radioGuideText[RADIO_GUIDE_TEXT_EXIT]);
 	radioGuideApplyTheme(THEME_ITEM_BG_HEADER_TEXT, THEME_ITEM_BG, nightThemeItems);
 	displayFillRect(0, footerY, DISPLAY_SIZE_X, HELP_FOOTER_H, false);

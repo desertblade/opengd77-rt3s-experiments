@@ -57,6 +57,12 @@ typedef enum
 
 typedef enum
 {
+	RADIO_GUIDE_GREEN_ACTION_OPEN = 0,
+	RADIO_GUIDE_GREEN_ACTION_INDEX
+} radioGuideGreenAction_t;
+
+typedef enum
+{
 	RADIO_GUIDE_SCAN_GREEN_NONE = 0,
 	RADIO_GUIDE_SCAN_GREEN_DEFER,
 	RADIO_GUIDE_SCAN_GREEN_STOP,
@@ -75,6 +81,7 @@ void radioGuideNavigationInitialize(radioGuideNavigationState_t *state,
 		int parentMenu, bool openedFromVFOScan, int channelMenu, int vfoMenu);
 radioGuideNavigationAction_t radioGuideNavigationHandleKey(radioGuideNavigationState_t *state,
 		const radioGuideKeyMap_t *keyMap, int key, uint8_t event);
+radioGuideGreenAction_t radioGuideNavigationGreenAction(const radioGuideNavigationState_t *state);
 radioGuideScanGreenAction_t radioGuideScanHandleGreen(bool *greenPending,
 		bool scanActive, uint8_t event, uint8_t eventUp, uint8_t eventLong,
 		uint8_t eventDown, uint8_t eventPress);

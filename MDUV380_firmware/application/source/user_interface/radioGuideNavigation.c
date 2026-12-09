@@ -87,6 +87,11 @@ radioGuideNavigationAction_t radioGuideNavigationHandleKey(radioGuideNavigationS
 	return RADIO_GUIDE_NAVIGATION_NONE;
 }
 
+radioGuideGreenAction_t radioGuideNavigationGreenAction(const radioGuideNavigationState_t *state)
+{
+	return state->showingIndex ? RADIO_GUIDE_GREEN_ACTION_OPEN : RADIO_GUIDE_GREEN_ACTION_INDEX;
+}
+
 radioGuideScanGreenAction_t radioGuideScanHandleGreen(bool *greenPending,
 		bool scanActive, uint8_t event, uint8_t eventUp, uint8_t eventLong,
 		uint8_t eventDown, uint8_t eventPress)
