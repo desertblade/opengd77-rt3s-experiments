@@ -109,7 +109,7 @@ arrow actions.
 | DN while moving | Reverse scan direction |
 | DN while paused | Stop scanning; it does not reverse |
 | * while fully paused | Add the active channel to the temporary nuisance list and resume |
-| Any key | Stop scanning; the first press is consumed |
+| Any other key | Stop scanning; the first press is consumed |
 | SK2+UP/DN | Stop instead of running the arrow-key scan action |
 | SK2 alone | Keep scanning and allow the backlight |
 | SK1 while fully paused | Show channel settings while held |
@@ -158,7 +158,7 @@ destination filtering is enabled; **None** accepts any destination.
 | UP or clockwise KNOB | Step one frequency in the scan direction and continue/resume |
 | DN | Reverse direction, including while paused |
 | * while fully paused | Add the active frequency to the temporary nuisance list and resume |
-| Any key | Stop the active scan; the first press is consumed |
+| Any other key | Stop the active scan; the first press is consumed |
 | LONG DN when stopped | Exit setup and return to normal VFO mode |
 | LONG RED when stopped | Switch VFO A/B and leave the scan screen |
 
