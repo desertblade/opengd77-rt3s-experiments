@@ -446,13 +446,21 @@ opens topic 11 (Quickkeys). On a topic page, UP/DN or the
 rotary knob moves between topics, GREEN returns to the index with the selected
 topic preserved, and RED returns to the original parent menu.
 
-From an idle Channel screen, or from VFO with no frequency entry active, hold
-GREEN to open the matching topic directly. Numeric channel and frequency entry
-are not interrupted. LONG GREEN also opens the Channel page during Channel Scan.
-During an active VFO frequency scan, short GREEN stops scanning; LONG GREEN
-stops scanning and opens the VFO Scan page. Closing the guide returns to the
-stopped scan-setup screen. Dual Watch and Band Scope keep their existing key
-handling; stop either operation first, then open the guide through Options.
+LONG GREEN opens a context-sensitive guide page:
+
+| Operating state | LONG GREEN behavior |
+|---|---|
+| Channel idle | Open the Channel guide |
+| Channel scanning | Stop scanning and open the Channel Scan guide |
+| VFO idle, no frequency entry active | Open the VFO guide |
+| VFO scan setup | Open the VFO Scan guide |
+| VFO scanning | Stop scanning and open the VFO Scan guide |
+| Dual Watch | Stop Dual Watch and open its guide |
+| Band Scope | Stop the sweep and open its guide |
+
+Numeric channel and frequency entry are not interrupted. Short GREEN stops an
+active Channel or VFO scan. Exiting the guide returns to the stopped operating
+screen or scan setup.
 
 | Options entry | Topic index |
 |---|---|

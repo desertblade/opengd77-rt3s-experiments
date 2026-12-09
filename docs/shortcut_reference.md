@@ -88,7 +88,7 @@ selection shortcut.
 | MENU + # | toggle PTT lock from the main menu |
 | SK2+* on the lock screen | unlock the keypad and PTT locks |
 | RED | switch between Channel and VFO when idle |
-| LONG GREEN | open the guide from idle Channel or VFO |
+| LONG GREEN | open the context-specific guide page; see the state table below |
 
 SK2+* has two state-dependent actions: it switches FM/DMR on an unlocked,
 normal Channel or VFO screen, and it unlocks the keypad and PTT locks
@@ -100,6 +100,21 @@ normal operation, `*` in DMR changes the timeslot and sets a manual override;
 LONG `*` clears that override. Scanning takes priority over the normal star and
 arrow actions.
 
+LONG GREEN opens the Radio Guide page for the current operating context:
+
+| Operating state | LONG GREEN behavior |
+|---|---|
+| Channel idle | Open the Channel guide |
+| Channel scanning | Stop scanning and open the Channel Scan guide |
+| VFO idle, no frequency entry active | Open the VFO guide |
+| VFO scan setup | Open the VFO Scan guide |
+| VFO scanning | Stop scanning and open the VFO Scan guide |
+| Dual Watch | Stop Dual Watch and open its guide |
+| Band Scope | Stop the sweep and open its guide |
+
+Short GREEN stops an active Channel or VFO scan. Numeric channel and frequency
+entry are not interrupted by LONG GREEN.
+
 ## Channel Scan
 
 | Key | Action |
@@ -109,7 +124,7 @@ arrow actions.
 | DN while moving | Reverse scan direction |
 | DN while paused | Stop scanning; it does not reverse |
 | * while fully paused | Add the active channel to the temporary nuisance list and resume |
-| Any other key | Stop scanning; the first press is consumed |
+| OTHER KEY | Stop scanning; the first press is consumed |
 | SK2+UP/DN | Stop instead of running the arrow-key scan action |
 | SK2 alone | Keep scanning and allow the backlight |
 | SK1 while fully paused | Show channel settings while held |
@@ -158,7 +173,7 @@ destination filtering is enabled; **None** accepts any destination.
 | UP or clockwise KNOB | Step one frequency in the scan direction and continue/resume |
 | DN | Reverse direction, including while paused |
 | * while fully paused | Add the active frequency to the temporary nuisance list and resume |
-| Any other key | Stop the active scan; the first press is consumed |
+| OTHER KEY | Stop the active scan; the first press is consumed |
 | LONG DN when stopped | Exit setup and return to normal VFO mode |
 | LONG RED when stopped | Switch VFO A/B and leave the scan screen |
 
