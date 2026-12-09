@@ -139,36 +139,36 @@ static void test_shortcuts_wrap_and_numeric_topics(void)
 	assert(press(&state, TEST_KEY_GREEN) == RADIO_GUIDE_NAVIGATION_REDRAW);
 	assert(state.showingIndex);
 	assert(press(&state, '0') == RADIO_GUIDE_NAVIGATION_REDRAW);
-	assert(state.pageIndex == RADIO_GUIDE_PAGE_APRS);
+	assert(state.pageIndex == RADIO_GUIDE_PAGE_BAND_SCOPE);
 	assert(!state.showingIndex);
 
 	assert(press(&state, TEST_KEY_FRONT_DOWN) == RADIO_GUIDE_NAVIGATION_REDRAW);
-	assert(state.pageIndex == RADIO_GUIDE_PAGE_QUICKKEYS);
+	assert(state.pageIndex == RADIO_GUIDE_PAGE_APRS);
 	assert(press(&state, TEST_KEY_ROTARY_INC) == RADIO_GUIDE_NAVIGATION_REDRAW);
 	assert(state.pageIndex == RADIO_GUIDE_PAGE_CHANNEL);
 	assert(press(&state, TEST_KEY_FRONT_UP) == RADIO_GUIDE_NAVIGATION_REDRAW);
-	assert(state.pageIndex == RADIO_GUIDE_PAGE_QUICKKEYS);
+	assert(state.pageIndex == RADIO_GUIDE_PAGE_APRS);
 	assert(press(&state, TEST_KEY_ROTARY_DEC) == RADIO_GUIDE_NAVIGATION_REDRAW);
-	assert(state.pageIndex == RADIO_GUIDE_PAGE_APRS);
+	assert(state.pageIndex == RADIO_GUIDE_PAGE_BAND_SCOPE);
 	assert(press(&state, TEST_KEY_UP) == RADIO_GUIDE_NAVIGATION_REDRAW);
-	assert(state.pageIndex == RADIO_GUIDE_PAGE_SIDE_KEYS);
+	assert(state.pageIndex == RADIO_GUIDE_PAGE_DUAL_WATCH);
 	assert(press(&state, TEST_KEY_DOWN) == RADIO_GUIDE_NAVIGATION_REDRAW);
-	assert(state.pageIndex == RADIO_GUIDE_PAGE_APRS);
+	assert(state.pageIndex == RADIO_GUIDE_PAGE_BAND_SCOPE);
 
 	state.pageIndex = RADIO_GUIDE_PAGE_CHANNEL;
 	assert(press(&state, TEST_KEY_LEFT) == RADIO_GUIDE_NAVIGATION_REDRAW);
-	assert(state.pageIndex == RADIO_GUIDE_PAGE_QUICKKEYS);
+	assert(state.pageIndex == RADIO_GUIDE_PAGE_APRS);
 	assert(press(&state, TEST_KEY_RIGHT) == RADIO_GUIDE_NAVIGATION_REDRAW);
 	assert(state.pageIndex == RADIO_GUIDE_PAGE_CHANNEL);
 
 	assert(press(&state, TEST_KEY_GREEN) == RADIO_GUIDE_NAVIGATION_REDRAW);
 	assert(state.showingIndex);
 	assert(press(&state, '9') == RADIO_GUIDE_NAVIGATION_REDRAW);
-	assert(state.pageIndex == RADIO_GUIDE_PAGE_SIDE_KEYS);
+	assert(state.pageIndex == RADIO_GUIDE_PAGE_DUAL_WATCH);
 	assert(!state.showingIndex);
 }
 
-static void test_long_1_opens_quickkeys(void)
+static void test_long_1_opens_aprs(void)
 {
 	radioGuideNavigationState_t state;
 	radioGuideNavigationInitialize(&state, TEST_MENU_MAIN, RADIO_GUIDE_CONTEXT_AUTOMATIC,
@@ -176,7 +176,7 @@ static void test_long_1_opens_quickkeys(void)
 
 	assert(radioGuideNavigationHandleKey(&state, &keys, '1', TEST_EVENT_DOWN | TEST_EVENT_LONG) ==
 			RADIO_GUIDE_NAVIGATION_REDRAW);
-	assert(state.pageIndex == RADIO_GUIDE_PAGE_QUICKKEYS);
+	assert(state.pageIndex == RADIO_GUIDE_PAGE_APRS);
 	assert(!state.showingIndex);
 
 	radioGuideNavigationInitialize(&state, TEST_MENU_MAIN, RADIO_GUIDE_CONTEXT_AUTOMATIC,
@@ -305,7 +305,7 @@ int main(void)
 	test_initial_context_and_parent_return();
 	test_green_footer_action_tracks_screen();
 	test_shortcuts_wrap_and_numeric_topics();
-	test_long_1_opens_quickkeys();
+	test_long_1_opens_aprs();
 	test_green_short_and_long_scan_events();
 	test_pending_green_survives_automatic_scan_stop();
 	test_scan_cleanup_and_ptt_while_guide_is_open();

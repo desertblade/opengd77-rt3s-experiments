@@ -394,15 +394,15 @@ static const guidePage_t guidePages[] =
 {
 	{ RADIO_GUIDE_TEXT_CHANNEL_TITLE, channelShortcuts, ARRAY_COUNT(channelShortcuts), false },
 	{ RADIO_GUIDE_TEXT_VFO_TITLE, vfoShortcuts, ARRAY_COUNT(vfoShortcuts), false },
+	{ RADIO_GUIDE_TEXT_DMR_TITLE, dmrGuide, ARRAY_COUNT(dmrGuide), false },
 	{ RADIO_GUIDE_TEXT_MODES_LOCKS_TITLE, modesLocksGuide, ARRAY_COUNT(modesLocksGuide), false },
+	{ RADIO_GUIDE_TEXT_SIDE_KEYS_TITLE, sideKeyGuide, ARRAY_COUNT(sideKeyGuide), false },
+	{ RADIO_GUIDE_TEXT_QUICKKEYS_TITLE, NULL, 12, true },
 	{ RADIO_GUIDE_TEXT_CHANNEL_SCAN_TITLE, channelScanGuide, ARRAY_COUNT(channelScanGuide), false },
 	{ RADIO_GUIDE_TEXT_VFO_SCAN_TITLE, vfoScanGuide, ARRAY_COUNT(vfoScanGuide), false },
 	{ RADIO_GUIDE_TEXT_DUAL_WATCH_TITLE, dualWatchGuide, ARRAY_COUNT(dualWatchGuide), false },
 	{ RADIO_GUIDE_TEXT_BAND_SCOPE_TITLE, bandScopeGuide, ARRAY_COUNT(bandScopeGuide), false },
-	{ RADIO_GUIDE_TEXT_DMR_TITLE, dmrGuide, ARRAY_COUNT(dmrGuide), false },
-	{ RADIO_GUIDE_TEXT_SIDE_KEYS_TITLE, sideKeyGuide, ARRAY_COUNT(sideKeyGuide), false },
-	{ RADIO_GUIDE_TEXT_APRS_TITLE, aprsGuide, ARRAY_COUNT(aprsGuide), false },
-	{ RADIO_GUIDE_TEXT_QUICKKEYS_TITLE, NULL, 12, true }
+	{ RADIO_GUIDE_TEXT_APRS_TITLE, aprsGuide, ARRAY_COUNT(aprsGuide), false }
 };
 
 _Static_assert(ARRAY_COUNT(guidePages) == RADIO_GUIDE_PAGE_COUNT, "guide page indexes must match guidePages");
@@ -633,7 +633,7 @@ static void radioGuideDraw(void)
 			radioGuideApplyTheme(THEME_ITEM_FG_DEFAULT, THEME_ITEM_BG, nightThemeItems);
 			displayPrintCore(HELP_INDEX_NUMBER_X, y, number, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
 			char topicTitle[HELP_INDEX_TITLE_BUFFER_SIZE];
-			if (row == RADIO_GUIDE_PAGE_QUICKKEYS)
+			if (row == RADIO_GUIDE_PAGE_APRS)
 			{
 				snprintf(topicTitle, sizeof(topicTitle), "%s (LONG 1)",
 						radioGuideText[guidePages[row].title]);

@@ -116,7 +116,7 @@ Short GREEN stops an active Channel or VFO scan. Numeric channel and frequency
 entry are not interrupted by LONG GREEN.
 
 On the topic index, keys **1–9** open topics 1–9 and **0** opens topic 10.
-**LONG 1** opens topic 11, Quickkeys; a short **1** still opens topic 1.
+**LONG 1** opens topic 11, APRS; a short **1** still opens topic 1.
 
 ## Channel Scan
 

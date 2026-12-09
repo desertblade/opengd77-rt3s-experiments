@@ -336,8 +336,8 @@ def output_name(title_id):
 def read_pages(source):
     page_enum = parse_enum_names(read_text(NAVIGATION_HEADER), r"typedef enum",
                                  "radioGuidePage_t;", "RADIO_GUIDE_PAGE_")
-    expected_order = ["CHANNEL", "VFO", "MODES_LOCKS", "CHANNEL_SCAN", "VFO_SCAN",
-                      "DUAL_WATCH", "BAND_SCOPE", "DMR", "SIDE_KEYS", "APRS", "QUICKKEYS"]
+    expected_order = ["CHANNEL", "VFO", "DMR", "MODES_LOCKS", "SIDE_KEYS", "QUICKKEYS",
+                      "CHANNEL_SCAN", "VFO_SCAN", "DUAL_WATCH", "BAND_SCOPE", "APRS"]
     if page_enum != expected_order:
         raise RuntimeError(f"Radio Guide page order mismatch: found {page_enum}")
     key_enum = parse_enum_names(source, r"typedef enum", r"guideKey_t;", "GUIDE_KEY_")
@@ -443,7 +443,7 @@ def build_topic_index(pages, layout):
     rows = []
     for index, page in enumerate(pages):
         full_title = page["title"] + (
-            " (LONG 1)" if page["title_id"] == "QUICKKEYS_TITLE" else "")
+            " (LONG 1)" if page["title_id"] == "APRS_TITLE" else "")
         title_bytes = full_title.encode("latin-1")
         firmware_title = title_bytes[:layout["index_title_buffer_size"] - 1]
         if firmware_title != title_bytes:

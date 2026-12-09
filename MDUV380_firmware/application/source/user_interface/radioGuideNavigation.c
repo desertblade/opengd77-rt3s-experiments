@@ -67,7 +67,7 @@ radioGuideNavigationAction_t radioGuideNavigationHandleKey(radioGuideNavigationS
 {
 	if (state->showingIndex && (key == keyMap->digit1) && ((event & keyMap->eventLong) != 0U))
 	{
-		state->pageIndex = RADIO_GUIDE_PAGE_QUICKKEYS;
+		state->pageIndex = RADIO_GUIDE_PAGE_APRS;
 		state->showingIndex = false;
 		return RADIO_GUIDE_NAVIGATION_REDRAW;
 	}

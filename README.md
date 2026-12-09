@@ -442,7 +442,7 @@ page lists the current SK2+digit assignments.
 **Options → Radio guide** opens the topic index with Modes & Locks selected.
 UP/DN or the rotary knob moves the selection; GREEN opens it; RED returns to
 Options. Keys **1–9** open topics 1–9, **0** opens topic 10, and **LONG 1**
-opens topic 11 (Quickkeys). On a topic page, UP/DN or the
+opens topic 11 (APRS). On a topic page, UP/DN or the
 rotary knob moves between topics, GREEN returns to the index with the selected
 topic preserved, and RED returns to the original parent menu.
 
