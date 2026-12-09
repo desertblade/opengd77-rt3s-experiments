@@ -140,6 +140,7 @@ static const char radioGuideText[RADIO_GUIDE_TEXT_COUNT][LANGUAGE_TEXTS_LENGTH] 
 #define HELP_INDEX_CURSOR_X 3
 #define HELP_INDEX_NUMBER_X 13
 #define HELP_INDEX_TITLE_X  28
+#define HELP_INDEX_TITLE_BUFFER_SIZE (((DISPLAY_SIZE_X - HELP_INDEX_TITLE_X) / HELP_FONT_1_WIDTH) + 1U)
 #define HELP_QUICKKEY_TEXT_X 48
 #define HELP_QUICKKEY_DESCRIPTION_BUFFER_SIZE 64
 #define HELP_FONT_1_WIDTH 6
@@ -638,7 +639,7 @@ static void radioGuideDraw(void)
 
 			radioGuideApplyTheme(THEME_ITEM_FG_DEFAULT, THEME_ITEM_BG, nightThemeItems);
 			displayPrintCore(HELP_INDEX_NUMBER_X, y, number, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
-			char topicTitle[LANGUAGE_TEXTS_LENGTH];
+			char topicTitle[HELP_INDEX_TITLE_BUFFER_SIZE];
 			if (row == RADIO_GUIDE_PAGE_QUICKKEYS)
 			{
 				snprintf(topicTitle, sizeof(topicTitle), "%s (LONG 0)",

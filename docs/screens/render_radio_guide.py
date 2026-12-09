@@ -65,10 +65,11 @@ def read_text(path, encoding="utf-8"):
 
 def define_value(text, name, aliases=None):
     aliases = aliases or {}
-    matches = re.findall(r"^\s*#define\s+" + re.escape(name) + r"\s+([^\s/]+)",
+    matches = re.findall(r"^\s*#define\s+" + re.escape(name) + r"\s+([^\n]+)",
                          text, re.M)
     values = []
-    for expression in matches:
+    for raw_expression in matches:
+        expression = raw_expression.split("//", 1)[0].strip()
         if expression.isdigit():
             values.append(int(expression))
         elif expression in aliases:
@@ -77,11 +78,47 @@ def define_value(text, name, aliases=None):
             subtract = re.fullmatch(r"\(?\s*(\d+)\s*-\s*DISPLAY_Y_OFFSET\s*\)?", expression)
             if subtract:
                 values.append(int(subtract.group(1)))
+            else:
+                try:
+                    values.append(evaluate_integer_expression(expression, aliases))
+                except (SyntaxError, ValueError):
+                    pass
     if not values:
         raise RuntimeError(f"cannot parse integer #define {name}")
     if len(set(values)) != 1:
         raise RuntimeError(f"conflicting values for #define {name}: {values}")
     return values[-1]
+
+
+def evaluate_integer_expression(expression, aliases):
+    expression = re.sub(r"\b(\d+)[uUlL]+\b", r"\1", expression)
+    tree = ast.parse(expression, mode="eval")
+
+    def visit(node):
+        if isinstance(node, ast.Constant) and isinstance(node.value, int):
+            return node.value
+        if isinstance(node, ast.Name) and node.id in aliases:
+            return aliases[node.id]
+        if isinstance(node, ast.BinOp):
+            left = visit(node.left)
+            right = visit(node.right)
+            if isinstance(node.op, ast.Add):
+                return left + right
+            if isinstance(node.op, ast.Sub):
+                return left - right
+            if isinstance(node.op, ast.Mult):
+                return left * right
+            if isinstance(node.op, (ast.Div, ast.FloorDiv)):
+                return left // right
+        if isinstance(node, ast.UnaryOp):
+            value = visit(node.operand)
+            if isinstance(node.op, ast.UAdd):
+                return value
+            if isinstance(node.op, ast.USub):
+                return -value
+        raise ValueError(f"unsupported integer expression: {expression}")
+
+    return visit(tree.body)
 
 
 def read_layout(source):
@@ -118,6 +155,15 @@ def read_layout(source):
         "quickkey_buffer_size": define_value(source, "HELP_QUICKKEY_DESCRIPTION_BUFFER_SIZE"),
         "language_text_size": define_value(language_header, "LANGUAGE_TEXTS_LENGTH"),
     }
+    layout["index_title_buffer_size"] = define_value(
+        source, "HELP_INDEX_TITLE_BUFFER_SIZE",
+        {"DISPLAY_SIZE_X": layout["width"],
+         "HELP_INDEX_TITLE_X": layout["index_title_x"],
+         "HELP_FONT_1_WIDTH": define_value(source, "HELP_FONT_1_WIDTH")})
+    expected_index_title_buffer_size = (
+        (layout["width"] - layout["index_title_x"]) // layout["font_width"] + 1)
+    if layout["index_title_buffer_size"] != expected_index_title_buffer_size:
+        raise RuntimeError("topic-title buffer does not match the available index-column width")
     layout["body_y"] = layout["header_height"] + 1
     layout["footer_y"] = layout["height"] - layout["footer_height"]
     layout["max_rows"] = (layout["footer_y"] - layout["body_y"]) // layout["row_height"]
@@ -384,16 +430,22 @@ def read_pages(source):
     return pages, guide
 
 
-def build_topic_index(pages):
+def build_topic_index(pages, layout):
     default = "MODES_LOCKS"
     page_names = parse_enum_names(read_text(NAVIGATION_HEADER), r"typedef enum",
                                   "radioGuidePage_t;", "RADIO_GUIDE_PAGE_")
     if default not in page_names or len(pages) != len(page_names):
         raise RuntimeError("topic index selection does not map to the page definitions")
-    rows = [(str(index + 1),
-             page["title"] + (" (LONG 0)" if page["title_id"] == "QUICKKEYS_TITLE" else ""),
-             page["title_id"])
-            for index, page in enumerate(pages)]
+    rows = []
+    for index, page in enumerate(pages):
+        full_title = page["title"] + (
+            " (LONG 0)" if page["title_id"] == "QUICKKEYS_TITLE" else "")
+        title_bytes = full_title.encode("latin-1")
+        firmware_title = title_bytes[:layout["index_title_buffer_size"] - 1]
+        if firmware_title != title_bytes:
+            raise RuntimeError(
+                f"firmware topic-title buffer truncates {page['title_id']}")
+        rows.append((str(index + 1), firmware_title.decode("latin-1"), page["title_id"]))
     return {
         "title_id": "TOPIC_INDEX",
         "title": parse_radio_guide_title(ENGLISH).decode("latin-1"),
@@ -445,14 +497,16 @@ def parse_languages(layout, guide, pages):
             raise RuntimeError(f"{os.path.basename(path)} Radio Guide title uses unsupported font bytes: "
                                f"{title_glyphs}")
     for page in pages:
-        for key, _, text_id in page["rows"]:
+        for key, description, text_id in page["rows"]:
             if page["quickkeys"]:
                 continue
-            value = guide[text_id]
             if page.get("is_index"):
-                if layout["index_title_x"] + len(value) * layout["font_width"] > layout["width"]:
+                if len(description.encode("latin-1")) >= layout["index_title_buffer_size"]:
+                    raise RuntimeError(f"topic-index title {text_id} exceeds the firmware buffer")
+                if layout["index_title_x"] + len(description) * layout["font_width"] > layout["width"]:
                     raise RuntimeError(f"English topic title {text_id} exceeds the index column")
                 continue
+            value = guide[text_id]
             if key == "SECTION_HEADER":
                 if len(value) * layout["font_width"] > layout["width"]:
                     raise RuntimeError(f"English section title {text_id} exceeds display width")
@@ -749,7 +803,7 @@ def run(check_only=False, theme="day", output_dir=HERE):
     layout = read_layout(source)
     pages, guide = read_pages(source)
     topic_count = len(pages)
-    pages.insert(0, build_topic_index(pages))
+    pages.insert(0, build_topic_index(pages, layout))
     languages = parse_languages(layout, guide, pages)
     validate_quickkey_integration(source)
     validate_layout(layout, pages, languages)
