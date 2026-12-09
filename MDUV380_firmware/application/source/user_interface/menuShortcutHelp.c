@@ -7,6 +7,7 @@
 #include "user_interface/menuSystem.h"
 #include "user_interface/uiUtilities.h"
 #include "user_interface/uiEmcom.h"
+#include "user_interface/radioGuideNavigation.h"
 #include <ctype.h>
 #include <string.h>
 
@@ -51,7 +52,7 @@ static const char radioGuideText[RADIO_GUIDE_TEXT_COUNT][LANGUAGE_TEXTS_LENGTH] 
 		[RADIO_GUIDE_TEXT_MODES_LOCKS_TITLE] = "MODES & LOCKS",
 		[RADIO_GUIDE_TEXT_SIDE_SHOW_DETAILS] = "Show details",
 		[RADIO_GUIDE_TEXT_SIDE_SPEAK_DETAILS] = "Speak if prompts",
-		[RADIO_GUIDE_TEXT_SIDE_MONITOR] = "Monitor; release",
+		[RADIO_GUIDE_TEXT_SIDE_MONITOR] = "Monitor",
 		[RADIO_GUIDE_TEXT_DMR_MONITOR] = "Monitor",
 		[RADIO_GUIDE_TEXT_CHANNEL_DETAILS] = "Channel details",
 		[RADIO_GUIDE_TEXT_QUICK_MENU] = "Quick Menu",
@@ -141,21 +142,6 @@ static const char radioGuideText[RADIO_GUIDE_TEXT_COUNT][LANGUAGE_TEXTS_LENGTH] 
 #define HELP_FONT_1_WIDTH 6
 #define ARRAY_COUNT(a)   (sizeof(a) / sizeof((a)[0]))
 
-enum
-{
-	GUIDE_PAGE_CHANNEL = 0,
-	GUIDE_PAGE_VFO,
-	GUIDE_PAGE_MODES_LOCKS,
-	GUIDE_PAGE_CHANNEL_SCAN,
-	GUIDE_PAGE_VFO_SCAN,
-	GUIDE_PAGE_DUAL_WATCH,
-	GUIDE_PAGE_BAND_SCOPE,
-	GUIDE_PAGE_DMR,
-	GUIDE_PAGE_SIDE_KEYS,
-	GUIDE_PAGE_APRS,
-	GUIDE_PAGE_QUICKKEYS
-};
-
 typedef enum
 {
 	GUIDE_KEY_GREEN = 0,
@@ -173,7 +159,7 @@ typedef enum
 	GUIDE_KEY_LONG_0,
 	GUIDE_KEY_LONG_SK1,
 	GUIDE_KEY_EXTRA_LONG_SK1,
-	GUIDE_KEY_LONG_SK2,
+	GUIDE_KEY_HOLD_SK2,
 	GUIDE_KEY_STAR_FM,
 	GUIDE_KEY_STAR_DMR,
 	GUIDE_KEY_LONG_STAR,
@@ -239,9 +225,27 @@ typedef struct
 	bool quickkeyAssignments;
 } guidePage_t;
 
-static uint8_t guidePage = GUIDE_PAGE_MODES_LOCKS;
-static bool guideShowingIndex = true;
+static radioGuideNavigationState_t guideNavigation;
 static bool guideOpenedFromVFOScan = false;
+static const radioGuideKeyMap_t guideKeyMap =
+{
+	.red = KEY_RED,
+	.green = KEY_GREEN,
+	.up = KEY_UP,
+	.down = KEY_DOWN,
+	.left = KEY_LEFT,
+	.right = KEY_RIGHT,
+	.frontUp = KEY_FRONT_UP,
+	.frontDown = KEY_FRONT_DOWN,
+	.rotaryIncrement = KEY_ROTARY_INCREMENT,
+	.rotaryDecrement = KEY_ROTARY_DECREMENT,
+	.digit0 = KEY_0,
+	.digit1 = KEY_1,
+	.eventUp = KEY_MOD_UP,
+	.eventLong = KEY_MOD_LONG,
+	.eventDown = KEY_MOD_DOWN,
+	.eventPress = KEY_MOD_PRESS
+};
 
 static const guideLine_t channelShortcuts[] =
 {
@@ -354,7 +358,7 @@ static const guideLine_t dmrGuide[] =
 	{ GUIDE_KEY_SECTION_HEADER, RADIO_GUIDE_TEXT_DMR_SETTINGS_HEADER },
 	{ GUIDE_KEY_STAR_DMR, RADIO_GUIDE_TEXT_GENERAL_TS_TOGGLE },
 	{ GUIDE_KEY_LONG_STAR, RADIO_GUIDE_TEXT_GENERAL_TS_CLEAR },
-	{ GUIDE_KEY_LONG_SK2, RADIO_GUIDE_TEXT_DMR_MONITOR },
+	{ GUIDE_KEY_HOLD_SK2, RADIO_GUIDE_TEXT_DMR_MONITOR },
 	{ GUIDE_KEY_SK2_GREEN, RADIO_GUIDE_TEXT_DMR_CC_PATH }
 };
 
@@ -364,7 +368,7 @@ static const guideLine_t sideKeyGuide[] =
 	{ GUIDE_KEY_LONG_SK1, RADIO_GUIDE_TEXT_SIDE_SHOW_DETAILS },
 	{ GUIDE_KEY_EXTRA_LONG_SK1, RADIO_GUIDE_TEXT_SIDE_SPEAK_DETAILS },
 	{ GUIDE_KEY_SHORT_SK2, RADIO_GUIDE_TEXT_SIDE_ADOPT_CALLER },
-	{ GUIDE_KEY_LONG_SK2, RADIO_GUIDE_TEXT_SIDE_MONITOR },
+	{ GUIDE_KEY_HOLD_SK2, RADIO_GUIDE_TEXT_SIDE_MONITOR },
 	{ GUIDE_KEY_SK1_GREEN, RADIO_GUIDE_TEXT_QUICK_MENU },
 	{ GUIDE_KEY_SK2_GREEN, RADIO_GUIDE_TEXT_CHANNEL_DETAILS },
 	{ GUIDE_KEY_SK1_RED, RADIO_GUIDE_TEXT_DAY_NIGHT },
@@ -403,7 +407,7 @@ static const guidePage_t guidePages[] =
 	{ RADIO_GUIDE_TEXT_QUICKKEYS_TITLE, NULL, 10, true }
 };
 
-_Static_assert(ARRAY_COUNT(guidePages) == (GUIDE_PAGE_QUICKKEYS + 1), "guide page indexes must match guidePages");
+_Static_assert(ARRAY_COUNT(guidePages) == RADIO_GUIDE_PAGE_COUNT, "guide page indexes must match guidePages");
 
 static const char *guideKeyLabel(guideKey_t key)
 {
@@ -424,7 +428,7 @@ static const char *guideKeyLabel(guideKey_t key)
 		case GUIDE_KEY_LONG_0: return "LONG 0";
 		case GUIDE_KEY_LONG_SK1: return "HOLD SK1";
 		case GUIDE_KEY_EXTRA_LONG_SK1: return "XLONG SK1";
-		case GUIDE_KEY_LONG_SK2: return "XLONG SK2";
+		case GUIDE_KEY_HOLD_SK2: return "HOLD SK2";
 		case GUIDE_KEY_STAR_FM: return "* FM";
 		case GUIDE_KEY_STAR_DMR: return "* DMR";
 		case GUIDE_KEY_LONG_STAR: return "LONG *";
@@ -590,8 +594,8 @@ static void radioGuideClipQuickkeyDescription(char *description, size_t bufferSi
 
 static void radioGuideDraw(void)
 {
-	const guidePage_t *page = &guidePages[guidePage];
-	const char *title = (guideShowingIndex ? currentLanguage->radio_guide : radioGuideText[page->title]);
+	const guidePage_t *page = &guidePages[guideNavigation.pageIndex];
+	const char *title = (guideNavigation.showingIndex ? currentLanguage->radio_guide : radioGuideText[page->title]);
 	const uint16_t *nightThemeItems = NULL;
 #if defined(HAS_EMCOM_UI)
 	uint16_t emcomNightThemeItems[THEME_ITEM_MAX];
@@ -614,7 +618,7 @@ static void radioGuideDraw(void)
 	}
 	radioGuideApplyTheme(THEME_ITEM_FG_DEFAULT, THEME_ITEM_BG, nightThemeItems);
 
-	if (guideShowingIndex)
+	if (guideNavigation.showingIndex)
 	{
 		for (uint8_t row = 0; row < ARRAY_COUNT(guidePages); row++)
 		{
@@ -622,7 +626,7 @@ static void radioGuideDraw(void)
 			char number[4];
 			snprintf(number, sizeof(number), "%u", (unsigned int)(row + 1));
 
-			if (row == guidePage)
+			if (row == guideNavigation.pageIndex)
 			{
 				radioGuideApplyTheme(THEME_ITEM_FG_DECORATION, THEME_ITEM_BG, nightThemeItems);
 				displayPrintCore(HELP_INDEX_CURSOR_X, y, ">", FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
@@ -680,7 +684,7 @@ static void radioGuideDraw(void)
 	int16_t footerY = (DISPLAY_SIZE_Y - HELP_FOOTER_H);
 	char footerFirstLine[40];
 	char footerSecondLine[40];
-	if (guideShowingIndex)
+	if (guideNavigation.showingIndex)
 	{
 		snprintf(footerFirstLine, sizeof(footerFirstLine), "UP/DN/KNOB:%s 1-0:%s",
 				radioGuideText[RADIO_GUIDE_TEXT_GUIDE_MOVE],
@@ -715,20 +719,9 @@ menuStatus_t menuShortcutHelp(uiEvent_t *ev, bool isFirstRun)
 		int parentMenu = menuSystemGetPreviousMenuNumber();
 		bool openedFromVFOScan = guideOpenedFromVFOScan;
 		menuDataGlobal.numItems = 0;
-		guidePage = GUIDE_PAGE_MODES_LOCKS;
-		guideShowingIndex = true;
 		guideOpenedFromVFOScan = false;
-
-		if (parentMenu == UI_CHANNEL_MODE)
-		{
-			guidePage = GUIDE_PAGE_CHANNEL;
-			guideShowingIndex = false;
-		}
-		else if (parentMenu == UI_VFO_MODE)
-		{
-			guidePage = (openedFromVFOScan ? GUIDE_PAGE_VFO_SCAN : GUIDE_PAGE_VFO);
-			guideShowingIndex = false;
-		}
+		radioGuideNavigationInitialize(&guideNavigation, parentMenu, openedFromVFOScan,
+				UI_CHANNEL_MODE, UI_VFO_MODE);
 
 		radioGuideDraw();
 		return MENU_STATUS_SUCCESS;
@@ -742,34 +735,14 @@ menuStatus_t menuShortcutHelp(uiEvent_t *ev, bool isFirstRun)
 		}
 		else if (ev->events & KEY_EVENT)
 		{
-			if (KEYCHECK_SHORTUP(ev->keys, KEY_RED))
+			radioGuideNavigationAction_t action = radioGuideNavigationHandleKey(&guideNavigation,
+					&guideKeyMap, ev->keys.key, ev->keys.event);
+			if (action == RADIO_GUIDE_NAVIGATION_EXIT)
 			{
 				menuSystemPopPreviousMenu();
 			}
-			else if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN))
+			else if (action == RADIO_GUIDE_NAVIGATION_REDRAW)
 			{
-				guideShowingIndex = !guideShowingIndex;
-				radioGuideDraw();
-			}
-			else if (KEYCHECK_SHORTUP(ev->keys, KEY_DOWN) || KEYCHECK_SHORTUP(ev->keys, KEY_RIGHT) ||
-					KEYCHECK_SHORTUP(ev->keys, KEY_UP) || KEYCHECK_SHORTUP(ev->keys, KEY_LEFT))
-			{
-				bool next = (KEYCHECK_SHORTUP(ev->keys, KEY_DOWN) || KEYCHECK_SHORTUP(ev->keys, KEY_RIGHT));
-				if (next)
-				{
-					guidePage = (uint8_t)((guidePage + 1U) % ARRAY_COUNT(guidePages));
-				}
-				else
-				{
-					guidePage = (uint8_t)((guidePage == 0U) ? (ARRAY_COUNT(guidePages) - 1U) : (guidePage - 1U));
-				}
-				radioGuideDraw();
-			}
-			else if (guideShowingIndex && KEYCHECK_SHORTUP_NUMBER(ev->keys))
-			{
-				uint8_t page = (uint8_t)((ev->keys.key == KEY_0) ? 9 : (ev->keys.key - KEY_1));
-				guidePage = page;
-				guideShowingIndex = false;
 				radioGuideDraw();
 			}
 		}

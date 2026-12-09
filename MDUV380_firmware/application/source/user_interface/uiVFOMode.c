@@ -37,6 +37,7 @@
 #include "user_interface/uiUtilities.h"
 #include "user_interface/uiEmcom.h"
 #include "user_interface/uiLocalisation.h"
+#include "user_interface/radioGuideNavigation.h"
 #include "utils.h"
 #include "interfaces/i2s.h"
 #include "functions/aprsRx.h"
@@ -1197,32 +1198,31 @@ static void handleEvent(uiEvent_t *ev)
 			(ev->keys.key == KEY_GREEN) &&
 			uiVFOModeFrequencyScanningIsActiveAndEnabled(NULL, NULL))
 	{
-		if (uiDataGlobal.Scan.active && KEYCHECK_DOWN(ev->keys, KEY_GREEN) && KEYCHECK_PRESS(ev->keys, KEY_GREEN))
+		radioGuideScanGreenAction_t action = radioGuideScanHandleGreen(&vfoScanGreenPending,
+				uiDataGlobal.Scan.active, ev->keys.event, KEY_MOD_UP, KEY_MOD_LONG,
+				KEY_MOD_DOWN, KEY_MOD_PRESS);
+
+		if (action == RADIO_GUIDE_SCAN_GREEN_DEFER)
 		{
-			vfoScanGreenPending = true;
 			return;
 		}
 
-		if (vfoScanGreenPending && KEYCHECK_SHORTUP(ev->keys, KEY_GREEN))
+		if ((action == RADIO_GUIDE_SCAN_GREEN_STOP) ||
+				(action == RADIO_GUIDE_SCAN_GREEN_STOP_AND_OPEN_GUIDE))
 		{
-			vfoScanGreenPending = false;
-			if (uiDataGlobal.Scan.active)
-			{
-				uiVFOModeStopScanning();
-			}
-			return;
+			uiVFOModeStopScanning();
 		}
 
-		if (KEYCHECK_LONGDOWN(ev->keys, KEY_GREEN) &&
-				(KEYCHECK_LONGDOWN_REPEAT(ev->keys, KEY_GREEN) == false))
+		if ((action == RADIO_GUIDE_SCAN_GREEN_STOP_AND_OPEN_GUIDE) ||
+				(action == RADIO_GUIDE_SCAN_GREEN_OPEN_GUIDE))
 		{
-			vfoScanGreenPending = false;
-			if (uiDataGlobal.Scan.active)
-			{
-				uiVFOModeStopScanning();
-			}
 			menuShortcutHelpSetVFOScanContext();
 			menuSystemPushNewMenu(MENU_SHORTCUT_HELP);
+			return;
+		}
+
+		if (action == RADIO_GUIDE_SCAN_GREEN_STOP)
+		{
 			return;
 		}
 	}

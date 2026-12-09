@@ -46,6 +46,7 @@
 #include "usb/usb_com.h"
 #include "usb_device.h"
 #include "user_interface/menuSystem.h"
+#include "user_interface/radioGuideNavigation.h"
 #include "user_interface/uiUtilities.h"
 #include "user_interface/uiLocalisation.h"
 #include "functions/codeplug.h"
@@ -1085,16 +1086,18 @@ void applicationMainTask(void)
 				{
 					bool wasScanning = false;
 
-					if (uiDataGlobal.Scan.active || uiDataGlobal.Scan.toneActive)
+					radioGuideScanCleanup_t scanCleanup = radioGuidePttScanCleanup(
+							uiDataGlobal.Scan.active, uiDataGlobal.Scan.toneActive,
+							(currentMenu == UI_VFO_MODE));
+
+					if (scanCleanup == RADIO_GUIDE_SCAN_CLEANUP_VFO)
 					{
-						if (currentMenu == UI_VFO_MODE)
-						{
-							uiVFOModeStopScanning();
-						}
-						else
-						{
-							uiChannelModeStopScanning();
-						}
+						uiVFOModeStopScanning();
+						wasScanning = true;
+					}
+					else if (scanCleanup == RADIO_GUIDE_SCAN_CLEANUP_CHANNEL)
+					{
+						uiChannelModeStopScanning();
 						wasScanning = true;
 					}
 					else
@@ -1154,7 +1157,8 @@ void applicationMainTask(void)
 		function_event = NO_EVENT;
 		keyFunction = NO_EVENT;
 		int currentMenu = menuSystemGetCurrentMenuNumber();
-		if (KEYCHECK_SHORTUP_NUMBER(keys) && (buttons & BUTTON_SK2) && ((currentMenu == UI_VFO_MODE) || (currentMenu == UI_CHANNEL_MODE)))
+		if (KEYCHECK_SHORTUP_NUMBER(keys) && (buttons & BUTTON_SK2) &&
+				radioGuideQuickkeyExecutionAllowed(currentMenu, UI_CHANNEL_MODE, UI_VFO_MODE))
 		{
 			keyFunction = codeplugGetQuickkeyFunctionID(keys.key);
 			int menuFunction = QUICKKEY_MENUID(keyFunction);

@@ -291,7 +291,7 @@ gain/noise-floor settings in this target, so the guide does not claim one.
 | SK2+RED after a private call | Restore the saved talkgroup when one is available |
 | * in DMR | Toggle timeslot 1/2 and set a manual timeslot override |
 | LONG * in DMR | Clear the manual timeslot override and restore the contact's configured timeslot |
-| XLONG SK2 | Hold to enter DMR monitor from Channel or VFO, including from FM; release SK2 to restore the prior radio mode and receive settings |
+| HOLD SK2 | Enter DMR monitor from Channel or VFO, including from FM |
 | SK2+GREEN → Channel Details → DMR CC | Edit the colour code; hold SK2 while pressing GREEN to save a channel change to the codeplug |
 
 In numeric entry, `#` cycles the selector through TG, PC, and Select Contact.
@@ -325,8 +325,8 @@ when the radio has no saved prior talkgroup.
 DMR monitor requires a selected radio mode and is unavailable during tone
 scanning. It can start when ordinary scanning is stopped or paused; in VFO Band
 Scope it pauses the sweep. The radio saves the prior mode, squelch, colour code,
-timeslot, and receive filters, then restores them when SK2 is released. From an
-FM channel or VFO, monitor temporarily switches to DMR autodetection.
+timeslot, and receive filters. From an FM channel or VFO, monitor temporarily
+switches to DMR autodetection.
 
 ## Side keys
 
@@ -336,7 +336,7 @@ FM channel or VFO, monitor temporarily switches to DMR autodetection.
 | HOLD SK1 | Show channel settings and receive/transmit details while held |
 | XLONG SK1 | Announce those details; requires voice prompts enabled |
 | SHORT SK2 | During a displayed DMR caller, adopt its TG/private ID and differing TS/CC on release |
-| XLONG SK2 | Enter momentary DMR monitor; release to restore the saved receive settings |
+| HOLD SK2 | Enter DMR monitor |
 | SK1+GREEN | open the quick menu |
 | SK2+GREEN | open Channel Details |
 | SK1+RED (short) | toggle day/night theme |
@@ -358,11 +358,11 @@ SK2 short release adopts incoming DMR caller settings while caller data is
 displayed and the received TG/private ID, timeslot, or colour code differs from
 the transmit settings. When needed, the firmware applies a manual timeslot
 override. With no active caller data, SK2 short has no caller-adoption action.
-Monitor starts after an extra-long SK2 hold and is momentary; DMR squelch and
-filtering are disabled until release restores the saved receive settings. While monitor is
-active, other input first exits the monitor and is consumed, so press the
-desired shortcut again. SK1+GREEN opens Quick Menu on release; holding SK2 as
-well invokes the existing battery prompt.
+Monitor starts when SK2 is held and is momentary; DMR squelch and filtering are
+disabled temporarily, with saved receive settings restored when monitoring ends.
+While monitor is active, other input first exits the monitor and is consumed, so
+press the desired shortcut again. SK1+GREEN opens Quick Menu on release; holding
+SK2 as well invokes the existing battery prompt.
 SK1+RED short toggles the day/night override; a long press clears that override
 and returns to automatic theme selection. SK1+9 requires a second press within
 three seconds to confirm either SOS on or SOS off; the first press only asks for

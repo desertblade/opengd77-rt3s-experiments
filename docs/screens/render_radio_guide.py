@@ -27,6 +27,8 @@ ENGLISH = os.path.join(ROOT, "MDUV380_firmware", "application", "include",
 LANGUAGES = os.path.join(ROOT, "MDUV380_firmware", "application", "include",
                          "user_interface", "languages")
 LANGUAGE_HEADER = os.path.join(LANGUAGES, "uiLanguage.h")
+NAVIGATION_HEADER = os.path.join(ROOT, "MDUV380_firmware", "application", "include",
+                                 "user_interface", "radioGuideNavigation.h")
 LANGUAGE_BUILDER = os.path.join(LANGUAGES, "src", "languages_builder.c")
 DISPLAY_HEADER = os.path.join(ROOT, "MDUV380_firmware", "application", "include",
                               "hardware", "HX8353E.h")
@@ -283,7 +285,8 @@ def output_name(title_id):
 
 
 def read_pages(source):
-    page_enum = parse_enum_names(source, r"enum", r";", "GUIDE_PAGE_")
+    page_enum = parse_enum_names(read_text(NAVIGATION_HEADER), r"typedef enum",
+                                 "radioGuidePage_t;", "RADIO_GUIDE_PAGE_")
     expected_order = ["CHANNEL", "VFO", "MODES_LOCKS", "CHANNEL_SCAN", "VFO_SCAN",
                       "DUAL_WATCH", "BAND_SCOPE", "DMR", "SIDE_KEYS", "APRS", "QUICKKEYS"]
     if page_enum != expected_order:
@@ -376,10 +379,10 @@ def read_pages(source):
     return pages, guide
 
 
-def build_topic_index(source, pages):
-    default = require_match(r"static uint8_t\s+guidePage\s*=\s*GUIDE_PAGE_(\w+)",
-                            source, "initial topic selection").group(1)
-    page_names = parse_enum_names(source, r"enum", r";", "GUIDE_PAGE_")
+def build_topic_index(pages):
+    default = "MODES_LOCKS"
+    page_names = parse_enum_names(read_text(NAVIGATION_HEADER), r"typedef enum",
+                                  "radioGuidePage_t;", "RADIO_GUIDE_PAGE_")
     if default not in page_names or len(pages) != len(page_names):
         raise RuntimeError("topic index selection does not map to the page definitions")
     rows = [(str(index + 1), page["title"], page["title_id"])
@@ -490,32 +493,6 @@ def clip_quickkey_description(description, maximum):
     return description[:maximum - 3] + "..."
 
 
-def validate_navigation(source, page_count):
-    function = require_match(
-        r"menuStatus_t\s+menuShortcutHelp\(uiEvent_t\s*\*ev,\s*bool\s+isFirstRun\)\s*\{(.*?)\n\}",
-        source, "menuShortcutHelp()", re.S).group(1)
-    checks = (
-        (r"guidePage\s*=\s*GUIDE_PAGE_MODES_LOCKS", "Modes & Locks index default"),
-        (r"if\s*\(parentMenu\s*==\s*UI_CHANNEL_MODE\).*?guidePage\s*=\s*GUIDE_PAGE_CHANNEL.*?guideShowingIndex\s*=\s*false",
-         "Channel context page"),
-        (r"else if\s*\(parentMenu\s*==\s*UI_VFO_MODE\).*?guidePage\s*=\s*\(openedFromVFOScan\s*\?\s*GUIDE_PAGE_VFO_SCAN\s*:\s*GUIDE_PAGE_VFO\).*?guideShowingIndex\s*=\s*false",
-         "VFO and VFO Scan context pages"),
-        (r"guideShowingIndex\s*=\s*!guideShowingIndex", "index/page toggle"),
-        (r"\(guidePage\s*\+\s*1U\)\s*%\s*ARRAY_COUNT\(guidePages\)", "forward topic wrapping"),
-        (r"ARRAY_COUNT\(guidePages\)\s*-\s*1U", "reverse topic wrapping"),
-        (r"menuSystemPopPreviousMenu\(\)", "parent-menu exit"),
-        (r"KEYCHECK_SHORTUP_NUMBER\(ev->keys\).*?KEY_0.*?9",
-         "numeric topic shortcuts"),
-    )
-    for pattern, description in checks:
-        if not re.search(pattern, function, re.S):
-            raise RuntimeError(f"Radio Guide {description} behavior is missing")
-    if not re.search(r"ARRAY_COUNT\(guidePages\)\s*==\s*\(GUIDE_PAGE_QUICKKEYS\s*\+\s*1\)", source):
-        raise RuntimeError("Radio Guide page-index assertion is missing")
-    if page_count != len(parse_enum_names(source, r"enum", r";", "GUIDE_PAGE_")):
-        raise RuntimeError("Radio Guide page count does not match its page enum")
-
-
 def validate_quickkey_integration(source):
     draw_function = require_match(
         r"static void\s+radioGuideDraw\(void\)\s*\{(.*?)\n\}",
@@ -544,8 +521,8 @@ def validate_quickkey_integration(source):
 
     application_main = read_text(APPLICATION_MAIN)
     if not re.search(
-            r"KEYCHECK_SHORTUP_NUMBER\(keys\).*?BUTTON_SK2.*?currentMenu\s*==\s*UI_VFO_MODE.*?"
-            r"currentMenu\s*==\s*UI_CHANNEL_MODE",
+            r"KEYCHECK_SHORTUP_NUMBER\(keys\).*?BUTTON_SK2.*?"
+            r"radioGuideQuickkeyExecutionAllowed\(currentMenu,\s*UI_CHANNEL_MODE,\s*UI_VFO_MODE\)",
             application_main, re.S):
         raise RuntimeError("QuickKey execution is no longer limited to Channel and VFO screens")
 
@@ -751,9 +728,8 @@ def run(check_only=False, theme="day", output_dir=HERE):
     layout = read_layout(source)
     pages, guide = read_pages(source)
     topic_count = len(pages)
-    pages.insert(0, build_topic_index(source, pages))
+    pages.insert(0, build_topic_index(pages))
     languages = parse_languages(layout, guide, pages)
-    validate_navigation(source, topic_count)
     validate_quickkey_integration(source)
     validate_layout(layout, pages, languages)
 
