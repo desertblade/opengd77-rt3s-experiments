@@ -464,6 +464,7 @@ typedef struct
    const char aprs_replies[LANGUAGE_TEXTS_LENGTH];// Fork: APRS options entry: canned message texts
    const char aprs_global[LANGUAGE_TEXTS_LENGTH];// Fork: APRS options entry: global beacon profile
    const char radio_guide[LANGUAGE_TEXTS_LENGTH];// Fork: Options-menu entry for the on-radio shortcut guide
+   const char global_squelch[LANGUAGE_TEXTS_LENGTH];// MaxLen: 16 including ':' and .on or .off
 } stringsTable_t;
 
 #endif // _OPENGD77_UILANGUAGE_H_

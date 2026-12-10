@@ -36,9 +36,9 @@
 /********************************************************************
  *
  * MUITO IMPORTANTE.
- * Este arquivo não deve ser salvo com a codificação UTF-8
- * Use o Notepad ++ no Windows com codificação ANSI
- * ou emacs no Linux com codificação windows-1252-unix
+ * Este arquivo nÃ£o deve ser salvo com a codificaÃ§Ã£o UTF-8
+ * Use o Notepad ++ no Windows com codificaÃ§Ã£o ANSI
+ * ou emacs no Linux com codificaÃ§Ã£o windows-1252-unix
  *
  ********************************************************************/
 #if defined(PLATFORM_GD77) || defined(PLATFORM_GD77S) || defined(PLATFORM_DM1801) || defined(PLATFORM_DM1801A) || defined(PLATFORM_RD5R)
@@ -49,16 +49,16 @@ const stringsTable_t portuguesBrazilLanguage =
 .magicNumber                            = { LANGUAGE_TAG_MAGIC_NUMBER, LANGUAGE_TAG_VERSION },
 .LANGUAGE_NAME 			= "Portugues BR",
 .menu					= "Menu",
-.credits				= "Créditos",
+.credits				= "CrÃ©ditos",
 .zone					= "Zona",
 .rssi					= "RSSI",
 .battery				= "Bateria",
 .contacts				= "Contatos",
-.last_heard				= "Último escutado",
+.last_heard				= "Ãšltimo escutado",
 .firmware_info			= "Firmware",
-.options				= "Opções",
-.display_options		= "Opções display",
-.sound_options			= "Opções de áudio",
+.options				= "OpÃ§Ãµes",
+.display_options		= "OpÃ§Ãµes display",
+.sound_options			= "OpÃ§Ãµes de Ã¡udio",
 .channel_details		= "Detalhes Canal",
 .language				= "Idioma",
 .new_contact			= "Novo contato",
@@ -80,12 +80,12 @@ const stringsTable_t portuguesBrazilLanguage =
 .timeout				= "TIMEOUT",
 .tg_entry				= "Inserir TG",
 .pc_entry				= "Inserir CP",
-.user_dmr_id			= "DMR ID usuário",
+.user_dmr_id			= "DMR ID usuÃ¡rio",
 .contact 				= "Contato",
 .accept_call			= "Aceitar chamada?",
 .private_call			= "Chamada privada",
 .squelch				= "Squelch",
-.quick_menu 			= "Menu rápido",
+.quick_menu 			= "Menu rÃ¡pido",
 .filter					= "Filtro",
 .all_channels			= "Lista canais",
 .gotoChannel			= "Ir para",
@@ -105,7 +105,7 @@ const stringsTable_t portuguesBrazilLanguage =
 .pc						= "CP",
 .ts						= "TS",
 .mode					= "Modo",
-.colour_code			= "Código cor",
+.colour_code			= "CÃ³digo cor",
 .n_a					= "N/A",
 .bandwidth				= "BW", // MaxLen: 16 (with ':' + .n_a, "25kHz" or "12.5kHz")
 .stepFreq				= "Step",
@@ -114,7 +114,7 @@ const stringsTable_t portuguesBrazilLanguage =
 .zone_skip				= "Saltar Zona",
 .all_skip				= "Saltar Todos",
 .yes					= "Sim",
-.no						= "Não",
+.no						= "NÃ£o",
 .tg_list				= "TG Lst",
 .on						= "On",
 .timeout_beep			= "TOT Sons",
@@ -135,7 +135,7 @@ const stringsTable_t portuguesBrazilLanguage =
 .backlight_timeout		= "Timeout",
 .scan_delay				= "Tempo Scan",
 .yes___in_uppercase		= "SIM",
-.no___in_uppercase		= "NÃO",
+.no___in_uppercase		= "NÃƒO",
 .DISMISS				= "RECUSAR",
 .scan_mode				= "Modo Scan",
 .hold					= "Reter",
@@ -189,13 +189,13 @@ const stringsTable_t portuguesBrazilLanguage =
 .dtmf_contact_list	    = "FM DTMF Contatos", // Maxlen: 16
 .channel_power		    = "Pot. Canal", // Displayed as "Ch Power:" + .from_master or "Ch Power:"+ power text e.g. "Power:500mW" . Max total length 16
 .from_master			= "Master", // Displayed if per-channel power is not enabled  the .channel_power
-.set_quickkey			= "Tecla rápida", // MaxLen: 16
+.set_quickkey			= "Tecla rÃ¡pida", // MaxLen: 16
 .dual_watch				= "Duplo canal", // MaxLen: 16
 .info					= "Info", // MaxLen: 16 (with ':' + .off or.ts or .pwr or .both)
 .pwr					= "Ligado",
 .user_power				= "Potencia usuario",
 .temperature			= "Temperatura", // MaxLen: 16 (with ':' + .celcius or .fahrenheit)
-.celcius				= "°C",
+.celcius				= "Â°C",
 .seconds				= "segundos",
 .radio_info				= "Info Radio",
 .temperature_calibration = "Cal Temperatura",
@@ -204,7 +204,7 @@ const stringsTable_t portuguesBrazilLanguage =
 .vfo_freq_bind_mode		= "Freq. Bind",
 .overwrite_qm			= "Substituir", // Maxlen: 14 chars
 .eco_level				= "Nivel Eco",
-.buttons				= "Botões",
+.buttons				= "BotÃµes",
 .leds					= "LEDs",
 .scan_dwell_time		= "Scan dwell",
 .battery_calibration	= "Calib Bateria",
@@ -237,8 +237,8 @@ const stringsTable_t portuguesBrazilLanguage =
 .UTC					= "UTC",
 .symbols				= "NSEW", // symbols: N,S,E,W
 .not_set				= "NOT SET",
-.general_options		= "Opções Gerais",
-.radio_options			= "Opções do Radio",
+.general_options		= "OpÃ§Ãµes Gerais",
+.radio_options			= "OpÃ§Ãµes do Radio",
 .auto_night				= "Auto noite", // MaxLen: 16 (with .on or .off)
 .dmr_rx_agc				= "DMR Rx AGC",
 .speaker_click_suppress			= "Click Suppr.",
@@ -253,7 +253,7 @@ const stringsTable_t portuguesBrazilLanguage =
 .freq_set_VHF			= "Freq VHF",
 .gps_acquiring			= "Recebendo",
 .altitude				= "Alt",
-.calibration            = "Calibração",
+.calibration            = "CalibraÃ§Ã£o",
 .freq_set_UHF                = "Freq UHF",
 .cal_frequency          = "Freq",
 .cal_pwr                = "Nivel Potencia",
@@ -265,8 +265,8 @@ const stringsTable_t portuguesBrazilLanguage =
 .daytime_theme_day			= "Tema Dia", // MaxLen: 16
 .daytime_theme_night			= "Tema Noite", // MaxLen: 16
 .theme_chooser				= "Seletor Tema", // Maxlen: 16
-.theme_options				= "Opções Tema",
-.theme_fg_default			= "Texto Padrão", // MaxLen: 16 (+ colour rect)
+.theme_options				= "OpÃ§Ãµes Tema",
+.theme_fg_default			= "Texto PadrÃ£o", // MaxLen: 16 (+ colour rect)
 .theme_bg				= "Fundo Tela", // MaxLen: 16 (+ colour rect)
 .theme_fg_decoration			= "Decorativo", // MaxLen: 16 (+ colour rect)
 .theme_fg_text_input			= "Texto entrada", // MaxLen: 16 (+ colour rect)
@@ -280,9 +280,9 @@ const stringsTable_t portuguesBrazilLanguage =
 .theme_bg_menu_name			= "Menu Nome Fund", // MaxLen: 16 (+ colour rect)
 .theme_fg_menu_item			= "Menu item", // MaxLen: 16 (+ colour rect)
 .theme_fg_menu_item_selected		= "Menu destaque", // MaxLen: 16 (+ colour rect)
-.theme_fg_options_value			= "Opções valor", // MaxLen: 16 (+ colour rect)
-.theme_fg_header_text			= "Text Cabeç", // MaxLen: 16 (+ colour rect)
-.theme_bg_header_text			= "Text cabeç fund", // MaxLen: 16 (+ colour rect)
+.theme_fg_options_value			= "OpÃ§Ãµes valor", // MaxLen: 16 (+ colour rect)
+.theme_fg_header_text			= "Text CabeÃ§", // MaxLen: 16 (+ colour rect)
+.theme_bg_header_text			= "Text cabeÃ§ fund", // MaxLen: 16 (+ colour rect)
 .theme_fg_rssi_bar			= "RSSI bar", // MaxLen: 16 (+ colour rect)
 .theme_fg_rssi_bar_s9p			= "RSSI bar S9+", // MaxLen: 16 (+colour rect)
 .theme_fg_channel_name			= "Nome Canal", // MaxLen: 16 (+ colour rect)
@@ -304,7 +304,7 @@ const stringsTable_t portuguesBrazilLanguage =
 .volume					= "Volume", // MaxLen: 8
 .roaming				= "Roaming", // MaxLen 16 (with ':' + .on or .off)
 .show_distance				= "Mostra dist", // MaxLen 16 (with ':' + .on or .off)
-.aprs_options				= "APRS opções", // MaxLen 16
+.aprs_options				= "APRS opÃ§Ãµes", // MaxLen 16
 .aprs_smart				= "Smart", // MaxLen 16 (with ':' + .mode)
 .aprs_channel				= "Canal", // MaxLen 16 (with ':' + .location)
 .aprs_decay				= "Decay", // MaxLen 16 (with ':' + .on or .off)
@@ -315,8 +315,8 @@ const stringsTable_t portuguesBrazilLanguage =
 .aprs_fast_rate				= "Fast Rate", // MaxLen 16 (with ':' + 10..180 + 's')
 .aprs_low_speed				= "Low Speed", // MaxLen 16 (with ':' + 2..30 + 'km/h')
 .aprs_high_speed			= "Hi Speed", // MaxLen 16 (with ':' + 2..90 + 'km/h')
-.aprs_turn_angle			= "T. Angle", // MaxLen 16 (with ':' + 5..90 + '°')
-.aprs_turn_slope			= "T. Slope", // MaxLen 16 (with ':' + 1..255 + '°/v')
+.aprs_turn_angle			= "T. Angle", // MaxLen 16 (with ':' + 5..90 + 'Â°')
+.aprs_turn_slope			= "T. Slope", // MaxLen 16 (with ':' + 1..255 + 'Â°/v')
 .aprs_turn_time				= "T. Time", // MaxLen 16 (with ':' + 5..180 + 's')
 .auto_lock				= "Auto lock", // MaxLen 16 (with ':' + .off or 0.5..15 (.5 step) + 'min')
 .trackball                             = "Trackball", // MaxLen 16 (with ':' + .on or .off)
@@ -340,13 +340,14 @@ const stringsTable_t portuguesBrazilLanguage =
 .aprs_replies			= "Replies", // MaxLen: 16 (with ':' + 2 digits) - APRS options: canned message texts
 .aprs_global			= "Global", // MaxLen: 16
 .radio_guide = "Guia do radio",
+.global_squelch			= "SQL global",
 };
 /*********************************************************************
  *
  * MUITO IMPORTANTE.
- * Este arquivo não deve ser salvo com a codificação UTF-8
- * Use o Notepad ++ no Windows com codificação ANSI
- * ou emacs no Linux com codificação windows-1252-unix
+ * Este arquivo nÃ£o deve ser salvo com a codificaÃ§Ã£o UTF-8
+ * Use o Notepad ++ no Windows com codificaÃ§Ã£o ANSI
+ * ou emacs no Linux com codificaÃ§Ã£o windows-1252-unix
  *
  ********************************************************************/
 #endif /* USER_INTERFACE_LANGUAGES_PORTUGUESE_H_ */

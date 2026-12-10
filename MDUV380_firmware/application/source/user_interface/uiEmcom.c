@@ -1162,7 +1162,7 @@ static void drawParams(void)
 	toneString(currentChannelData->rxTone, buf, sizeof(buf));
 	keyValue(COL2_X, EMCOM_PANEL_Y1, "RXT", buf, pal->fg);
 
-	uint8_t sql = ((currentChannelData->sql == 0) ? nonVolatileSettings.squelchDefaults[currentRadioDevice->trxCurrentBand[TRX_RX_FREQ_BAND]] : currentChannelData->sql);
+	uint8_t sql = trxGetAnalogSquelchLevel(currentRadioDevice->trxCurrentBand[TRX_RX_FREQ_BAND]); // Fork: or the global squelch
 	snprintf(buf, sizeof(buf), "%d", (int)((sql > 0) ? (5 * (sql - 1)) : 0));
 	keyValue(COL3_X, EMCOM_PANEL_Y1, "SQL", buf, pal->fg);
 

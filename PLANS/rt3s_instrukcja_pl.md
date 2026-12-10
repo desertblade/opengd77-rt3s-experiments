@@ -274,6 +274,14 @@ Odbiór obrazków SSTV w FM: Robot 36/72, Martin M1/M2, Scottie S1/S2, PD 90/120
 
 W nagłówku ekranu VFO i kanału, na lewo od napisu `GPS`, są 4 słupki pokazujące położenie gałki głośności; `x` oznacza wyciszenie. Duży pasek głośności podczas kręcenia gałką włącza się w *Opcje → Wyświetlacz → Visual volume* (opcja z oryginalnego OpenGD77).
 
+### Globalna blokada szumów w Opcje ogólne → Opcje radia → Wspólny SQL
+
+Pozycja *Wspólny SQL* jest nad domyślnymi progami pasm. Włączenie opcji daje jeden próg dla odbioru FM, w tym satelitarnego, oraz wykrywania nośnej w DMR. Radio zachowuje go przy zmianie kanału i po wyłączeniu. Włączenie opcji w FM kopiuje poziom z kanału lub VFO, a przy ustawieniu `Master` z domyślnego progu pasma odbioru. Włączenie w DMR kopiuje próg pasma odbioru. Po wybraniu `Wył.` (ustawienie domyślne) radio używa ustawienia kanału lub VFO w FM i zapisanego progu pasma w DMR.
+
+W FM na ekranach kanału, VFO i RSSI użyj `UP` / `DOWN`. Podczas odbioru satelitarnego użyj pokrętła kanałów, które działa tam jak `◄` / `►`. Tryb monitora (przytrzymanie `SK2`) otwiera squelch FM.
+
+Każda zmiana poziomu globalnego nadpisuje domyślne progi VHF, 220 MHz i UHF. Przy włączonej opcji menu pokazuje `N/A` przy progach pasm i blokuje ich edycję. Po wyłączeniu opcji można ponownie wyświetlać i edytować zapisane wartości.
+
 ### Ślad GPS do GPX
 
 Radio zapisuje ślad (zdania NMEA) do flasha, gdy w *Opcje → GPS* jest tryb **On+Log** (2 MB, kilka dni jazdy). Na komputerze, z radiem włączonym i podłączonym przez USB:

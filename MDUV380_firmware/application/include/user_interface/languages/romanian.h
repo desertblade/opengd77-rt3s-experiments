@@ -195,7 +195,7 @@ const stringsTable_t romanianLanguage =
 .pwr					= "Pwr",
 .user_power				= "Putere Util.",
 .temperature				= "Temperatura", // MaxLen: 16 (with ':' + .celcius or .fahrenheit)
-.celcius				= "�C",
+.celcius				= "°C",
 .seconds				= "secunde",
 .radio_info				= "Stare aparat",
 .temperature_calibration		= "Cal temp",
@@ -315,8 +315,8 @@ const stringsTable_t romanianLanguage =
 .aprs_fast_rate				= "Rata rapid", // MaxLen 16 (with ':' + 10..180 + 's')
 .aprs_low_speed				= "Vit mica", // MaxLen 16 (with ':' + 2..30 + 'km/h')
 .aprs_high_speed			= "Vit mare", // MaxLen 16 (with ':' + 2..90 + 'km/h')
-.aprs_turn_angle			= "Unghi T.", // MaxLen 16 (with ':' + 5..90 + '°')
-.aprs_turn_slope			= "Panta T.", // MaxLen 16 (with ':' + 1..255 + '°/v')
+.aprs_turn_angle			= "Unghi T.", // MaxLen 16 (with ':' + 5..90 + 'Â°')
+.aprs_turn_slope			= "Panta T.", // MaxLen 16 (with ':' + 1..255 + 'Â°/v')
 .aprs_turn_time				= "Timp T.", // MaxLen 16 (with ':' + 5..180 + 's')
 .auto_lock				= "Autobloc.", // MaxLen 16 (with ':' + .off or 0.5..15 (.5 step) + 'min')
 .trackball				= "Trackball", // MaxLen 16 (with ':' + .on or .off)
@@ -340,6 +340,7 @@ const stringsTable_t romanianLanguage =
 .aprs_replies			= "Replies", // MaxLen: 16 (with ':' + 2 digits) - APRS options: canned message texts
 .aprs_global			= "Global", // MaxLen: 16
 .radio_guide = "Ghid radio",
+.global_squelch			= "SQL comun",
 };
 /********************************************************************
  *

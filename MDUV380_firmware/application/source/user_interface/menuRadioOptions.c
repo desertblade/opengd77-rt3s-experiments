@@ -49,6 +49,7 @@ enum
 	RADIO_OPTIONS_MENU_SCAN_STEP_TIME,
 	RADIO_OPTIONS_MENU_SCAN_MODE,
 	RADIO_OPTIONS_MENU_SCAN_ON_BOOT,
+	RADIO_OPTIONS_MENU_GLOBAL_SQUELCH,
 	RADIO_OPTIONS_MENU_SQUELCH_DEFAULT_VHF,
 #if ! (defined(PLATFORM_MD9600) || defined(PLATFORM_MD380))
 	RADIO_OPTIONS_MENU_SQUELCH_DEFAULT_220MHz,
@@ -63,6 +64,12 @@ enum
 #endif
 	NUM_RADIO_OPTIONS_MENU_ITEMS
 };
+
+static bool isBandSquelchLocked(int item)
+{
+	return (nonVolatileSettings.globalSquelch != 0U) &&
+			(item >= RADIO_OPTIONS_MENU_SQUELCH_DEFAULT_VHF) && (item <= RADIO_OPTIONS_MENU_SQUELCH_DEFAULT_UHF);
+}
 
 menuStatus_t menuRadioOptions(uiEvent_t *ev, bool isFirstRun)
 {
@@ -136,6 +143,7 @@ static void updateScreen(bool isFirstRun)
 			rightSideVar[0] = 0;
 			rightSideUnitsPrompt = PROMPT_SILENCE;// use PROMPT_SILENCE as flag that the unit has not been set
 			rightSideUnitsStr = NULL;
+			int squelchBand = -1;
 
 			switch(mNum)
 			{
@@ -188,19 +196,23 @@ static void updateScreen(bool isFirstRun)
 					leftSide = currentLanguage->scan_on_boot;
 					rightSideConst = (settingsIsOptionBitSet(BIT_SCAN_ON_BOOT_ENABLED) ? currentLanguage->on : currentLanguage->off);
 					break;
+				case RADIO_OPTIONS_MENU_GLOBAL_SQUELCH:
+					leftSide = currentLanguage->global_squelch;
+					rightSideConst = ((nonVolatileSettings.globalSquelch != 0U) ? currentLanguage->on : currentLanguage->off);
+					break;
 				case RADIO_OPTIONS_MENU_SQUELCH_DEFAULT_VHF:
 					leftSide = currentLanguage->squelch_VHF;
-					snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%d%%", (nonVolatileSettings.squelchDefaults[RADIO_BAND_VHF] - 1) * 5);// 5% steps
+					squelchBand = RADIO_BAND_VHF;
 					break;
 #if ! (defined(PLATFORM_MD9600) || defined(PLATFORM_MD380))
 				case RADIO_OPTIONS_MENU_SQUELCH_DEFAULT_220MHz:
 					leftSide = currentLanguage->squelch_220;
-					snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%d%%", (nonVolatileSettings.squelchDefaults[RADIO_BAND_220MHz] - 1) * 5);// 5% steps
+					squelchBand = RADIO_BAND_220MHz;
 					break;
 #endif
 				case RADIO_OPTIONS_MENU_SQUELCH_DEFAULT_UHF:
 					leftSide = currentLanguage->squelch_UHF;
-					snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%d%%", (nonVolatileSettings.squelchDefaults[RADIO_BAND_UHF] - 1) * 5);// 5% steps
+					squelchBand = RADIO_BAND_UHF;
 					break;
 				case RADIO_OPTIONS_MENU_PTT_TOGGLE:
 					leftSide = currentLanguage->ptt_toggle;
@@ -227,6 +239,15 @@ static void updateScreen(bool isFirstRun)
 					rightSideUnitsStr = "W";
 					break;
 #endif
+			}
+
+			if (isBandSquelchLocked(mNum))
+			{
+				rightSideConst = currentLanguage->n_a;
+			}
+			else if (squelchBand >= 0)
+			{
+				snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%d%%", (nonVolatileSettings.squelchDefaults[squelchBand] - 1) * 5);
 			}
 
 			snprintf(buf, SCREEN_LINE_BUFFER_SIZE, "%s:%s", leftSide, (rightSideVar[0] ? rightSideVar : (rightSideConst ? rightSideConst : "")));
@@ -375,12 +396,22 @@ static void handleEvent(uiEvent_t *ev)
 
 	if ((ev->events & (KEY_EVENT | FUNCTION_EVENT)) && (menuDataGlobal.menuOptionsSetQuickkey == 0))
 	{
-
-		if (KEYCHECK_PRESS(ev->keys, KEY_RIGHT)
+		const bool increase = KEYCHECK_PRESS(ev->keys, KEY_RIGHT)
 #if defined(PLATFORM_RT84_DM1701) || defined(PLATFORM_MD2017)
 				|| KEYCHECK_SHORTUP(ev->keys, KEY_ROTARY_INCREMENT)
 #endif
-				|| (QUICKKEY_FUNCTIONID(ev->function) == FUNC_RIGHT))
+					|| (QUICKKEY_FUNCTIONID(ev->function) == FUNC_RIGHT);
+		const bool decrease = KEYCHECK_PRESS(ev->keys, KEY_LEFT)
+#if defined(PLATFORM_RT84_DM1701) || defined(PLATFORM_MD2017)
+					|| KEYCHECK_SHORTUP(ev->keys, KEY_ROTARY_DECREMENT)
+#endif
+					|| (QUICKKEY_FUNCTIONID(ev->function) == FUNC_LEFT);
+
+		if ((increase || decrease) && isBandSquelchLocked(menuDataGlobal.currentItemIndex))
+		{
+			isDirty = true;
+		}
+		else if (increase)
 		{
 			isDirty = true;
 			menuDataGlobal.newOptionSelected = false;
@@ -426,6 +457,12 @@ static void handleEvent(uiEvent_t *ev)
 					if (settingsIsOptionBitSet(BIT_SCAN_ON_BOOT_ENABLED) == false)
 					{
 						settingsSetOptionBit(BIT_SCAN_ON_BOOT_ENABLED, true);
+					}
+					break;
+				case RADIO_OPTIONS_MENU_GLOBAL_SQUELCH:
+					if (nonVolatileSettings.globalSquelch == 0U)
+					{
+						settingsSet(nonVolatileSettings.globalSquelch, trxGetSquelchLevel(currentRadioDevice->trxCurrentBand[TRX_RX_FREQ_BAND], trxGetMode()));
 					}
 					break;
 				case RADIO_OPTIONS_MENU_SQUELCH_DEFAULT_VHF:
@@ -489,11 +526,7 @@ static void handleEvent(uiEvent_t *ev)
 #endif
 			}
 		}
-		else if (KEYCHECK_PRESS(ev->keys, KEY_LEFT)
-#if defined(PLATFORM_RT84_DM1701) || defined(PLATFORM_MD2017)
-				|| KEYCHECK_SHORTUP(ev->keys, KEY_ROTARY_DECREMENT)
-#endif
-				|| (QUICKKEY_FUNCTIONID(ev->function) == FUNC_LEFT))
+		else if (decrease)
 		{
 			isDirty = true;
 			menuDataGlobal.newOptionSelected = false;
@@ -539,6 +572,12 @@ static void handleEvent(uiEvent_t *ev)
 					if (settingsIsOptionBitSet(BIT_SCAN_ON_BOOT_ENABLED))
 					{
 						settingsSetOptionBit(BIT_SCAN_ON_BOOT_ENABLED, false);
+					}
+					break;
+				case RADIO_OPTIONS_MENU_GLOBAL_SQUELCH:
+					if (nonVolatileSettings.globalSquelch != 0U)
+					{
+						settingsSet(nonVolatileSettings.globalSquelch, (uint8_t)0U);
 					}
 					break;
 				case RADIO_OPTIONS_MENU_SQUELCH_DEFAULT_VHF:

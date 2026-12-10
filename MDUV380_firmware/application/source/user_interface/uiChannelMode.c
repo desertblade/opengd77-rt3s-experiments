@@ -1625,15 +1625,7 @@ static void handleEvent(uiEvent_t *ev)
 					}
 					else
 					{
-						if(currentChannelData->sql == 0)			//If we were using default squelch level
-						{
-							currentChannelData->sql = nonVolatileSettings.squelchDefaults[currentRadioDevice->trxCurrentBand[TRX_RX_FREQ_BAND]];			//start the adjustment from that point.
-						}
-
-						if (currentChannelData->sql < CODEPLUG_MAX_VARIABLE_SQUELCH)
-						{
-							currentChannelData->sql++;
-						}
+						trxStepAnalogSquelch(+1); // Fork: the global squelch when it is on
 
 						announceItem(PROMPT_SQUENCE_SQUELCH, PROMPT_THRESHOLD_3);
 
@@ -1697,15 +1689,7 @@ static void handleEvent(uiEvent_t *ev)
 				}
 				else
 				{
-					if(currentChannelData->sql == 0)			//If we were using default squelch level
-					{
-						currentChannelData->sql = nonVolatileSettings.squelchDefaults[currentRadioDevice->trxCurrentBand[TRX_RX_FREQ_BAND]];			//start the adjustment from that point.
-					}
-
-					if (currentChannelData->sql > CODEPLUG_MIN_VARIABLE_SQUELCH)
-					{
-						currentChannelData->sql--;
-					}
+					trxStepAnalogSquelch(-1); // Fork: the global squelch when it is on
 
 					announceItem(PROMPT_SQUENCE_SQUELCH, PROMPT_THRESHOLD_3);
 
@@ -2047,13 +2031,36 @@ static void selectPrevNextZone(bool nextZone)
 	currentChannelData->rxFreq = 0U; // Flag to the Channel screen that the channel data is now invalid and needs to be reloaded
 }
 
+static bool isSk2RotaryZoneChange(uiEvent_t *ev)
+{
+#if defined(PLATFORM_MD380) || defined(PLATFORM_MDUV380) || defined(PLATFORM_RT84_DM1701) || defined(PLATFORM_MD2017)
+	return (BUTTONCHECK_DOWN(ev, BUTTON_SK2) &&
+			(KEYCHECK_SHORTUP(ev->keys, KEY_ROTARY_INCREMENT) || KEYCHECK_SHORTUP(ev->keys, KEY_ROTARY_DECREMENT)));
+#else
+	(void)ev;
+	return false;
+#endif
+}
+
+static void showZoneNamePopup(void)
+{
+	const char *name = (CODEPLUG_ZONE_IS_ALLCHANNELS(currentZone) ? currentLanguage->all_channels : currentZoneName);
+	uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 1200U, name, true);
+}
+
 static void handleUpKey(uiEvent_t *ev)
 {
 	if (BUTTONCHECK_DOWN(ev, BUTTON_SK2))
 	{
+		int16_t oldZone = nonVolatileSettings.currentZone;
+
 		selectPrevNextZone(true);
 		menuSystemPopAllAndDisplaySpecificRootMenu(UI_CHANNEL_MODE, false);
 		uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN; // Force screen redraw
+		if ((oldZone != nonVolatileSettings.currentZone) && isSk2RotaryZoneChange(ev))
+		{
+			showZoneNamePopup();
+		}
 
 		if (nonVolatileSettings.currentZone == 0)
 		{
@@ -2138,9 +2145,15 @@ static void handleDownKey(uiEvent_t *ev)
 {
 	if (BUTTONCHECK_DOWN(ev, BUTTON_SK2))
 	{
+		int16_t oldZone = nonVolatileSettings.currentZone;
+
 		selectPrevNextZone(false);
 		menuSystemPopAllAndDisplaySpecificRootMenu(UI_CHANNEL_MODE, false);
 		uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN; // Force screen redraw
+		if ((oldZone != nonVolatileSettings.currentZone) && isSk2RotaryZoneChange(ev))
+		{
+			showZoneNamePopup();
+		}
 
 		if (nonVolatileSettings.currentZone == 0)
 		{

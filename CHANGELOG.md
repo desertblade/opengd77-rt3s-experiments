@@ -5,6 +5,12 @@ This is an independent fork maintained by **Marcin SP7TQ**, based on the
 upstream [OpenGD77](https://www.opengd77.com/) R20260131 source. Features
 marked *(untested)* build and pass host tests but still need on-air checking.
 
+## Unreleased
+
+**Flash the new language pack** (`OpenGD77_Languages.zip`, version 10) together with this firmware to use the translated Global SQL label.
+
+* **Global squelch.** *Options → Radio → Global SQL* gives FM reception and DMR carrier detection one squelch level that survives channel changes and power off. Turning it on copies the current FM level or the band default in DMR. Adjusting the global level in FM also overwrites the saved band defaults. With *Global SQL* off, FM uses the channel or VFO setting and DMR uses the saved band default. After upgrading, reassign saved Radio options quickkeys from the VHF squelch entry onward. *(Untested on the radio.)*
+
 ## R20260131-SP7TQ.10 — 2026-12-08
 
 **Flash the new language pack** (`OpenGD77_Languages.zip`, version 9) together with this firmware; the radio does not load older packs.

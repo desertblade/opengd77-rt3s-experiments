@@ -769,6 +769,23 @@ The knob still switches the radio off. *Options → General → Vol lock* `Off`
 keeps the knob working with the keypad locked (the PTT lock alone never locks
 the volume).
 
+### Global squelch — *Options → Radio → Global SQL*
+
+The entry is above the band squelch entries. With *Global SQL* `On`, FM
+reception and DMR carrier detection share one squelch level across channels,
+VFOs and power cycles. Turning it on copies the current FM level or the band
+default in DMR. With *Global SQL* `Off` (the default), FM uses the channel or
+VFO setting, or the band default when set to `Master`. DMR uses the band default.
+
+In FM, use `UP` / `DOWN` on the RT3S / MD-UV380 or `◄` / `►` on the RT84 /
+DM-1701 to adjust squelch from the channel or VFO screen. On RSSI, use
+`UP` / `DOWN`. On the satellite screen, use `◄` / `►` (the channel knob on
+the RT3S / MD-UV380). Monitor mode (holding `SK2`) opens the FM squelch.
+
+Each global adjustment overwrites the saved band defaults, including 220 MHz
+where available. Band entries show `N/A` while Global SQL is on. Turn it off
+to view and edit the saved defaults.
+
 ### GPS log to GPX
 
 With the GPS mode set to *On+Log* the firmware records NMEA into the last

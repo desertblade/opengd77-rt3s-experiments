@@ -118,6 +118,9 @@ extern volatile int8_t Mod2Offset;
 extern volatile bool trxIsTransmittingDMR;
 extern volatile uint32_t trxDMRstartTime;
 
+uint8_t trxGetSquelchLevel(uint32_t band, int mode); // Squelch level 1..21 for the given band and radio mode
+uint8_t trxGetAnalogSquelchLevel(uint32_t band);
+void trxStepAnalogSquelch(int dir); // Steps the channel or VFO level, or the global level and all band defaults when enabled
 bool trxCarrierDetected(RadioDevice_t deviceId);
 bool trxCheckDigitalSquelch(RadioDevice_t deviceId);
 bool trxCheckAnalogSquelch(void);
