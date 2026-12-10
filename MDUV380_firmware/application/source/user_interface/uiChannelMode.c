@@ -118,6 +118,9 @@ static void initSortedChannels(void);
 
 static char currentZoneName[SCREEN_LINE_BUFFER_SIZE];
 static int directChannelNumber = 0;
+#if defined(PLATFORM_MDUV380)
+static radioGuideGreenGesture_t channelScanGreenGesture;
+#endif
 
 static CodeplugChannel_t scanNextChannelData = { .rxFreq = 0 };
 static bool scanNextChannelReady = false;
@@ -277,7 +280,7 @@ menuStatus_t uiChannelMode(uiEvent_t *ev, bool isFirstRun)
 		uiChannelModeHeartBeatActivityForGD77S(ev);
 #else
 		// Don't go any further while APRS is beaconing
-		if (aprsBeaconingForcedManualBeaconingTriggered() && aprsBeaconingIsTransmitting())
+		if (aprsBeaconingIsTransmitting())
 		{
 			return menuChannelExitStatus;
 		}
@@ -1170,6 +1173,48 @@ static void handleEvent(uiEvent_t *ev)
 	return;
 #else
 
+#if defined(PLATFORM_MDUV380)
+	if ((ev->events & KEY_EVENT) && (ev->keys.key == KEY_GREEN) &&
+			(((directChannelNumber == 0) && uiDataGlobal.Scan.active) ||
+				channelScanGreenGesture.pending))
+	{
+		bool scanActive = uiDataGlobal.Scan.active;
+		radioGuideScanGreenAction_t action = radioGuideScanHandleGreen(&channelScanGreenGesture,
+				scanActive, RADIO_GUIDE_CONTEXT_CHANNEL_SCAN, ev->keys.event,
+				KEY_MOD_UP, KEY_MOD_LONG, KEY_MOD_DOWN, KEY_MOD_PRESS);
+
+		if (action == RADIO_GUIDE_SCAN_GREEN_DEFER)
+		{
+			return;
+		}
+
+		if ((action == RADIO_GUIDE_SCAN_GREEN_STOP) ||
+				(action == RADIO_GUIDE_SCAN_GREEN_STOP_AND_OPEN_GUIDE))
+		{
+			scanStop(true);
+		}
+
+		if ((action == RADIO_GUIDE_SCAN_GREEN_STOP_AND_OPEN_GUIDE) ||
+				(action == RADIO_GUIDE_SCAN_GREEN_OPEN_GUIDE))
+		{
+			menuShortcutHelpSetContext(channelScanGreenGesture.context);
+			menuSystemPushNewMenu(MENU_SHORTCUT_HELP);
+			return;
+		}
+
+		if (action == RADIO_GUIDE_SCAN_GREEN_STOP)
+		{
+			keyboardReset();
+			return;
+		}
+
+		if (action == RADIO_GUIDE_SCAN_GREEN_CONSUME)
+		{
+			return;
+		}
+	}
+#endif
+
 	if (uiDataGlobal.Scan.active && (ev->events & KEY_EVENT))
 	{
 		// Key pressed during scanning
@@ -1356,6 +1401,15 @@ static void handleEvent(uiEvent_t *ev)
 
 	if (ev->events & KEY_EVENT)
 	{
+#if defined(PLATFORM_MDUV380)
+		if ((directChannelNumber == 0) && KEYCHECK_LONGDOWN(ev->keys, KEY_GREEN)
+				&& (KEYCHECK_LONGDOWN_REPEAT(ev->keys, KEY_GREEN) == false))
+		{
+			menuShortcutHelpSetContext(RADIO_GUIDE_CONTEXT_CHANNEL);
+			menuSystemPushNewMenu(MENU_SHORTCUT_HELP);
+			return;
+		}
+#endif
 #if defined(PLATFORM_MD9600)
 		if (KEYCHECK_LONGDOWN(ev->keys, KEY_GREEN))
 		{
@@ -1571,15 +1625,7 @@ static void handleEvent(uiEvent_t *ev)
 					}
 					else
 					{
-						if(currentChannelData->sql == 0)			//If we were using default squelch level
-						{
-							currentChannelData->sql = nonVolatileSettings.squelchDefaults[currentRadioDevice->trxCurrentBand[TRX_RX_FREQ_BAND]];			//start the adjustment from that point.
-						}
-
-						if (currentChannelData->sql < CODEPLUG_MAX_VARIABLE_SQUELCH)
-						{
-							currentChannelData->sql++;
-						}
+						trxStepAnalogSquelch(+1); // Fork: the global squelch when it is on
 
 						announceItem(PROMPT_SQUENCE_SQUELCH, PROMPT_THRESHOLD_3);
 
@@ -1643,15 +1689,7 @@ static void handleEvent(uiEvent_t *ev)
 				}
 				else
 				{
-					if(currentChannelData->sql == 0)			//If we were using default squelch level
-					{
-						currentChannelData->sql = nonVolatileSettings.squelchDefaults[currentRadioDevice->trxCurrentBand[TRX_RX_FREQ_BAND]];			//start the adjustment from that point.
-					}
-
-					if (currentChannelData->sql > CODEPLUG_MIN_VARIABLE_SQUELCH)
-					{
-						currentChannelData->sql--;
-					}
+					trxStepAnalogSquelch(-1); // Fork: the global squelch when it is on
 
 					announceItem(PROMPT_SQUENCE_SQUELCH, PROMPT_THRESHOLD_3);
 
@@ -1993,13 +2031,36 @@ static void selectPrevNextZone(bool nextZone)
 	currentChannelData->rxFreq = 0U; // Flag to the Channel screen that the channel data is now invalid and needs to be reloaded
 }
 
+static bool isSk2RotaryZoneChange(uiEvent_t *ev)
+{
+#if defined(PLATFORM_MD380) || defined(PLATFORM_MDUV380) || defined(PLATFORM_RT84_DM1701) || defined(PLATFORM_MD2017)
+	return (BUTTONCHECK_DOWN(ev, BUTTON_SK2) &&
+			(KEYCHECK_SHORTUP(ev->keys, KEY_ROTARY_INCREMENT) || KEYCHECK_SHORTUP(ev->keys, KEY_ROTARY_DECREMENT)));
+#else
+	(void)ev;
+	return false;
+#endif
+}
+
+static void showZoneNamePopup(void)
+{
+	const char *name = (CODEPLUG_ZONE_IS_ALLCHANNELS(currentZone) ? currentLanguage->all_channels : currentZoneName);
+	uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 1200U, name, true);
+}
+
 static void handleUpKey(uiEvent_t *ev)
 {
 	if (BUTTONCHECK_DOWN(ev, BUTTON_SK2))
 	{
+		int16_t oldZone = nonVolatileSettings.currentZone;
+
 		selectPrevNextZone(true);
 		menuSystemPopAllAndDisplaySpecificRootMenu(UI_CHANNEL_MODE, false);
 		uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN; // Force screen redraw
+		if ((oldZone != nonVolatileSettings.currentZone) && isSk2RotaryZoneChange(ev))
+		{
+			showZoneNamePopup();
+		}
 
 		if (nonVolatileSettings.currentZone == 0)
 		{
@@ -2084,9 +2145,15 @@ static void handleDownKey(uiEvent_t *ev)
 {
 	if (BUTTONCHECK_DOWN(ev, BUTTON_SK2))
 	{
+		int16_t oldZone = nonVolatileSettings.currentZone;
+
 		selectPrevNextZone(false);
 		menuSystemPopAllAndDisplaySpecificRootMenu(UI_CHANNEL_MODE, false);
 		uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN; // Force screen redraw
+		if ((oldZone != nonVolatileSettings.currentZone) && isSk2RotaryZoneChange(ev))
+		{
+			showZoneNamePopup();
+		}
 
 		if (nonVolatileSettings.currentZone == 0)
 		{

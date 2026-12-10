@@ -219,7 +219,8 @@ typedef struct
 	int16_t				currentChannelIndexInZone;
 	int16_t				currentChannelIndexInAllZone;
 #else // These two has to be used on any platform but RD5R and MD-9600
-	int16_t				UNUSED_1;
+	uint8_t				globalSquelch; // Fork: 0 = off, 1..21 (0..100%) = shared FM and DMR squelch (was the low byte of UNUSED_1)
+	uint8_t				UNUSED_1;
 	int16_t				UNUSED_2;
 #endif
 	uint16_t			aprsBeaconingSettingsPart2;

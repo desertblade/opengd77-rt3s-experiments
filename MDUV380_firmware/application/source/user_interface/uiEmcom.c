@@ -786,10 +786,11 @@ void emcomRenderStatusBar(bool forceBatteryDisplay)
 		x += text(x, 2, buf, FONT_SIZE_1, fg, false) + 4;
 	}
 
-	if (currentChannelData->aprsConfigIndex != 0)
+	if (aprsBeaconingHasConfiguration())
 	{
 		bool beaconing = ((aprsBeaconingGetMode() != APRS_BEACONING_MODE_OFF) && (aprsBeaconingIsSuspended() == false));
-		textRaw(x, 2, "a", (beaconing ? FONT_SIZE_1_BOLD : FONT_SIZE_1), (isTx ? fg : (beaconing ? (colourStateRxHeader ? fg : pal->rx) : pal->mut)), false);
+		// on the RX / TX coloured bar the dim colour does not read (issue #62): the thin font tells "off"
+		textRaw(x, 2, "a", (beaconing ? FONT_SIZE_1_BOLD : FONT_SIZE_1), ((isTx || colourStateRxHeader) ? fg : (beaconing ? pal->rx : pal->mut)), false);
 	}
 
 	// Right side: battery, volume, GPS. The battery is always shown: the clock is in the footer,
@@ -844,18 +845,31 @@ void emcomRenderStatusBar(bool forceBatteryDisplay)
 		}
 		else
 		{
-			// unlit bars keep their height in a dim colour: a row of dots read as "no data"
+			// unlit bars: a short floor, so a zero level still shows four slots
 			uint32_t unlit = (pal->cues ? pal->line : pal->mut);
 
+			// Lit bars 2 px wide at full height, unlit ones only a 1 px floor: the level reads at a
+			// glance (issue #59). On the RX / TX coloured bar the floor is in the bar text colour.
+			if (isTx || colourStateRxHeader)
+			{
+				unlit = fg;
+			}
 			for (int b = 0; b < 4; b++)
 			{
 				int16_t h = (int16_t)(2 * (b + 1));
-				int16_t bx = (int16_t)((r - 8) + (b * 2));
+				int16_t bx = (int16_t)((r - 11) + (b * 3));
 
-				fill(bx, (9 - h), 1, h, ((b < vol) ? fg : unlit));
+				if (b < vol)
+				{
+					fill(bx, (9 - h), 2, h, fg);
+				}
+				else
+				{
+					fill(bx, 8, 2, 1, unlit);
+				}
 			}
 		}
-		r -= 12;
+		r -= 15;
 	}
 
 #if defined(HAS_GPS)
@@ -863,7 +877,11 @@ void emcomRenderStatusBar(bool forceBatteryDisplay)
 	{
 		bool fix = gpsHasFix();
 		// mono / contrast: no fix also in the thin font
-		textRaw(r, 2, "GPS", ((fix || (pal->cues == false)) ? FONT_SIZE_1_BOLD : FONT_SIZE_1), (fix ? (isTx ? fg : (colourStateRxHeader ? fg : pal->rx)) : pal->mut), true);
+		bool stateBar = (isTx || colourStateRxHeader);
+		// No fix: dim colour on the plain bar; on the RX / TX coloured bar the dim colour does not
+		// read (issue #62), so the bar text colour in the thin font there.
+		textRaw(r, 2, "GPS", ((fix || ((pal->cues == false) && (stateBar == false))) ? FONT_SIZE_1_BOLD : FONT_SIZE_1),
+				(stateBar ? fg : (fix ? pal->rx : pal->mut)), true);
 	}
 #endif
 
@@ -1144,7 +1162,7 @@ static void drawParams(void)
 	toneString(currentChannelData->rxTone, buf, sizeof(buf));
 	keyValue(COL2_X, EMCOM_PANEL_Y1, "RXT", buf, pal->fg);
 
-	uint8_t sql = ((currentChannelData->sql == 0) ? nonVolatileSettings.squelchDefaults[currentRadioDevice->trxCurrentBand[TRX_RX_FREQ_BAND]] : currentChannelData->sql);
+	uint8_t sql = trxGetAnalogSquelchLevel(currentRadioDevice->trxCurrentBand[TRX_RX_FREQ_BAND]); // Fork: or the global squelch
 	snprintf(buf, sizeof(buf), "%d", (int)((sql > 0) ? (5 * (sql - 1)) : 0));
 	keyValue(COL3_X, EMCOM_PANEL_Y1, "SQL", buf, pal->fg);
 
@@ -2673,9 +2691,6 @@ void emcomSosTick(void)
 	}
 
 	sosPauseShown = false;
-#if defined(I2S_APRS_RX)
-	i2sAprsRxStop(); // restarted by aprsRxTick() after the transmission
-#endif
 	sosSend();
 }
 

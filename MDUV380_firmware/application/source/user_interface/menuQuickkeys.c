@@ -110,7 +110,7 @@ const char *quickkeyActionGetName(quickkeyAction_t action)
 		case QUICKKEY_ACTION_DAY_NIGHT:
 			return "Day/Night";
 		case QUICKKEY_ACTION_BAND_SCOPE:
-			return "Band scope";
+			return "Band Scope";
 		case QUICKKEY_ACTION_SWEEP_TUNE_PEAK:
 			return "Scope: to peak";
 		case QUICKKEY_ACTION_APRS_RX_TOGGLE:
@@ -396,6 +396,22 @@ static void quickkeyDescribe(uint16_t value, char *buf, size_t bufLen)
 	{
 		snprintf(buf, bufLen, "%s", title);
 	}
+}
+
+void quickkeyGetSlotDescription(uint8_t slot, char *buffer, uint8_t bufferLength)
+{
+	if (bufferLength == 0)
+	{
+		return;
+	}
+
+	if (slot >= QUICKKEYS_NUM_SLOTS)
+	{
+		snprintf(buffer, bufferLength, "%s", currentLanguage->none);
+		return;
+	}
+
+	quickkeyDescribe(codeplugGetQuickkeyFunctionID('0' + slot), buffer, bufferLength);
 }
 
 // ---------------------------------------------------------------------------

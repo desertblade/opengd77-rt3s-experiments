@@ -37,6 +37,7 @@
 #include "user_interface/uiUtilities.h"
 #include "user_interface/uiEmcom.h"
 #include "user_interface/uiLocalisation.h"
+#include "user_interface/radioGuideNavigation.h"
 #include "utils.h"
 #include "interfaces/i2s.h"
 #include "functions/aprsRx.h"
@@ -107,6 +108,9 @@ static void emcomRenderVfo(int txTimeSecs, bool isTransmitting);
 
 static menuStatus_t menuVFOExitStatus = MENU_STATUS_SUCCESS;
 static menuStatus_t menuQuickVFOExitStatus = MENU_STATUS_SUCCESS;
+#if defined(PLATFORM_MDUV380)
+static radioGuideGreenGesture_t vfoGuideGreenGesture;
+#endif
 
 static bool quickmenuNewChannelHandled = false; // Quickmenu new channel confirmation window
 
@@ -300,7 +304,7 @@ menuStatus_t uiVFOMode(uiEvent_t *ev, bool isFirstRun)
 
 #if ! defined(PLATFORM_GD77S)
 		// Don't go any further while APRS is beaconing
-		if (aprsBeaconingForcedManualBeaconingTriggered() && aprsBeaconingIsTransmitting())
+		if (aprsBeaconingIsTransmitting())
 		{
 			return menuVFOExitStatus;
 		}
@@ -1187,6 +1191,65 @@ static void handleEvent(uiEvent_t *ev)
 		return;
 	}
 
+#if defined(PLATFORM_MDUV380)
+	// Let GREEN resolve as short or long before the general scan-stop handler
+	// consumes its initial KEY_MOD_DOWN | KEY_MOD_PRESS event.
+	if ((ev->events & KEY_EVENT) && (ev->keys.key == KEY_GREEN) &&
+			((uiDataGlobal.FreqEnter.index == 0) || vfoGuideGreenGesture.pending))
+	{
+		bool scanActive = uiDataGlobal.Scan.active;
+		radioGuideContext_t guideContext = vfoGuideGreenGesture.pending ?
+				vfoGuideGreenGesture.context : RADIO_GUIDE_CONTEXT_AUTOMATIC;
+		if (!vfoGuideGreenGesture.pending &&
+				uiVFOModeFrequencyScanningIsActiveAndEnabled(NULL, NULL))
+		{
+			guideContext = RADIO_GUIDE_CONTEXT_VFO_SCAN;
+		}
+		else if (!vfoGuideGreenGesture.pending && scanActive &&
+				(screenOperationMode[nonVolatileSettings.currentVFONumber] == VFO_SCREEN_OPERATION_DUAL_SCAN))
+		{
+			guideContext = RADIO_GUIDE_CONTEXT_DUAL_WATCH;
+		}
+		else if (!vfoGuideGreenGesture.pending && scanActive &&
+				(screenOperationMode[nonVolatileSettings.currentVFONumber] == VFO_SCREEN_OPERATION_SWEEP))
+		{
+			guideContext = RADIO_GUIDE_CONTEXT_BAND_SCOPE;
+		}
+
+		if ((guideContext != RADIO_GUIDE_CONTEXT_AUTOMATIC) || vfoGuideGreenGesture.pending)
+		{
+			radioGuideScanGreenAction_t action = radioGuideScanHandleGreen(&vfoGuideGreenGesture,
+					scanActive, guideContext, ev->keys.event, KEY_MOD_UP, KEY_MOD_LONG,
+					KEY_MOD_DOWN, KEY_MOD_PRESS);
+
+			if (action == RADIO_GUIDE_SCAN_GREEN_DEFER)
+			{
+				return;
+			}
+
+			if ((action == RADIO_GUIDE_SCAN_GREEN_STOP) ||
+					(action == RADIO_GUIDE_SCAN_GREEN_STOP_AND_OPEN_GUIDE))
+			{
+				uiVFOModeStopScanning();
+			}
+
+			if ((action == RADIO_GUIDE_SCAN_GREEN_STOP_AND_OPEN_GUIDE) ||
+					(action == RADIO_GUIDE_SCAN_GREEN_OPEN_GUIDE))
+			{
+				menuShortcutHelpSetContext(vfoGuideGreenGesture.context);
+				menuSystemPushNewMenu(MENU_SHORTCUT_HELP);
+				return;
+			}
+
+			if ((action == RADIO_GUIDE_SCAN_GREEN_STOP) ||
+					(action == RADIO_GUIDE_SCAN_GREEN_CONSUME))
+			{
+				return;
+			}
+		}
+	}
+#endif
+
 	if (uiDataGlobal.Scan.active && (ev->events & KEY_EVENT))
 	{
 		if (BUTTONCHECK_DOWN(ev, BUTTON_SK2) == 0)
@@ -1444,6 +1507,16 @@ static void handleEvent(uiEvent_t *ev)
 	if (ev->events & KEY_EVENT)
 	{
 		int keyval = 99;
+
+#if defined(PLATFORM_MDUV380)
+		if ((uiDataGlobal.FreqEnter.index == 0) && KEYCHECK_LONGDOWN(ev->keys, KEY_GREEN)
+				&& (KEYCHECK_LONGDOWN_REPEAT(ev->keys, KEY_GREEN) == false))
+		{
+			menuShortcutHelpSetContext(RADIO_GUIDE_CONTEXT_VFO);
+			menuSystemPushNewMenu(MENU_SHORTCUT_HELP);
+			return;
+		}
+#endif
 
 		if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN))
 		{
@@ -1991,15 +2064,7 @@ static void handleEvent(uiEvent_t *ev)
 							}
 							else
 							{
-								if(currentChannelData->sql == 0) //If we were using default squelch level
-								{
-									currentChannelData->sql = nonVolatileSettings.squelchDefaults[currentRadioDevice->trxCurrentBand[TRX_RX_FREQ_BAND]];//start the adjustment from that point.
-								}
-
-								if (currentChannelData->sql < CODEPLUG_MAX_VARIABLE_SQUELCH)
-								{
-									currentChannelData->sql++;
-								}
+								trxStepAnalogSquelch(+1); // Fork: the global squelch when it is on
 
 								announceItem(PROMPT_SQUENCE_SQUELCH,PROMPT_THRESHOLD_3);
 
@@ -2099,15 +2164,7 @@ static void handleEvent(uiEvent_t *ev)
 						}
 						else
 						{
-							if(currentChannelData->sql == 0) //If we were using default squelch level
-							{
-								currentChannelData->sql = nonVolatileSettings.squelchDefaults[currentRadioDevice->trxCurrentBand[TRX_RX_FREQ_BAND]];//start the adjustment from that point.
-							}
-
-							if (currentChannelData->sql > CODEPLUG_MIN_VARIABLE_SQUELCH)
-							{
-								currentChannelData->sql--;
-							}
+							trxStepAnalogSquelch(-1); // Fork: the global squelch when it is on
 
 							announceItem(PROMPT_SQUENCE_SQUELCH,PROMPT_THRESHOLD_3);
 
@@ -3998,6 +4055,14 @@ bool uiVFOModeSweepScanning(bool includePaused)
 	return ((menuSystemGetCurrentMenuNumber() == UI_VFO_MODE) &&
 			uiDataGlobal.Scan.active &&
 			(includePaused ? ((uiDataGlobal.Scan.state == SCAN_STATE_SCANNING) || (uiDataGlobal.Scan.state == SCAN_STATE_PAUSED)) : (uiDataGlobal.Scan.state == SCAN_STATE_SCANNING)) &&
+			(screenOperationMode[nonVolatileSettings.currentVFONumber] == VFO_SCREEN_OPERATION_SWEEP));
+}
+
+// Unlike uiVFOModeSweepScanning(), also true while a menu is open over the
+// VFO screen and in every scan state.
+bool uiVFOModeSweepSessionIsActive(void)
+{
+	return (uiDataGlobal.Scan.active &&
 			(screenOperationMode[nonVolatileSettings.currentVFONumber] == VFO_SCREEN_OPERATION_SWEEP));
 }
 

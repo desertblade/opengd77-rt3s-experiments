@@ -46,6 +46,7 @@
 #include "usb/usb_com.h"
 #include "usb_device.h"
 #include "user_interface/menuSystem.h"
+#include "user_interface/radioGuideNavigation.h"
 #include "user_interface/uiUtilities.h"
 #include "user_interface/uiLocalisation.h"
 #include "functions/codeplug.h"
@@ -601,8 +602,7 @@ void applicationMainTask(void)
 		batteryUpdate();
 
 		// Ignore any input when APRS is TXing (avoiding changing the channel in the middle of a packet).
-		if ((currentChannelData->aprsConfigIndex == 0) ||
-				((currentChannelData->aprsConfigIndex != 0) && (aprsBeaconingIsTransmitting() == false)))
+		if (aprsBeaconingIsTransmitting() == false)
 		{
 			keyboardCheckKeyEvent(&keys, &key_event); // Read keyboard state and event
 
@@ -610,20 +610,19 @@ void applicationMainTask(void)
 		}
 		else
 		{
-			if (aprsTxProgress == APRS_TX_FINAL_STAGE)
-			{
-				// Force the UI to handle the button release.
-				button_event = EVENT_BUTTON_CHANGE;
-				key_event = EVENT_KEY_CHANGE;
-				keyboardReset();
-				syntheticEvent = true;
-			}
-			else
-			{
-				button_event = EVENT_BUTTON_NONE;
-				key_event = EVENT_KEY_NONE;
-				keyboardReset();
-			}
+			// APRS still needs the physical PTT release to finish its RF transaction.
+			// Read the raw state instead of buttonsCheckButtonsEvent(): that would
+			// consume SK1/SK2 transitions, and the UI would never see a release that
+			// happened during the transmission. The first read after APRS reports it.
+			buttons = (buttonsRead() & BUTTON_PTT);
+			button_event = EVENT_BUTTON_NONE;
+			voxReset();
+
+			// Discard the key which started the beacon, including its long-press state.
+			keys.key = 0;
+			keys.event = 0;
+			key_event = EVENT_KEY_NONE;
+			keyboardReset();
 		}
 
 		// Clear PTT button event when TX Inhibit is turned on.
@@ -746,7 +745,7 @@ void applicationMainTask(void)
 		}
 
 		// VOX Checking
-		if (voxIsEnabled())
+		if ((aprsBeaconingIsTransmitting() == false) && voxIsEnabled())
 		{
 			// if a key/button event happen, reset the VOX.
 			if ((key_event == EVENT_KEY_CHANGE) || (button_event == EVENT_BUTTON_CHANGE) || (keys.key != 0) || (buttons != BUTTON_NONE))
@@ -1074,7 +1073,7 @@ void applicationMainTask(void)
 				}
 			}
 
-			if ((buttons & BUTTON_PTT) != 0)
+			if (((buttons & BUTTON_PTT) != 0) && (aprsBeaconingIsTransmitting() == false))
 			{
 				int currentMenu = menuSystemGetCurrentMenuNumber();
 
@@ -1087,16 +1086,18 @@ void applicationMainTask(void)
 				{
 					bool wasScanning = false;
 
-					if (uiDataGlobal.Scan.active || uiDataGlobal.Scan.toneActive)
+					radioGuideScanCleanup_t scanCleanup = radioGuidePttScanCleanup(
+							uiDataGlobal.Scan.active, uiDataGlobal.Scan.toneActive,
+							(currentMenu == UI_VFO_MODE));
+
+					if (scanCleanup == RADIO_GUIDE_SCAN_CLEANUP_VFO)
 					{
-						if (currentMenu == UI_VFO_MODE)
-						{
-							uiVFOModeStopScanning();
-						}
-						else
-						{
-							uiChannelModeStopScanning();
-						}
+						uiVFOModeStopScanning();
+						wasScanning = true;
+					}
+					else if (scanCleanup == RADIO_GUIDE_SCAN_CLEANUP_CHANNEL)
+					{
+						uiChannelModeStopScanning();
 						wasScanning = true;
 					}
 					else
@@ -1156,7 +1157,8 @@ void applicationMainTask(void)
 		function_event = NO_EVENT;
 		keyFunction = NO_EVENT;
 		int currentMenu = menuSystemGetCurrentMenuNumber();
-		if (KEYCHECK_SHORTUP_NUMBER(keys) && (buttons & BUTTON_SK2) && ((currentMenu == UI_VFO_MODE) || (currentMenu == UI_CHANNEL_MODE)))
+		if (KEYCHECK_SHORTUP_NUMBER(keys) && (buttons & BUTTON_SK2) &&
+				radioGuideQuickkeyExecutionAllowed(currentMenu, UI_CHANNEL_MODE, UI_VFO_MODE))
 		{
 			keyFunction = codeplugGetQuickkeyFunctionID(keys.key);
 			int menuFunction = QUICKKEY_MENUID(keyFunction);
