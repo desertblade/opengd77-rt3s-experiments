@@ -352,7 +352,7 @@ switches to DMR autodetection.
 | Key | Action |
 |---|---|
 | SHORT SK1 | Repeat the current voice prompt; stop playback if a prompt is already playing |
-| LONG SK1 | Show channel settings and receive/transmit details while held |
+| HOLD SK1 | Show channel settings and receive/transmit details while held |
 | XLONG SK1 | Announce those details; requires voice prompts enabled |
 | SHORT SK2 | During a displayed DMR caller, adopt its TG/private ID and differing TS/CC on release |
 | HOLD SK2 | Enter DMR monitor |
