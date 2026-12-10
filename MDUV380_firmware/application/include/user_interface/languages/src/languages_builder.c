@@ -161,7 +161,7 @@ static bool CreateLanguageFile(const stringsTable_t *language, const char *filen
 
 static void checkLanguage(const stringsTable_t *l, const char *name)
 {
-     size_t len = sizeof(stringsTable_t) - (sizeof(*l->magicNumber));
+     size_t len = sizeof(stringsTable_t) - sizeof(l->magicNumber);
      char buffer[LANGUAGE_TEXTS_LENGTH + 1];
      const char *p = l->LANGUAGE_NAME;
      bool hasError = false;
