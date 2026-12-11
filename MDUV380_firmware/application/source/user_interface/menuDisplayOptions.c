@@ -110,7 +110,7 @@ enum
 	DISPLAY_DMR_LAST_TALKER_ON_SCREEN,
 #if defined(HAS_EMCOM_UI)
 	DISPLAY_EMCOM_STYLE, // Fork: main screen style
-	DISPLAY_EMCOM_PALETTE, // Apply the selected built-in palette system-wide or allow saved themes
+	DISPLAY_EMCOM_PALETTE, // Apply the selected preset palette system-wide or allow saved themes
 #endif
 	NUM_DISPLAY_MENU_ITEMS
 };
@@ -332,7 +332,7 @@ static void updateScreen(bool isFirstRun)
 				case DISPLAY_EMCOM_PALETTE:
 					leftSide = "Palette";
 					rightSideConst = (emcomStyleEnabled() ?
-							(settingsIsOptionBitSet(BIT_UI_EMCOM_BUILTIN_PALETTE) ? "Built-in" : "Custom") : currentLanguage->n_a);
+							(settingsIsOptionBitSet(BIT_UI_EMCOM_BUILTIN_PALETTE) ? "Preset" : "Custom") : currentLanguage->n_a);
 					break;
 #endif
 

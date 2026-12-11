@@ -7,7 +7,7 @@ marked *(untested)* build and pass host tests but still need on-air checking.
 
 ## R20260131-SP7TQ.11 — 2026-12-10
 
-* **EMCOM palette control:** *Options → Display → Palette* applies the selected built-in EMCOM style across theme-driven screens or allows saved custom themes to override it, including the EMCOM main screen colors. The choice persists across reboots without erasing custom themes.
+* **EMCOM palette control:** *Options → Display → Palette* applies the selected preset EMCOM style across theme-driven screens or allows saved custom themes to override it, including the EMCOM main screen colors. The choice persists across reboots without erasing custom themes.
 **Flash the new language pack** (`OpenGD77_Languages.zip`, version 10) together with this firmware to use the translated Global SQL label.
 **Flash the new language pack** (`OpenGD77_Languages.zip`, version 10) together with this firmware; the radio does not load older packs.
 
