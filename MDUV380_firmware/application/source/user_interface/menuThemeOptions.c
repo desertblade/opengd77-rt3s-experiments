@@ -486,6 +486,9 @@ static void handleBrowserEvent(uiEvent_t *ev)
 			}
 
 			displayThemeResetToDefault();
+#if defined(HAS_EMCOM_UI)
+			emcomInvalidateScreen();
+#endif
 			menuSystemPopAllAndDisplayRootMenu();
 			return;
 		}

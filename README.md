@@ -271,9 +271,12 @@ customized theme is present. In *Options → Display → Palette*, choose
 theme-driven screens, or *Custom* to allow saved Day/Night themes to override
 it. This choice persists across reboots and does not erase saved custom themes.
 A theme matching the Classic default is ignored in EMCOM so it cannot mask the
-built-in palette. In *Options → Theme*, `*` loads the EMCOM palette into a
-custom theme, `GREEN` applies it, and `SK2+GREEN` applies and saves it for use
-after reboot.
+built-in palette. In *Custom* mode, the EMCOM main screen also reads its
+background, text, divider, panel, meter and state colors from the matching
+Day/Night theme entries. Shape cues and bold text remain tied to the selected
+screen style. In *Options → Theme*, `*` loads the EMCOM palette into a custom
+theme, `GREEN` applies it, and `SK2+GREEN` applies and saves it for use after
+reboot.
 
 #### Accessibility styles: EMCOM mono and EMCOM contr *(untested)*
 

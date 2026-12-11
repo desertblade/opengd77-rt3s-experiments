@@ -231,6 +231,7 @@ typedef struct
 } emcomPositionDisplay_t;
 
 static const emcomPalette_t *pal = &PALETTE_DARK;
+static emcomPalette_t customPalette;
 static bool vfoAllowed = true;
 static bool channelAllowed = true;
 static const emcomLayout_t *lastRenderedLayout = &EMCOM_LAYOUT_COMPACT;
@@ -349,11 +350,19 @@ static void divider(int16_t y)
 	fill(0, y, DISPLAY_SIZE_X, 1, pal->line);
 }
 
+static uint32_t themeItemRgb(themeItem_t item)
+{
+	uint16_t platformColour = PLATFORM_COLOUR_FORMAT_SWAP_BYTES(themeItems[DAYTIME_CURRENT][item]);
+
+	return PLATFORM_COLOUR_FORMAT_TO_RGB888(platformColour);
+}
+
 static void selectPalette(void)
 {
+	emcomStyle_t style = emcomStyleGet();
 	bool night = (DAYTIME_CURRENT == NIGHT);
 
-	switch (emcomStyleGet())
+	switch (style)
 	{
 		case EMCOM_STYLE_MONO:
 			pal = (night ? &PALETTE_MONO_NIGHT : &PALETTE_MONO);
@@ -364,6 +373,28 @@ static void selectPalette(void)
 		default:
 			pal = (night ? &PALETTE_NIGHT : &PALETTE_DARK);
 			break;
+	}
+
+	if (settingsIsOptionBitSet(BIT_UI_EMCOM_BUILTIN_PALETTE) == false)
+	{
+		// Reuse the existing Day/Night theme roles so the theme editor controls
+		// the EMCOM screen too. Related EMCOM colors use separate theme roles
+		// where the editor already exposes them.
+		customPalette.bg = themeItemRgb(THEME_ITEM_BG);
+		customPalette.fg = themeItemRgb(THEME_ITEM_FG_DEFAULT);
+		customPalette.mut = themeItemRgb(THEME_ITEM_FG_DECORATION);
+		customPalette.line = themeItemRgb(THEME_ITEM_FG_POLAR_DRAWING);
+		customPalette.bar = themeItemRgb(THEME_ITEM_BG_MENU_NAME);
+		customPalette.barFg = themeItemRgb(THEME_ITEM_FG_MENU_NAME);
+		customPalette.rx = themeItemRgb(THEME_ITEM_FG_RSSI_BAR);
+		customPalette.tx = themeItemRgb(THEME_ITEM_FG_TX_FREQ);
+		customPalette.scan = themeItemRgb(THEME_ITEM_FG_RSSI_BAR_S9P);
+		customPalette.info = themeItemRgb(THEME_ITEM_FG_OPTIONS_VALUE);
+		customPalette.seg = themeItemRgb(THEME_ITEM_BG_HEADER_TEXT);
+		customPalette.cues = emcomShapeCues();
+		customPalette.large = (style == EMCOM_STYLE_CONTRAST);
+		customPalette.txFg = (customPalette.cues ? customPalette.bg : customPalette.fg);
+		pal = &customPalette;
 	}
 }
 
@@ -413,13 +444,17 @@ bool emcomShapeCues(void)
 	return ((style == EMCOM_STYLE_MONO) || (style == EMCOM_STYLE_CONTRAST));
 }
 
-// Applies the screen style setting to the whole UI: flat boxes and built-in EMCOM palettes.
-// Saved custom themes are loaded when Classic is selected.
+// Applies the screen style setting to the whole UI: flat boxes and the selected theme palette.
 void emcomApplyStyle(void)
 {
 	displaySetFlatStyle(emcomStyleEnabled());
 	themeInit(true);
 	displayThemeResetToDefault();
+	emcomInvalidateScreen();
+}
+
+void emcomInvalidateScreen(void)
+{
 	drawn.valid = false;
 }
 

@@ -57,7 +57,8 @@ void emcomStyleSet(emcomStyle_t style); // setting only, call emcomApplyStyle() 
 const char *emcomStyleName(emcomStyle_t style);
 bool emcomStyleEnabled(void);       // the setting: any EMCOM variant
 bool emcomShapeCues(void);          // mono / contrast: state also shown by shape (stripes, inverse chips)
-void emcomApplyStyle(void);         // flat boxes + default colours for the whole UI (boot, setting change)
+void emcomApplyStyle(void);         // flat boxes + selected palette for the whole UI (boot, setting change)
+void emcomInvalidateScreen(void);   // force a full redraw after theme colors change
 bool emcomScreenActive(void);       // the setting + a VFO / channel / TX screen that uses it now
 void emcomSetVfoAllowed(bool allowed); // VFO mode: false in sweep / dual watch / frequency entry
 void emcomSetChannelAllowed(bool allowed); // channel mode: false for the channel details / direct channel entry
