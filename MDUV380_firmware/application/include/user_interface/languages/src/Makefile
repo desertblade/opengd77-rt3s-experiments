@@ -43,6 +43,7 @@ dist: clean $(TARGET)
 
 
 check: clean all
+	python3 ../radio_guide/generate.py --check
 	./$(TARGET) --check-languages
 
 

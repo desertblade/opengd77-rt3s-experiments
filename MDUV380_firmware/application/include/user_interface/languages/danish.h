@@ -341,6 +341,9 @@ const stringsTable_t danishLanguage =
 .aprs_global			= "Global", // MaxLen: 16
 .radio_guide			= "Radio guide",
 .global_squelch			= "Delt SQL",
+.radioGuideText = {
+#include "radio_guide/danish.inc"
+},
 };
 /********************************************************************
  *

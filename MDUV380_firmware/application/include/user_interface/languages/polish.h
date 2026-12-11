@@ -341,6 +341,9 @@ const stringsTable_t polishLanguage =
 .aprs_global			= "Globalny", // MaxLen: 16
 .radio_guide			= "Pomoc skrotow",
 .global_squelch			= "Wspólny SQL",
+.radioGuideText = {
+#include "radio_guide/polish.inc"
+},
 };
 /********************************************************************
  *

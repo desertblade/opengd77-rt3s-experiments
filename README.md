@@ -427,8 +427,8 @@ series, `--bgr` if red and blue are swapped).
 
 ### Radio guide — *Options → Radio guide*
 
-The RT3S Radio Guide currently uses English guide text; its Options menu label
-follows the selected radio language. Its topic index opens
+The RT3S Radio Guide text and Options menu label follow the selected radio
+language. Its topic index opens
 11 operating reference pages: Channel, VFO, DMR, Modes & Locks, Side Keys,
 Quickkeys, Channel Scan, VFO Scan, Dual Watch, Band Scope, and APRS. The
 Quickkeys page lists the current SK2+digit assignments.

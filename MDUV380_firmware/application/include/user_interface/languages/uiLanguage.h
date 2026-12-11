@@ -35,7 +35,7 @@
 #else
 #define LANGUAGE_TAG_MAGIC_NUMBER { 'G', 'D', '7', '7' }, { 'L', 'A', 'N', 'G' } // Never change this tag.
 #endif
-#define LANGUAGE_TAG_VERSION      { 0x00, 0x00, 0x00, 0x0B } // Bump the version each time the language struct is changed
+#define LANGUAGE_TAG_VERSION      { 0x00, 0x00, 0x00, 0x0C } // Bump the version each time the language struct is changed
 
 typedef enum
 {
@@ -51,7 +51,6 @@ typedef enum
 	RADIO_GUIDE_TEXT_BLACKOUT,
 	RADIO_GUIDE_TEXT_SOS_TWICE,
 	RADIO_GUIDE_TEXT_DAY_NIGHT,
-	RADIO_GUIDE_TEXT_BAND_SCOPE,
 	RADIO_GUIDE_TEXT_REVERSE_REPEATER,
 	RADIO_GUIDE_TEXT_TUNE_FREQUENCY,
 	RADIO_GUIDE_TEXT_TO_CHANNEL,
@@ -63,7 +62,6 @@ typedef enum
 	RADIO_GUIDE_TEXT_SHORTCUT_HELP,
 	RADIO_GUIDE_TEXT_PAGE_NAVIGATION,
 	RADIO_GUIDE_TEXT_EXIT,
-	RADIO_GUIDE_TEXT_APRS_RX_TOGGLE,
 	RADIO_GUIDE_TEXT_SIDE_KEYS_TITLE,
 	RADIO_GUIDE_TEXT_GENERAL_MUTE,
 	RADIO_GUIDE_TEXT_GENERAL_FM_FMN,
@@ -101,11 +99,6 @@ typedef enum
 	RADIO_GUIDE_TEXT_SCAN_REVERSE,
 	RADIO_GUIDE_TEXT_SCAN_SKIP_CHANNEL,
 	RADIO_GUIDE_TEXT_SCAN_SKIP_FREQUENCY,
-	RADIO_GUIDE_TEXT_NET_CONTROL,
-	RADIO_GUIDE_TEXT_WAYPOINTS,
-	RADIO_GUIDE_TEXT_SKED,
-	RADIO_GUIDE_TEXT_DECODERS,
-	RADIO_GUIDE_TEXT_DMR_SMS,
 	RADIO_GUIDE_TEXT_DUAL_WATCH_TITLE,
 	RADIO_GUIDE_TEXT_DMR_TITLE,
 	RADIO_GUIDE_TEXT_APRS_TITLE,
@@ -465,6 +458,7 @@ typedef struct
    const char aprs_global[LANGUAGE_TEXTS_LENGTH];// Fork: APRS options entry: global beacon profile
    const char radio_guide[LANGUAGE_TEXTS_LENGTH];// Fork: Options-menu entry for the on-radio shortcut guide
    const char global_squelch[LANGUAGE_TEXTS_LENGTH];// MaxLen: 16 including ':' and .on or .off
+   const char radioGuideText[RADIO_GUIDE_TEXT_COUNT][LANGUAGE_TEXTS_LENGTH];// On-radio guide page titles and descriptions
 } stringsTable_t;
 
 #endif // _OPENGD77_UILANGUAGE_H_

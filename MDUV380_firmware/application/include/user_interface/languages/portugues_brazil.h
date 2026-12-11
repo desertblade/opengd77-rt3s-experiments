@@ -341,6 +341,9 @@ const stringsTable_t portuguesBrazilLanguage =
 .aprs_global			= "Global", // MaxLen: 16
 .radio_guide			= "Guia do radio",
 .global_squelch			= "SQL global",
+.radioGuideText = {
+#include "radio_guide/portugues_brazil.inc"
+},
 };
 /*********************************************************************
  *

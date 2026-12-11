@@ -26,6 +26,8 @@ ENGLISH = os.path.join(ROOT, "MDUV380_firmware", "application", "include",
                        "user_interface", "languages", "english.h")
 LANGUAGES = os.path.join(ROOT, "MDUV380_firmware", "application", "include",
                          "user_interface", "languages")
+ENGLISH_GUIDE = os.path.join(LANGUAGES, "radio_guide", "english.inc")
+RADIO_GUIDE_DIR = os.path.dirname(ENGLISH_GUIDE)
 LANGUAGE_HEADER = os.path.join(LANGUAGES, "uiLanguage.h")
 NAVIGATION_HEADER = os.path.join(ROOT, "MDUV380_firmware", "application", "include",
                                  "user_interface", "radioGuideNavigation.h")
@@ -225,15 +227,12 @@ def c_string_bytes(raw, source_name, entry_name):
 
 def parse_english_guide_strings(path):
     raw = open(path, "rb").read()
-    array = re.search(
-        rb"static const char\s+radioGuideText\s*\[\s*RADIO_GUIDE_TEXT_COUNT\s*\]"
-        rb"\s*\[\s*LANGUAGE_TEXTS_LENGTH\s*\]\s*=\s*\{(.*?)\n\};", raw, re.S)
-    if not array:
-        raise RuntimeError(f"cannot find the English radioGuideText table in {path}")
     values = {}
     entries = re.findall(
         rb"\[RADIO_GUIDE_TEXT_(\w+)\]\s*=\s*\"((?:\\.|[^\"\\])*)\"",
-        array.group(1))
+        raw)
+    if not entries:
+        raise RuntimeError(f"cannot find Radio Guide strings in {path}")
     for raw_name, raw_value in entries:
         name = raw_name.decode("ascii")
         if name in values:
@@ -259,11 +258,11 @@ def build_sample_quickkeys(guide):
         "North America 01",               # 16-character zone name
         parse_language_member(ENGLISH, "contacts") + " 2",  # menu entry ID
         guide["SEND_BEACON"].decode("latin-1"),
-        guide["BAND_SCOPE"].decode("latin-1"),
+        guide["BAND_SCOPE_TITLE"].decode("latin-1"),
         guide["SCOPE_PEAK"].decode("latin-1"),
         guide["SOS_TWICE"].decode("latin-1"),
         parse_language_member(ENGLISH, "display_options") + " 2 >",  # entry + FUNC_RIGHT
-        guide["DMR_SMS"].decode("latin-1"),
+        "DMR SMS",
     ]
 
 
@@ -353,7 +352,7 @@ def read_pages(source):
     if "COUNT" not in text_enum:
         raise RuntimeError("RADIO_GUIDE_TEXT_COUNT is missing")
     text_ids = set(text_enum) - {"COUNT"}
-    guide = parse_english_guide_strings(SOURCE)
+    guide = parse_english_guide_strings(ENGLISH_GUIDE)
     sample_quickkeys = build_sample_quickkeys(guide)
     if set(guide) != text_ids:
         raise RuntimeError(
@@ -475,6 +474,67 @@ def parse_languages(layout, guide, pages):
     headers = [os.path.join(LANGUAGES, name + ".h") for name in sorted(supported)]
 
     footer_capacity = (layout["width"] - layout["footer_x"]) // layout["font_width"]
+    for name in sorted(supported):
+        fragment = os.path.join(RADIO_GUIDE_DIR, name + ".inc")
+        localized = parse_english_guide_strings(fragment)
+        if set(localized) != set(guide):
+            raise RuntimeError(
+                f"{name} Radio Guide string mismatch; missing={sorted(set(guide) - set(localized))}, "
+                f"extra={sorted(set(localized) - set(guide))}")
+        for text_id, value in localized.items():
+            if not value:
+                raise RuntimeError(f"{name} Radio Guide text {text_id} is empty")
+            if len(value) >= layout["language_text_size"]:
+                raise RuntimeError(f"{name} Radio Guide text {text_id} exceeds the encoded byte limit")
+            unsupported = sorted({byte for byte in value
+                                  if byte != 0x20 and not (layout["glyph_first"] <= byte <
+                                                         layout["glyph_first"] + layout["glyph_count"])})
+            if unsupported:
+                raise RuntimeError(
+                    f"{name} Radio Guide text {text_id} uses unsupported font bytes: {unsupported}")
+            if text_id.endswith("_TITLE") and len(value) > (
+                    layout["width"] // layout["title_width"]):
+                raise RuntimeError(f"{name} Radio Guide title {text_id} is too wide")
+
+        for page in pages:
+            if page.get("is_index"):
+                for number, _, text_id in page["rows"]:
+                    title = localized[text_id]
+                    if text_id == "APRS_TITLE":
+                        title += b" (LONG 1)"
+                    if len(title) >= layout["index_title_buffer_size"]:
+                        raise RuntimeError(f"{name} topic title {text_id} exceeds the firmware buffer")
+                    if (layout["index_title_x"] + len(title) * layout["font_width"] >
+                            layout["width"]):
+                        raise RuntimeError(f"{name} topic title {text_id} exceeds the index column")
+                continue
+            for key, _, text_id in page["rows"]:
+                if page["quickkeys"]:
+                    if key == "SETUP":
+                        setup = (localized["QUICKKEYS_SETUP_PREFIX"] +
+                                 localized["QUICKKEYS_SETUP_SUFFIX"])
+                        if len(setup) * layout["font_width"] > layout["width"]:
+                            raise RuntimeError(f"{name} Quickkeys setup instruction exceeds display width")
+                    continue
+                if key == "FOOTER_HINT":
+                    hint = localized[text_id] + localized["DUAL_WATCH_START_SUFFIX"]
+                    if len(hint) * layout["font_width"] > layout["width"]:
+                        raise RuntimeError(f"{name} Dual Watch footer hint exceeds display width")
+                elif key == "SECTION_HEADER":
+                    if len(localized[text_id]) * layout["font_width"] > layout["width"]:
+                        raise RuntimeError(f"{name} section title {text_id} exceeds display width")
+                elif len(localized[text_id]) > layout["static_chars"]:
+                    raise RuntimeError(f"{name} guide text {text_id} exceeds the description column")
+
+        footer_lines = (
+            b"UP/DN/KNOB:" + localized["GUIDE_MOVE"] + b" 1-0:" + localized["GUIDE_OPEN"],
+            b"UP/DN/KNOB:" + localized["PAGE_NAVIGATION"],
+            b"GRN:" + localized["GUIDE_OPEN"] + b" RED:" + localized["EXIT"],
+            b"GRN:" + localized["GUIDE_INDEX"] + b" RED:" + localized["EXIT"],
+        )
+        if any((len(line) > footer_capacity) or (len(line) >= 40) for line in footer_lines):
+            raise RuntimeError(f"{name} Radio Guide navigation footer is too wide")
+
     for name, value in guide.items():
         if not value:
             raise RuntimeError(f"English guide text {name} is empty")

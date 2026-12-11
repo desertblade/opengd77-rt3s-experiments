@@ -341,6 +341,9 @@ const stringsTable_t romanianLanguage =
 .aprs_global			= "Global", // MaxLen: 16
 .radio_guide			= "Ghid radio",
 .global_squelch			= "SQL comun",
+.radioGuideText = {
+#include "radio_guide/romanian.inc"
+},
 };
 /********************************************************************
  *
