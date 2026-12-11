@@ -49,7 +49,9 @@ enum
 	RADIO_OPTIONS_MENU_SCAN_STEP_TIME,
 	RADIO_OPTIONS_MENU_SCAN_MODE,
 	RADIO_OPTIONS_MENU_SCAN_ON_BOOT,
+#if defined(HAS_GLOBAL_SQUELCH)
 	RADIO_OPTIONS_MENU_GLOBAL_SQUELCH,
+#endif
 	RADIO_OPTIONS_MENU_SQUELCH_DEFAULT_VHF,
 #if ! (defined(PLATFORM_MD9600) || defined(PLATFORM_MD380))
 	RADIO_OPTIONS_MENU_SQUELCH_DEFAULT_220MHz,
@@ -67,8 +69,12 @@ enum
 
 static bool isBandSquelchLocked(int item)
 {
+#if defined(HAS_GLOBAL_SQUELCH)
 	return (nonVolatileSettings.globalSquelch != 0U) &&
 			(item >= RADIO_OPTIONS_MENU_SQUELCH_DEFAULT_VHF) && (item <= RADIO_OPTIONS_MENU_SQUELCH_DEFAULT_UHF);
+#else
+	return false;
+#endif
 }
 
 menuStatus_t menuRadioOptions(uiEvent_t *ev, bool isFirstRun)
@@ -196,10 +202,12 @@ static void updateScreen(bool isFirstRun)
 					leftSide = currentLanguage->scan_on_boot;
 					rightSideConst = (settingsIsOptionBitSet(BIT_SCAN_ON_BOOT_ENABLED) ? currentLanguage->on : currentLanguage->off);
 					break;
+#if defined(HAS_GLOBAL_SQUELCH)
 				case RADIO_OPTIONS_MENU_GLOBAL_SQUELCH:
 					leftSide = currentLanguage->global_squelch;
 					rightSideConst = ((nonVolatileSettings.globalSquelch != 0U) ? currentLanguage->on : currentLanguage->off);
 					break;
+#endif
 				case RADIO_OPTIONS_MENU_SQUELCH_DEFAULT_VHF:
 					leftSide = currentLanguage->squelch_VHF;
 					squelchBand = RADIO_BAND_VHF;
@@ -459,12 +467,14 @@ static void handleEvent(uiEvent_t *ev)
 						settingsSetOptionBit(BIT_SCAN_ON_BOOT_ENABLED, true);
 					}
 					break;
+#if defined(HAS_GLOBAL_SQUELCH)
 				case RADIO_OPTIONS_MENU_GLOBAL_SQUELCH:
 					if (nonVolatileSettings.globalSquelch == 0U)
 					{
 						settingsSet(nonVolatileSettings.globalSquelch, trxGetSquelchLevel(currentRadioDevice->trxCurrentBand[TRX_RX_FREQ_BAND], trxGetMode()));
 					}
 					break;
+#endif
 				case RADIO_OPTIONS_MENU_SQUELCH_DEFAULT_VHF:
 					if (nonVolatileSettings.squelchDefaults[RADIO_BAND_VHF] < CODEPLUG_MAX_VARIABLE_SQUELCH)
 					{
@@ -574,12 +584,14 @@ static void handleEvent(uiEvent_t *ev)
 						settingsSetOptionBit(BIT_SCAN_ON_BOOT_ENABLED, false);
 					}
 					break;
+#if defined(HAS_GLOBAL_SQUELCH)
 				case RADIO_OPTIONS_MENU_GLOBAL_SQUELCH:
 					if (nonVolatileSettings.globalSquelch != 0U)
 					{
 						settingsSet(nonVolatileSettings.globalSquelch, (uint8_t)0U);
 					}
 					break;
+#endif
 				case RADIO_OPTIONS_MENU_SQUELCH_DEFAULT_VHF:
 					if (nonVolatileSettings.squelchDefaults[RADIO_BAND_VHF] > 1)
 					{

@@ -19,7 +19,7 @@
 #define APRS_RX_CALL_LEN       10U  // "SP5ABC-15" / 9 chars object name + NUL
 #define APRS_RX_MAX_PATH        8U
 #define APRS_RX_MAX_STATIONS   16U
-#define APRS_RX_MSG_TEXT_LEN   68U  // 67 chars max (APRS 1.0.1) + NUL
+#define APRS_RX_MSG_TEXT_LEN   128U // 67 chars in APRS 1.0.1, but warnings and bulletins are often longer (+ NUL)
 #define APRS_RX_MSG_ID_LEN     6U   // 5 chars max + NUL
 #define APRS_RX_MAX_MESSAGES   5U
 #define APRS_RX_TONE_TEXT_LEN  64U  // DTMF / CW decoded text kept for display

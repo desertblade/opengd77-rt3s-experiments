@@ -62,7 +62,7 @@ static uint32_t generation;
 static aprsRxStation_t stations[APRS_RX_MAX_STATIONS]; // [0] = last heard
 static uint32_t stationCount;
 
-static APRS_RX_CCMRAM aprsRxMsgEntry_t messages[APRS_RX_MAX_MESSAGES]; // CCM: only read below messageCount
+static aprsRxMsgEntry_t messages[APRS_RX_MAX_MESSAGES]; // main RAM: CCM is full
 static uint32_t messageCount;
 
 typedef struct

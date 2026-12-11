@@ -395,56 +395,9 @@ void trxReadRSSIAndNoise(bool force)
 	}
 }
 
-uint8_t trxGetSquelchLevel(uint32_t band, int mode)
-{
-	// Monitor mode uses the band threshold for DMR detection and opens FM through the channel's level.
-	if ((nonVolatileSettings.globalSquelch != 0U) && (monitorModeData.isEnabled == false))
-	{
-		return nonVolatileSettings.globalSquelch;
-	}
-
-	if ((mode == RADIO_MODE_ANALOG) && (currentChannelData->sql != 0U))
-	{
-		return currentChannelData->sql;
-	}
-
-	return nonVolatileSettings.squelchDefaults[band];
-}
-
-uint8_t trxGetAnalogSquelchLevel(uint32_t band)
-{
-	return trxGetSquelchLevel(band, RADIO_MODE_ANALOG);
-}
-
 static uint8_t trxGetSquelchNoiseThreshold(uint32_t band, int mode)
 {
 	return TRX_SQUELCH_MAX - ((trxGetSquelchLevel(band, mode) - 1) * TRX_SQUELCH_INC);
-}
-
-void trxStepAnalogSquelch(int dir)
-{
-	const uint8_t globalSquelch = nonVolatileSettings.globalSquelch;
-	if ((globalSquelch != 0U) && (trxGetMode() != RADIO_MODE_ANALOG))
-	{
-		return;
-	}
-
-	const int level = (globalSquelch != 0U ? globalSquelch :
-			trxGetAnalogSquelchLevel(currentRadioDevice->trxCurrentBand[TRX_RX_FREQ_BAND])) + dir;
-	const uint8_t sql = (uint8_t)CLAMP(level, CODEPLUG_MIN_VARIABLE_SQUELCH, CODEPLUG_MAX_VARIABLE_SQUELCH);
-
-	if (globalSquelch == 0U)
-	{
-		currentChannelData->sql = sql;
-	}
-	else if (sql != globalSquelch)
-	{
-		settingsSet(nonVolatileSettings.globalSquelch, sql);
-		for (uint32_t band = 0; band < RADIO_BANDS_TOTAL_NUM_SQUELCH; band++)
-		{
-			settingsSet(nonVolatileSettings.squelchDefaults[band], sql);
-		}
-	}
 }
 
 bool trxCarrierDetected(RadioDevice_t deviceId)
@@ -1346,6 +1299,61 @@ int trxGetNoisedBm(RadioDevice_t deviceId)
 int trxGetSNRMargindBm(RadioDevice_t deviceId)
 {
 	return (trxGetRSSIdBm(deviceId) - trxGetNoisedBm(deviceId));
+}
+
+uint8_t trxGetSquelchLevel(uint32_t band, int mode)
+{
+#if defined(HAS_GLOBAL_SQUELCH)
+	// Monitor mode uses the band threshold for DMR detection and opens FM through the channel's level.
+	if ((nonVolatileSettings.globalSquelch != 0U) && (monitorModeData.isEnabled == false))
+	{
+		return nonVolatileSettings.globalSquelch;
+	}
+#endif
+
+	if ((mode == RADIO_MODE_ANALOG) && (currentChannelData->sql != 0U))
+	{
+		return currentChannelData->sql;
+	}
+
+	return nonVolatileSettings.squelchDefaults[band];
+}
+
+uint8_t trxGetAnalogSquelchLevel(uint32_t band)
+{
+	return trxGetSquelchLevel(band, RADIO_MODE_ANALOG);
+}
+
+void trxStepAnalogSquelch(int dir)
+{
+#if defined(HAS_GLOBAL_SQUELCH)
+	const uint8_t globalSquelch = nonVolatileSettings.globalSquelch;
+	if ((globalSquelch != 0U) && (trxGetMode() != RADIO_MODE_ANALOG))
+	{
+		return;
+	}
+#else
+	const uint8_t globalSquelch = 0U;
+#endif
+
+	const int level = (globalSquelch != 0U ? globalSquelch :
+			trxGetAnalogSquelchLevel(currentRadioDevice->trxCurrentBand[TRX_RX_FREQ_BAND])) + dir;
+	const uint8_t sql = (uint8_t)CLAMP(level, CODEPLUG_MIN_VARIABLE_SQUELCH, CODEPLUG_MAX_VARIABLE_SQUELCH);
+
+	if (globalSquelch == 0U)
+	{
+		currentChannelData->sql = sql;
+	}
+#if defined(HAS_GLOBAL_SQUELCH)
+	else if (sql != globalSquelch)
+	{
+		settingsSet(nonVolatileSettings.globalSquelch, sql);
+		for (uint32_t band = 0; band < RADIO_BANDS_TOTAL_NUM_SQUELCH; band++)
+		{
+			settingsSet(nonVolatileSettings.squelchDefaults[band], sql);
+		}
+	}
+#endif
 }
 
 uint8_t trxGetSignalRaw(RadioDevice_t deviceId)

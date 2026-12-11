@@ -16,6 +16,7 @@
 #include "functions/sound.h"
 #include "interfaces/i2s.h"
 #include "functions/aprsRx.h"
+#include "functions/aprs.h"
 #include "functions/ticks.h"
 #include "functions/aprsText.h"
 #include "functions/fieldData.h"
@@ -1351,13 +1352,27 @@ static void aprsMonDraw(void)
 	displayThemeApply(THEME_ITEM_FG_RX_FREQ, THEME_ITEM_BG_HEADER_TEXT);
 	displayPrintCore(freqX, sy, line, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
 
-	snprintf(line, sizeof(line), "OK%u E%u", (unsigned)st.framesOk, (unsigned)st.crcErrors);
-	if ((x + (int16_t)(strlen(line) * 6)) > (freqX - 4))
+	aprsBeaconWait_t bcnWait = aprsBeaconingWaitReason();
+	if (bcnWait != APRS_BEACON_WAIT_NONE)
 	{
-		snprintf(line, sizeof(line), "%u/%u", (unsigned)st.framesOk, (unsigned)st.crcErrors); // big counts
+		// Fork: an automatic beacon is held, say why instead of the frame counts
+		snprintf(line, sizeof(line), "BCN %s", aprsBeaconingWaitText(bcnWait));
+		if ((x + (int16_t)((strlen(line) * 6) + 4)) > (freqX - 2))
+		{
+			snprintf(line, sizeof(line), "%s", aprsBeaconingWaitText(bcnWait));
+		}
+		aprsMonChip(x, sy, line, THEME_ITEM_FG_RSSI_BAR_S9P);
 	}
-	displayThemeApply(THEME_ITEM_FG_HEADER_TEXT, THEME_ITEM_BG_HEADER_TEXT);
-	displayPrintCore(x, sy, line, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+	else
+	{
+		snprintf(line, sizeof(line), "OK%u E%u", (unsigned)st.framesOk, (unsigned)st.crcErrors);
+		if ((x + (int16_t)(strlen(line) * 6)) > (freqX - 4))
+		{
+			snprintf(line, sizeof(line), "%u/%u", (unsigned)st.framesOk, (unsigned)st.crcErrors); // big counts
+		}
+		displayThemeApply(THEME_ITEM_FG_HEADER_TEXT, THEME_ITEM_BG_HEADER_TEXT);
+		displayPrintCore(x, sy, line, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+	}
 
 	displayThemeApply(THEME_ITEM_FG_DECORATION, THEME_ITEM_BG);
 	displayDrawFastHLine(0, (APRS_MON_LIST_Y - 2), DISPLAY_SIZE_X, true);

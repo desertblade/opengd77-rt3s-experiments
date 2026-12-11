@@ -65,6 +65,28 @@ _Static_assert(sizeof(dmrSmsRecord_t) <= PAGE_SIZE, "DMR SMS record fits a flash
 
 // Interrupt side: reassembly (about 760 bytes, the only large part)
 static dmrSmsRx_t rx;
+static volatile uint32_t rxLastBurstMs; // last data burst fed (interrupt)
+
+// Fork (issue #79): a PDU whose call ends without a valid terminator (weak signal, a lost
+// burst) stayed half received, and dmrSmsRxHold() then refused every send as CHANNEL BUSY
+// until a power cycle. Blocks come every 60 ms: after RX_STALE_MS without one it is ended as
+// a call end would (kept for a merge with its repeat).
+#define RX_STALE_MS        2000U
+
+static void rxEndStale(void)
+{
+	if ((rx.haveHeader == 0U) || rx.ready || rx.hold || ((ticksGetMillis() - rxLastBurstMs) < RX_STALE_MS))
+	{
+		return;
+	}
+	interruptsDisableC6000Interrupts();
+	if (rx.haveHeader && (rx.ready == 0U) && ((ticksGetMillis() - rxLastBurstMs) >= RX_STALE_MS))
+	{
+		dmrSmsRxCallEnd(&rx);
+		dmrSmsDiag.stale++;
+	}
+	interruptsEnableC6000Interrupts();
+}
 
 // Inbox index (main loop)
 static bool     initialised = false;
@@ -360,6 +382,7 @@ void dmrSmsIsrBurst(int dataType, const uint8_t *payload)
 			dmrSmsDiag.r34++;
 			break;
 	}
+	rxLastBurstMs = ticksGetMillis();
 	dmrSmsRxFeed(&rx, dataType, payload, trxDMRID);
 	if ((wasReady == 0U) && (rx.ready != 0U))
 	{
@@ -433,6 +456,7 @@ void dmrSmsTick(void)
 #if defined(HAS_DMR_SMS_TX)
 	txTick();
 #endif
+	rxEndStale();
 	if (rx.ready == 0U)
 	{
 		return;

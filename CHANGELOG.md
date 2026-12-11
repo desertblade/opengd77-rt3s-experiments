@@ -5,12 +5,20 @@ This is an independent fork maintained by **Marcin SP7TQ**, based on the
 upstream [OpenGD77](https://www.opengd77.com/) R20260131 source. Features
 marked *(untested)* build and pass host tests but still need on-air checking.
 
-## Unreleased
+## R20260131-SP7TQ.11 — 2026-12-10
 
 * **EMCOM palette control:** *Options → Display → Palette* applies the selected built-in EMCOM style across theme-driven screens or allows saved custom themes to override it, including the EMCOM main screen colors. The choice persists across reboots without erasing custom themes.
 **Flash the new language pack** (`OpenGD77_Languages.zip`, version 10) together with this firmware to use the translated Global SQL label.
+**Flash the new language pack** (`OpenGD77_Languages.zip`, version 10) together with this firmware; the radio does not load older packs.
 
+* **Zone change with the rotary knob** (PR #69 by desertblade): in channel mode `SK2` + the rotary knob changes the zone, with a short popup of the zone name.
 * **Global squelch.** *Options → Radio → Global SQL* gives FM reception and DMR carrier detection one squelch level that survives channel changes and power off. Turning it on copies the current FM level or the band default in DMR. Adjusting the global level in FM also overwrites the saved band defaults. With *Global SQL* off, FM uses the channel or VFO setting and DMR uses the saved band default. After upgrading, reassign saved Radio options quickkeys from the VHF squelch entry onward. *(Untested on the radio.)*
+* Global SQL is left out on the MD-9600 and RD-5R, whose settings use that byte for the channel index (PR #78 by Flight3R).
+* **Fix: long APRS messages cut after 67 characters.** Received messages and bulletins (weather warnings are often longer than the 67 characters of APRS 1.0.1) are now kept up to 127 characters, and the message view wraps all of it.
+* **APRS: why an automatic beacon does not go out.** In Auto / Smart mode the APRS screen shows a `BCN …` chip instead of the frame counts while a beacon is held: `SCAN` (scan or dual watch with a channel profile: use the Global profile to beacon while scanning), `BUSY` (squelch open or DMR traffic), `NO POS` (GPS without a fix, no saved location), `NO CFG` (no usable APRS profile), `NO TX` (TX inhibit, RX only, out of band) or `PAUSED`. A beacon held for longer than one interval is written to the event log once. *(Untested on the radio.)*
+* **Fix: beacons stuck on a "busy" channel that is silent.** When the squelch was left open with nothing audible (seen on the MD-9600 with CTCSS: the noise stays between the open and close thresholds), automatic beacons waited until a menu reloaded the channel. After 30 s of waiting on a busy FM channel with the speaker muted the squelch state is checked again. *(Untested on the radio.)*
+* **Fix: masked APRS positions land in the middle of the masking cell.** With *Position Masking* in the codeplug the position was cut down to the cell corner, so a 0.5° mask placed the station up to ~50 km south-west; it is now the centre of the cell.
+* **Fix: DMR SMS stuck on CHANNEL BUSY until a power cycle** (issue #79): a data call that ended without a valid terminator (weak signal, a lost burst, a reply that never completed) left a half received message behind, and every send was then refused as *CHANNEL BUSY*, also after switching to FM and back. A half received message with no block for 2 s is now closed as at the end of a call (still kept for a merge with its repeat). *(Untested on the radio.)*
 
 ## R20260131-SP7TQ.10 — 2026-12-08
 

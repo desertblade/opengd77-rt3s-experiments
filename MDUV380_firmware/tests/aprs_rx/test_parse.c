@@ -114,6 +114,9 @@ int main(void)
 		{ ":SP7TQ-9  :reply ack{MM}AA", 1, "SP7TQ-9", "reply ack", "MM", 0, 0 },
 		{ ":SP7TQ-9  :ackMM}AA", 1, "SP7TQ-9", "", "MM", 1, 0 },
 		{ ":BLN1     :Net 20:00 on SR7L\r", 1, "BLN1", "Net 20:00 on SR7L", "", 0, 0 },
+		// longer than the 67 characters of APRS 1.0.1: warnings and bulletins are often sent like this
+		{ ":ALL      :UNWETTERWARNUNG FUER DIE LANDKREISE OBERHAVEL UND BARNIM BIS 22 UHR, STURMBOEEN 90KMH", 1, "ALL",
+			"UNWETTERWARNUNG FUER DIE LANDKREISE OBERHAVEL UND BARNIM BIS 22 UHR, STURMBOEEN 90KMH", "", 0, 0 },
 		{ ":SHORT:x", 0, "", "", "", 0, 0 },
 		{ "!5146.00N/01928.00E>", 0, "", "", "", 0, 0 },
 	};
