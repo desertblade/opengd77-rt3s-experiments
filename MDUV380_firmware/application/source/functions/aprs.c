@@ -48,6 +48,7 @@
 #endif
 #endif // CPU_MK22FN512VLL12
 #include "functions/aprs.h"
+#include "functions/aprsText.h"
 #include "functions/aprsSchedule.h"
 #include "functions/dmrSms.h"
 #include "interfaces/i2s.h"
@@ -303,6 +304,22 @@ volatile aprsSendProgress_t aprsTxProgress = APRS_TX_IDLE; // used in the ISR
 static bool aprsBeaconingStateEnabled(aprsBeaconingStates_t s);
 static bool aprsBeaconingLocationIsValid(const aprsBeaconingLocation_t *location);
 static void enqueueCharNrzi(AX25Encoder_t *encoderData, uint8_t data, bool useBitStuffing);
+
+// The CPS radio name may include a portable/mobile modifier (for example,
+// "SP7TQ/P"). AX.25 carries the base callsign in its address field and the
+// APRS SSID separately, so do not copy a slash modifier into that field.
+static bool aprsGetBaseCallsign(char *buf, size_t size)
+{
+	char radioName[9];
+
+	if ((buf == NULL) || (size < 7))
+	{
+		return false;
+	}
+
+	codeplugGetRadioName(radioName);
+	return aprsTextCpsRadioNameToCallsign(radioName, buf, size);
+}
 
 static void enqueueBit(AX25Encoder_t *encoderData, bool data)
 {
@@ -778,8 +795,10 @@ static void aprsSendPacket(const CodeplugAPRSConfig_t *config, const aprsChannel
 	memset(encoderData.packetBuffer, 0, AX25_PACKET_BUFFER_SIZE);
 	encoderData.packetBufferBitPosition = 0;
 
-	codeplugGetRadioName(myCall);
-	myCall[6] = 0; //truncate to 6 chars max
+	if (aprsGetBaseCallsign(myCall, sizeof(myCall)) == false)
+	{
+		return;
+	}
 
 	enqueueFlagOfLength(&encoderData, 16U);
 	encoderData.crc = 0xFFFF; // CRC starts after the preamble.
@@ -1309,10 +1328,13 @@ static uint8_t aprsBeaconingConfigIndex(void)
 	return (aprsBeaconingUsesGlobalConfiguration() ? aprsBcnData.settings.globalConfigIndex : currentChannelData->aprsConfigIndex);
 }
 
-static void aprsBeaconingReloadConfiguration(void)
+void aprsBeaconingReloadConfiguration(void)
 {
 	uint8_t index = aprsBeaconingConfigIndex();
 	CodeplugAPRSConfig_t *config = &aprsBcnData.aprsConfig[APRS_CONFIG_BEACON];
+
+	channelMessageConfigIndex = 0xFFU;
+	channelMessageConfigValid = false;
 	memset(config, 0, sizeof(*config));
 	bool valid = ((index > 0U) && ((aprsBeaconingUsesGlobalConfiguration() == false) || (index <= APRS_GLOBAL_CONFIG_MAX)) &&
 			codeplugAPRSGetDataForIndex(index, config));
@@ -1742,6 +1764,12 @@ bool aprsBeaconingSendBeacon(bool fromSatScreen, bool forcedManualBeaconing)
 			((menuSystemGetRootMenuNumber() == UI_VFO_MODE) && uiVFOModeSweepSessionIsActive()));
 
 	aprsBcnData.sendFailReason = APRS_BEACON_WAIT_NONE;
+	char sourceCall[7];
+	if (aprsGetBaseCallsign(sourceCall, sizeof(sourceCall)) == false)
+	{
+		aprsBcnData.sendFailReason = APRS_BEACON_WAIT_CONFIG;
+		return false;
+	}
 	if ((uiDataGlobal.Scan.active && (globalBeacon == false)) || unsupportedScan)
 	{
 		aprsBcnData.sendFailReason = APRS_BEACON_WAIT_SCAN;
@@ -1908,20 +1936,15 @@ bool aprsGetOwnCallsign(char *buf, size_t size)
 	char call[16];
 	const CodeplugAPRSConfig_t *config = aprsLoadInfoConfig();
 
-	codeplugGetRadioName(call);
-	call[6] = 0;
-
-	for (char *c = call; *c; c++)
+	if ((buf == NULL) || (size == 0))
 	{
-		if ((*c >= 'a') && (*c <= 'z'))
-		{
-			*c -= ('a' - 'A');
-		}
-		if (*c == ' ')
-		{
-			*c = 0;
-			break;
-		}
+		return false;
+	}
+
+	if (aprsGetBaseCallsign(call, sizeof(call)) == false)
+	{
+		buf[0] = 0;
+		return false;
 	}
 
 	if ((config != NULL) && (config->senderSSID != 0))
@@ -2019,6 +2042,12 @@ aprsInfoTxResult_t aprsSendInfoFrame(const char *info)
 
 	const CodeplugAPRSConfig_t *config = aprsLoadInfoConfig();
 	if (config == NULL)
+	{
+		return APRS_INFO_TX_NO_CONFIG;
+	}
+
+	char sourceCall[7];
+	if (aprsGetBaseCallsign(sourceCall, sizeof(sourceCall)) == false)
 	{
 		return APRS_INFO_TX_NO_CONFIG;
 	}

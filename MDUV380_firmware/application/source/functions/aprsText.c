@@ -60,6 +60,50 @@ bool aprsTextCallsignIsValid(const char *call)
 	return true;
 }
 
+bool aprsTextCpsRadioNameToCallsign(const char *radioName, char *buf, size_t size)
+{
+	size_t length = 0;
+
+	if ((buf == NULL) || (size == 0))
+	{
+		return false;
+	}
+	buf[0] = 0;
+
+	if (radioName == NULL)
+	{
+		return false;
+	}
+
+	for (size_t i = 0; (i < 8U) && (radioName[i] != 0) && (length < 6U); i++)
+	{
+		char c = radioName[i];
+
+		if ((c == '/') || (c == '-') || (c == ' '))
+		{
+			break;
+		}
+		if ((c >= 'a') && (c <= 'z'))
+		{
+			c = (char)(c - ('a' - 'A'));
+		}
+		if (!(((c >= 'A') && (c <= 'Z')) || ((c >= '0') && (c <= '9'))))
+		{
+			buf[0] = 0;
+			return false;
+		}
+		if (length + 1U >= size)
+		{
+			buf[0] = 0;
+			return false;
+		}
+		buf[length++] = c;
+	}
+
+	buf[length] = 0;
+	return (length > 0U);
+}
+
 bool aprsTextIsValid(const char *text, uint32_t maxLen)
 {
 	uint32_t len = strlen(text);

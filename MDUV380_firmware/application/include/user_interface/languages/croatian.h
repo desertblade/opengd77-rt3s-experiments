@@ -341,6 +341,7 @@ const stringsTable_t croatianLanguage =
 .aprs_global			= "Global", // MaxLen: 16
 .global_squelch			= "Zajedn. SQL",
 .radio_setup				= "Postavke radija", // MaxLen: 16 - Main-menu tile and Radio Setup title
+.aprs_ssid			= "SSID",
 };
 /********************************************************************
  *

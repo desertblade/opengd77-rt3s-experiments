@@ -39,7 +39,22 @@ const uint8_t EEPROM_PAGE_SIZE 	= 128;
 
 bool EEPROM_Write(int address, uint8_t *buf, int size)
 {
-	return SPI_Flash_write(address + MDUV380_EMULATED_EEPROM_ADDRESS_OFFSET, buf, size);
+	if ((address < 0) || (size < 0))
+	{
+		return false;
+	}
+
+	EEPROM_Write_t write = {
+		.address = (uint32_t)address + MDUV380_EMULATED_EEPROM_ADDRESS_OFFSET,
+		.data = buf,
+		.size = (uint32_t)size
+	};
+	return EEPROM_WriteBatch(&write, 1U);
+}
+
+bool EEPROM_WriteBatch(const EEPROM_Write_t *writes, size_t writeCount)
+{
+	return SPI_Flash_writeBatch(writes, writeCount);
 }
 
 bool EEPROM_Read(int address, uint8_t *buf, int size)

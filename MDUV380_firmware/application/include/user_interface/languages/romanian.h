@@ -341,6 +341,7 @@ const stringsTable_t romanianLanguage =
 .aprs_global			= "Global", // MaxLen: 16
 .global_squelch			= "SQL comun",
 .radio_setup				= "Setari radio", // MaxLen: 16 - Main-menu tile and Radio Setup title
+.aprs_ssid			= "SSID",
 };
 /********************************************************************
  *

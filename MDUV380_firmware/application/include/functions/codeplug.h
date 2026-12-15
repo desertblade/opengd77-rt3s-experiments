@@ -418,6 +418,7 @@ uint32_t codeplugGetUserDMRID(void);
 void codeplugSetUserDMRID(uint32_t dmrId);
 void codeplugGetRadioName(char *buf);
 bool codeplugSetRadioName(const char *name);
+bool codeplugSetUserIdentity(const char *name, uint32_t dmrId);
 void codeplugGetBootScreenData(char *line1, char *line2, uint8_t *displayType);
 void codeplugGetVFO_ChannelData(CodeplugChannel_t *vfoBuf, Channel_t VFONumber);
 void codeplugSetVFO_ChannelData(CodeplugChannel_t *vfoBuf, Channel_t VFONumber);

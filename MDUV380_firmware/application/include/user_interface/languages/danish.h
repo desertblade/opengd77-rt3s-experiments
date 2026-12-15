@@ -341,6 +341,7 @@ const stringsTable_t danishLanguage =
 .aprs_global			= "Global", // MaxLen: 16
 .global_squelch			= "Delt SQL",
 .radio_setup				= "Radioindstilling", // MaxLen: 16 - Main-menu tile and Radio Setup title
+.aprs_ssid			= "SSID",
 };
 /********************************************************************
  *

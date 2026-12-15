@@ -341,6 +341,7 @@ const stringsTable_t czechLanguage =
 .aprs_global			= "Global", // MaxLen: 16
 .global_squelch			= "Globální SQL",
 .radio_setup				= "Nastaveni radia", // MaxLen: 16 - Main-menu tile and Radio Setup title
+.aprs_ssid			= "SSID",
 };
 /********************************************************************
  *

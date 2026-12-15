@@ -29,6 +29,8 @@
 #define _OPENGD77_SPI_FLASH_H_
 
 #include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <FreeRTOS.h>
 #include <task.h>
 
@@ -61,10 +63,22 @@
 extern uint8_t SPI_Flash_sectorbuffer[4096];
 extern uint32_t flashChipPartNumber;
 
+typedef struct
+{
+	uint32_t address;
+	const uint8_t *data;
+	uint32_t size;
+} SPI_Flash_Write_t;
+
 // Public functions
 bool SPI_Flash_init(void);
 bool SPI_Flash_read(uint32_t addrress,uint8_t *buf,int size);
 bool SPI_Flash_write(uint32_t addr, uint8_t *dataBuf, int size);
+// Applies updates in input order, with at most one read/erase/rewrite per touched 4 KiB sector.
+// Buffers must remain valid for the call and must not alias SPI_Flash_sectorbuffer, except that
+// a sole complete-sector replacement may use SPI_Flash_sectorbuffer itself as its source.
+// This is read-modify-write batching, not power-loss-atomic storage.
+bool SPI_Flash_writeBatch(const SPI_Flash_Write_t *writes, size_t writeCount);
 bool SPI_Flash_writePage(uint32_t address,uint8_t *dataBuf);// page is 256 bytes
 bool SPI_Flash_eraseSector(uint32_t address);// sector is 16 pages  = 4k bytes
 uint8_t SPI_Flash_readManufacturer(void);// Not necessarily Winbond !

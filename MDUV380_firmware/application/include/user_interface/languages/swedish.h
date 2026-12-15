@@ -341,6 +341,7 @@ const stringsTable_t swedishLanguage =
 .aprs_global			= "Global", // MaxLen: 16
 .global_squelch			= "Gem. brussp.",
 .radio_setup				= "Radioinstallning", // MaxLen: 16 - Main-menu tile and Radio Setup title
+.aprs_ssid			= "SSID",
 };
 /********************************************************************
  *

@@ -14,7 +14,6 @@
 #include "user_interface/menuSystem.h"
 #include "user_interface/uiUtilities.h"
 #include "user_interface/uiLocalisation.h"
-#include "functions/aprsText.h"
 #include "functions/codeplug.h"
 #include "functions/settings.h"
 #include "functions/sound.h"
@@ -41,9 +40,10 @@ enum
 	CZ_MODE_PIN_AGAIN,
 	CZ_MODE_CHANNEL_CONFIRM,
 	CZ_MODE_ZONE_CONFIRM,
+	CZ_MODE_FORM_CONFIRM,
 	CZ_MODE_IDENTITY,
 	CZ_MODE_IDENTITY_ID,
-	CZ_MODE_IDENTITY_CALLSIGN
+	CZ_MODE_IDENTITY_NAME
 };
 
 enum
@@ -79,7 +79,7 @@ enum
 
 enum
 {
-	CZI_CALLSIGN = 0,
+	CZI_RADIO_NAME = 0,
 	CZI_DMRID,
 	CZI_SAVE,
 	CZI_COUNT
@@ -102,10 +102,13 @@ typedef struct
 	uint8_t confirmYes;
 	uint8_t renaming;
 	uint8_t dirty;
+	uint8_t formDirty;
+	uint8_t formReturnMode;
+	uint8_t formFreqLength;
 	uint8_t wide;
 	uint8_t freqLength;
 	uint8_t identityIdLength;
-	uint8_t identityCallsignEditing;
+	uint8_t identityNameEditing;
 	uint32_t rxFreq;
 	uint32_t txFreq;
 	uint32_t identityDmrId;
@@ -113,8 +116,9 @@ typedef struct
 	uint16_t txTone;
 	char name[CZ_NAME_MAX + 1];
 	char freqDigits[CZ_FREQ_DIGITS];
-	char identityCallsign[9];
-	char identityCallsignBackup[9];
+	char formFreqDigits[CZ_FREQ_DIGITS];
+	char identityName[9];
+	char identityNameBackup[9];
 	char identityIdDigits[9];
 } czState_t;
 
@@ -140,13 +144,23 @@ static void czSetMode(uint8_t mode)
 	cz.mode = mode;
 	cz.freqLength = 0;
 	keypadAlphaEnable = (((mode == CZ_MODE_CHANNEL) && (menuDataGlobal.currentItemIndex == CZF_NAME)) ||
-			(mode == CZ_MODE_ZONE_NAME) || ((mode == CZ_MODE_IDENTITY_CALLSIGN) && (cz.identityCallsignEditing != 0)));
+			(mode == CZ_MODE_ZONE_NAME) || ((mode == CZ_MODE_IDENTITY_NAME) && (cz.identityNameEditing != 0)));
 }
 
 static void czNotify(const char *message, bool error)
 {
 	uiNotificationShowKind(error ? UI_ALERT_WARNING : UI_ALERT_INFO, NOTIFICATION_TYPE_MESSAGE,
 			NOTIFICATION_ID_MESSAGE, 1800U, message, false);
+}
+
+static bool czRequireWritable(void)
+{
+	if (settingsIsOptionBitSet(BIT_CHANNELS_ARE_READ_ONLY))
+	{
+		czNotify("Channels are read-only", true);
+		return false;
+	}
+	return true;
 }
 
 static int czZoneCount(void)
@@ -230,7 +244,7 @@ static void czDrawList(void)
 {
 	static const char * const labels[CZ_LIST_COUNT] =
 	{
-		"New channel", "New zone", "Edit zones", "Power-on PIN", "Callsign/DMRID"
+		"New channel", "New zone", "Edit zones", "Power-on PIN", "Radio name/DMRID"
 	};
 	czDrawEntries(CZ_LIST_COUNT, currentLanguage->radio_setup, labels,
 			(codeplugGetPasswordPin(&(int32_t){0}) > 0) ? "ON" : "OFF");
@@ -336,6 +350,7 @@ static void czDrawChannel(char preview)
 				(item == CZF_SAVE) ? -1 : (int32_t)strlen(label),
 				THEME_ITEM_FG_MENU_ITEM, THEME_ITEM_FG_OPTIONS_VALUE, THEME_ITEM_BG);
 	}
+	displayPrintAt(4, 116, "RED edit/back; hold cancel", FONT_SIZE_1);
 	displayRender();
 }
 
@@ -351,7 +366,7 @@ static void czDrawZoneName(char preview)
 	displayPrintAt(4, 26, "Zone name", FONT_SIZE_3);
 	displayPrintAt(4, 48, text, FONT_SIZE_3);
 	displayPrintAt(4, 80, "GREEN save", FONT_SIZE_1);
-	displayPrintAt(4, 96, "RED erase / back", FONT_SIZE_1);
+	displayPrintAt(4, 96, "RED erase; hold to cancel", FONT_SIZE_1);
 	displayRender();
 }
 
@@ -518,14 +533,14 @@ static void czDrawPin(void)
 
 static void czDrawIdentity(char preview)
 {
-	static const char * const labels[CZI_COUNT] = { "Callsign:", "DMR ID:", "* SAVE *" };
+	static const char * const labels[CZI_COUNT] = { "Radio name:", "DMR ID:", "* SAVE *" };
 	char rowText[CZ_ROW_LEN];
-	char callValue[11];
+	char nameValue[11];
 	char idText[12];
 
 	snprintf(idText, sizeof(idText), "%lu", (unsigned long)cz.identityDmrId);
 	displayClearBuf();
-	menuDisplayTitle("CALLSIGN / ID");
+	menuDisplayTitle("RADIO NAME / ID");
 
 	for (int row = MENU_START_ITERATION_VALUE; row <= MENU_END_ITERATION_VALUE; row++)
 	{
@@ -539,29 +554,29 @@ static void czDrawIdentity(char preview)
 			break;
 		}
 
-		if (item == CZI_CALLSIGN)
+		if (item == CZI_RADIO_NAME)
 		{
-			size_t len = strlen(cz.identityCallsign);
-			memcpy(callValue, cz.identityCallsign, len);
-			if (cz.identityCallsignEditing != 0)
+			size_t len = strlen(cz.identityName);
+			memcpy(nameValue, cz.identityName, len);
+			if (cz.identityNameEditing != 0)
 			{
-				char previewChar = ((preview != 0) ? aprsTextNormaliseChar(preview, true) : 0);
-				if ((previewChar != 0) && (len < sizeof(cz.identityCallsign) - 1))
+				char previewChar = preview;
+				if ((previewChar != 0) && (len < sizeof(cz.identityName) - 1))
 				{
-					callValue[len++] = previewChar;
+					nameValue[len++] = previewChar;
 				}
-				else if ((preview == 0) && (len < sizeof(cz.identityCallsign) - 1))
+				else if ((preview == 0) && (len < sizeof(cz.identityName) - 1))
 				{
-					callValue[len++] = '_';
+					nameValue[len++] = '_';
 				}
 			}
 			else if (len == 0)
 			{
-				memcpy(callValue, "None", 4);
+				memcpy(nameValue, "None", 4);
 				len = 4;
 			}
-			callValue[len] = 0;
-			snprintf(rowText, sizeof(rowText), "%s%s", labels[item], callValue);
+			nameValue[len] = 0;
+			snprintf(rowText, sizeof(rowText), "%s%s", labels[item], nameValue);
 		}
 		else if (item == CZI_DMRID)
 		{
@@ -602,31 +617,44 @@ static void czDrawIdentityId(void)
 
 static void czDrawConfirm(void)
 {
-	char label[CZ_ROW_LEN];
 	const char *title;
+	char name[CZ_NAME_MAX + 1];
 	if (cz.mode == CZ_MODE_CHANNEL_CONFIRM)
 	{
 		CodeplugChannel_t channel;
-		char name[CZ_NAME_MAX + 1];
 		codeplugChannelGetDataForIndex(cz.deleteChannel, &channel);
 		codeplugUtilConvertBufToString(channel.name, name, 16);
-		snprintf(label, sizeof(label), "Delete %s?", name);
 		title = "DELETE CHANNEL";
+	}
+	else if (cz.mode == CZ_MODE_ZONE_CONFIRM)
+	{
+		czZoneName(cz.zoneEdit, name);
+		title = "DELETE ZONE";
 	}
 	else
 	{
-		char name[CZ_NAME_MAX + 1];
-		czZoneName(cz.zoneEdit, name);
-		snprintf(label, sizeof(label), "Delete %s?", name);
-		title = "DELETE ZONE";
+		name[0] = 0;
+		title = "DISCARD CHANGES";
 	}
 
 	displayClearBuf();
 	menuDisplayTitle(title);
-	displayPrintCentered(38, label, FONT_SIZE_3);
-	displayPrintCentered(68, cz.confirmYes ? "NO       >YES" : ">NO        YES", FONT_SIZE_3);
-	displayPrintAt(4, 98, "Arrows choose; GREEN acts", FONT_SIZE_1);
-	displayPrintAt(4, 110, "RED cancels", FONT_SIZE_1);
+	if (cz.mode == CZ_MODE_FORM_CONFIRM)
+	{
+		displayPrintCentered(36, "Discard this form?", FONT_SIZE_1);
+		displayPrintCentered(50, (cz.formReturnMode == CZ_MODE_CHANNEL) ?
+				"Unsaved channel" : ((cz.formReturnMode == CZ_MODE_IDENTITY) ? "Radio identity" :
+				(cz.renaming ? "Zone rename" : "New zone")), FONT_SIZE_2);
+	}
+	else
+	{
+		displayPrintCentered(36, (cz.mode == CZ_MODE_CHANNEL_CONFIRM) ?
+				"Delete channel?" : "Delete zone?", FONT_SIZE_1);
+		displayPrintCentered(50, name, FONT_SIZE_2);
+	}
+	displayPrintCentered(70, cz.confirmYes ? "NO       >YES" : ">NO        YES", FONT_SIZE_3);
+	displayPrintAt(4, 100, "Arrows choose; GREEN acts", FONT_SIZE_1);
+	displayPrintAt(4, 112, "RED cancels", FONT_SIZE_1);
 	displayRender();
 }
 
@@ -644,9 +672,10 @@ static void czDraw(char preview)
 		case CZ_MODE_PIN_AGAIN: czDrawPin(); break;
 		case CZ_MODE_IDENTITY: czDrawIdentity(preview); break;
 		case CZ_MODE_IDENTITY_ID: czDrawIdentityId(); break;
-		case CZ_MODE_IDENTITY_CALLSIGN: czDrawIdentity(preview); break;
+		case CZ_MODE_IDENTITY_NAME: czDrawIdentity(preview); break;
 		case CZ_MODE_CHANNEL_CONFIRM:
 		case CZ_MODE_ZONE_CONFIRM: czDrawConfirm(); break;
+		case CZ_MODE_FORM_CONFIRM: czDrawConfirm(); break;
 		default: czDrawList(); break;
 	}
 }
@@ -695,6 +724,39 @@ static void czBackToList(int selected)
 	menuDataGlobal.currentItemIndex = selected;
 	menuDataGlobal.numItems = CZ_LIST_COUNT;
 	czSetMode(CZ_MODE_LIST);
+}
+
+static void czCancelForm(void)
+{
+	if (cz.formDirty)
+	{
+		cz.formReturnMode = cz.mode;
+		if (cz.mode == CZ_MODE_CHANNEL)
+		{
+			cz.formFreqLength = cz.freqLength;
+			memcpy(cz.formFreqDigits, cz.freqDigits, sizeof(cz.freqDigits));
+		}
+		cz.confirmYes = 0;
+		czSetMode(CZ_MODE_FORM_CONFIRM);
+	}
+	else if (cz.mode == CZ_MODE_CHANNEL)
+	{
+		czBackToList(CZ_LIST_CHANNEL);
+	}
+	else if (cz.mode == CZ_MODE_IDENTITY)
+	{
+		czBackToList(CZ_LIST_IDENTITY);
+	}
+	else if (cz.renaming)
+	{
+		menuDataGlobal.currentItemIndex = CZM_RENAME;
+		menuDataGlobal.numItems = CZM_COUNT;
+		czSetMode(CZ_MODE_ZONE_MENU);
+	}
+	else
+	{
+		czBackToList(CZ_LIST_ZONE);
+	}
 }
 
 static bool czZoneNameExists(const char *name, int skip)
@@ -746,6 +808,7 @@ static bool czCommitFrequency(void)
 	{
 		cz.txFreq = value;
 	}
+	cz.formDirty = 1;
 	cz.freqLength = 0;
 	return true;
 }
@@ -757,6 +820,10 @@ static bool czSaveChannel(void)
 	int index;
 	bool addToZone = ((cz.zoneSel >= 0) && (cz.zoneSel < czRealZoneCount()));
 
+	if (czRequireWritable() == false)
+	{
+		return false;
+	}
 	if (cz.name[0] == 0)
 	{
 		menuDataGlobal.currentItemIndex = CZF_NAME;
@@ -847,6 +914,7 @@ static bool czSaveChannel(void)
 static void czStartChannel(void)
 {
 	memset(cz.name, 0, sizeof(cz.name));
+	cz.formDirty = 0;
 	cz.rxFreq = 0;
 	cz.txFreq = 0;
 	cz.rxTone = CODEPLUG_CSS_TONE_NONE;
@@ -871,17 +939,11 @@ static void czStartChannel(void)
 
 static void czStartIdentity(void)
 {
-	codeplugGetRadioName(cz.identityCallsign);
-	for (char *c = cz.identityCallsign; *c != 0; c++)
-	{
-		if ((*c >= 'a') && (*c <= 'z'))
-		{
-			*c = (char)(*c - ('a' - 'A'));
-		}
-	}
+	codeplugGetRadioName(cz.identityName);
 	cz.identityDmrId = codeplugGetUserDMRID();
-	cz.identityCallsignEditing = 0;
-	menuDataGlobal.currentItemIndex = CZI_CALLSIGN;
+	cz.identityNameEditing = 0;
+	cz.formDirty = 0;
+	menuDataGlobal.currentItemIndex = CZI_RADIO_NAME;
 	menuDataGlobal.numItems = CZI_COUNT;
 	czSetMode(CZ_MODE_IDENTITY);
 }
@@ -898,6 +960,7 @@ static void czStartIdentityId(void)
 static void czStartZoneName(bool renaming)
 {
 	cz.renaming = renaming;
+	cz.formDirty = 0;
 	if (renaming)
 	{
 		czZoneName(cz.zoneEdit, cz.name);
@@ -913,6 +976,10 @@ static void czStartZoneName(bool renaming)
 
 static bool czSaveZoneName(void)
 {
+	if (czRequireWritable() == false)
+	{
+		return false;
+	}
 	if (cz.name[0] == 0)
 	{
 		czNotify("Zone name needed", true);
@@ -954,30 +1021,45 @@ static bool czSaveZoneName(void)
 
 static bool czSaveIdentity(void)
 {
-	char verifyCallsign[9];
-	if ((cz.identityCallsign[0] != 0) && (aprsTextCallsignIsValid(cz.identityCallsign) == false))
+	char verifyName[9];
+	size_t nameLength = strlen(cz.identityName);
+	if (nameLength > 8)
 	{
-		menuDataGlobal.currentItemIndex = CZI_CALLSIGN;
-		czNotify("Invalid callsign", true);
+		menuDataGlobal.currentItemIndex = CZI_RADIO_NAME;
+		czNotify("Radio name max 8 chars", true);
 		return false;
 	}
-
-	if (codeplugSetRadioName(cz.identityCallsign) == false)
+	for (size_t i = 0; i < nameLength; i++)
 	{
-		czNotify("Callsign write failed", true);
+		unsigned char c = (unsigned char)cz.identityName[i];
+		if ((c < ' ') || (c > '~'))
+		{
+			menuDataGlobal.currentItemIndex = CZI_RADIO_NAME;
+			czNotify("Invalid radio name", true);
+			return false;
+		}
+	}
+	if ((cz.identityDmrId == 0) || (cz.identityDmrId > 0xFFFFFFU))
+	{
+		menuDataGlobal.currentItemIndex = CZI_DMRID;
+		czNotify("DMR ID must be 1..16777215", true);
 		return false;
 	}
-	codeplugSetUserDMRID(cz.identityDmrId);
-	codeplugGetRadioName(verifyCallsign);
-	if ((strcmp(verifyCallsign, cz.identityCallsign) != 0) || (codeplugGetUserDMRID() != cz.identityDmrId))
+	if (codeplugSetUserIdentity(cz.identityName, cz.identityDmrId) == false)
+	{
+		czNotify("Identity write failed", true);
+		return false;
+	}
+	codeplugGetRadioName(verifyName);
+	if ((strcmp(verifyName, cz.identityName) != 0) || (codeplugGetUserDMRID() != cz.identityDmrId))
 	{
 		czNotify("Identity write failed", true);
 		return false;
 	}
 
 	uiDataGlobal.userDMRId = cz.identityDmrId;
-	uiDataGlobal.manualOverrideDMRId = 0;
-	trxDMRID = cz.identityDmrId;
+	trxDMRID = (uiDataGlobal.manualOverrideDMRId != 0) ?
+			uiDataGlobal.manualOverrideDMRId : cz.identityDmrId;
 	czNotify("Identity saved", false);
 	czBackToList(CZ_LIST_IDENTITY);
 	return true;
@@ -1144,6 +1226,7 @@ static bool czTypeName(uiEvent_t *ev)
 			{
 				cz.name[len] = (char)ev->keys.key;
 				cz.name[len + 1] = 0;
+				cz.formDirty = 1;
 			}
 			czDraw(0);
 			return true;
@@ -1160,6 +1243,7 @@ static bool czDeleteLastNameChar(void)
 		return false;
 	}
 	cz.name[len - 1] = 0;
+	cz.formDirty = 1;
 	return true;
 }
 
@@ -1196,10 +1280,16 @@ static menuStatus_t czHandleList(uiEvent_t *ev, bool down, bool up)
 		switch (menuDataGlobal.currentItemIndex)
 		{
 			case CZ_LIST_CHANNEL:
-				czStartChannel();
+				if (czRequireWritable())
+				{
+					czStartChannel();
+				}
 				break;
 			case CZ_LIST_ZONE:
-				czStartZoneName(false);
+				if (czRequireWritable())
+				{
+					czStartZoneName(false);
+				}
 				break;
 			case CZ_LIST_ZONE_EDIT:
 				if (czRealZoneCount() == 0)
@@ -1225,23 +1315,23 @@ static menuStatus_t czHandleList(uiEvent_t *ev, bool down, bool up)
 	return MENU_STATUS_SUCCESS;
 }
 
-static bool czTypeCallsign(uiEvent_t *ev)
+static bool czTypeRadioName(uiEvent_t *ev)
 {
 	if ((ev->keys.key >= ' ') && (ev->keys.key < 127))
 	{
-		char c = aprsTextNormaliseChar((char)ev->keys.key, true);
+		char c = (char)ev->keys.key;
 		if (ev->keys.event & KEY_MOD_PREVIEW)
 		{
-			czDraw((c != 0) ? c : 0);
+			czDraw(c);
 			return true;
 		}
 		if (ev->keys.event & KEY_MOD_PRESS)
 		{
-			int len = (int)strlen(cz.identityCallsign);
-			if ((c != 0) && (len < 8))
+			int len = (int)strlen(cz.identityName);
+			if (len < 8)
 			{
-				cz.identityCallsign[len] = c;
-				cz.identityCallsign[len + 1] = 0;
+				cz.identityName[len] = c;
+				cz.identityName[len + 1] = 0;
 			}
 			czDraw(0);
 			return true;
@@ -1250,26 +1340,30 @@ static bool czTypeCallsign(uiEvent_t *ev)
 	return false;
 }
 
-static menuStatus_t czHandleIdentityCallsign(uiEvent_t *ev)
+static menuStatus_t czHandleIdentityName(uiEvent_t *ev)
 {
 	if (KEYCHECK_LONGDOWN(ev->keys, KEY_RED) && (KEYCHECK_LONGDOWN_REPEAT(ev->keys, KEY_RED) == false))
 	{
-		memcpy(cz.identityCallsign, cz.identityCallsignBackup, sizeof(cz.identityCallsign));
-		cz.identityCallsignEditing = 0;
+		memcpy(cz.identityName, cz.identityNameBackup, sizeof(cz.identityName));
+		cz.identityNameEditing = 0;
 		czSetMode(CZ_MODE_IDENTITY);
 		czDraw(0);
 		return MENU_STATUS_SUCCESS;
 	}
 	if (KEYCHECK_SHORTUP(ev->keys, KEY_RED))
 	{
-		int len = (int)strlen(cz.identityCallsign);
+		int len = (int)strlen(cz.identityName);
 		if (len > 0)
 		{
-			cz.identityCallsign[len - 1] = 0;
+			cz.identityName[len - 1] = 0;
 		}
 		else
 		{
-			cz.identityCallsignEditing = 0;
+			if (strcmp(cz.identityName, cz.identityNameBackup) != 0)
+			{
+				cz.formDirty = 1;
+			}
+			cz.identityNameEditing = 0;
 			czSetMode(CZ_MODE_IDENTITY);
 		}
 		czDraw(0);
@@ -1277,12 +1371,16 @@ static menuStatus_t czHandleIdentityCallsign(uiEvent_t *ev)
 	}
 	if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN))
 	{
-		cz.identityCallsignEditing = 0;
+		if (strcmp(cz.identityName, cz.identityNameBackup) != 0)
+		{
+			cz.formDirty = 1;
+		}
+		cz.identityNameEditing = 0;
 		czSetMode(CZ_MODE_IDENTITY);
 		czDraw(0);
 		return MENU_STATUS_SUCCESS;
 	}
-	czTypeCallsign(ev);
+	czTypeRadioName(ev);
 	return MENU_STATUS_SUCCESS;
 }
 
@@ -1326,10 +1424,14 @@ static menuStatus_t czHandleIdentityId(uiEvent_t *ev)
 			return MENU_STATUS_ERROR;
 		}
 		uint32_t id = (uint32_t)strtoul(cz.identityIdDigits, NULL, 10);
-		if (id > MAX_TG_OR_PC_VALUE)
+		if ((id == 0) || (id > 0xFFFFFFU))
 		{
-			czNotify("DMR ID is too large", true);
+			czNotify("DMR ID must be 1..16777215", true);
 			return MENU_STATUS_ERROR;
+		}
+		if (cz.identityDmrId != id)
+		{
+			cz.formDirty = 1;
 		}
 		cz.identityDmrId = id;
 		czSetMode(CZ_MODE_IDENTITY);
@@ -1349,10 +1451,10 @@ static menuStatus_t czHandleIdentity(uiEvent_t *ev, bool down, bool up)
 	{
 		switch (menuDataGlobal.currentItemIndex)
 		{
-			case CZI_CALLSIGN:
-				memcpy(cz.identityCallsignBackup, cz.identityCallsign, sizeof(cz.identityCallsign));
-				cz.identityCallsignEditing = 1;
-				czSetMode(CZ_MODE_IDENTITY_CALLSIGN);
+			case CZI_RADIO_NAME:
+				memcpy(cz.identityNameBackup, cz.identityName, sizeof(cz.identityName));
+				cz.identityNameEditing = 1;
+				czSetMode(CZ_MODE_IDENTITY_NAME);
 				break;
 			case CZI_DMRID:
 				czStartIdentityId();
@@ -1370,7 +1472,7 @@ static menuStatus_t czHandleIdentity(uiEvent_t *ev, bool down, bool up)
 	}
 	else if (KEYCHECK_SHORTUP(ev->keys, KEY_RED))
 	{
-		czBackToList(CZ_LIST_IDENTITY);
+		czCancelForm();
 		czDraw(0);
 	}
 	return MENU_STATUS_SUCCESS;
@@ -1381,7 +1483,7 @@ static menuStatus_t czHandleChannel(uiEvent_t *ev, bool down, bool up, bool righ
 	int field = menuDataGlobal.currentItemIndex;
 	if (KEYCHECK_LONGDOWN(ev->keys, KEY_RED) && (KEYCHECK_LONGDOWN_REPEAT(ev->keys, KEY_RED) == false))
 	{
-		czBackToList(CZ_LIST_CHANNEL);
+		czCancelForm();
 		czDraw(0);
 		return MENU_STATUS_SUCCESS;
 	}
@@ -1409,13 +1511,14 @@ static menuStatus_t czHandleChannel(uiEvent_t *ev, bool down, bool up, bool righ
 		{
 			cz.freqLength--;
 		}
-		else if ((field == CZF_NAME) && czDeleteLastNameChar())
+		else if (field == CZF_NAME)
 		{
-			// Delete the last typed character.
+			czDeleteLastNameChar();
 		}
-		else
+		else if (field > CZF_NAME)
 		{
-			czBackToList(CZ_LIST_CHANNEL);
+			menuDataGlobal.currentItemIndex--;
+			czSetMode(CZ_MODE_CHANNEL);
 		}
 		czDraw(0);
 		return MENU_STATUS_SUCCESS;
@@ -1455,6 +1558,7 @@ static menuStatus_t czHandleChannel(uiEvent_t *ev, bool down, bool up, bool righ
 		if (KEYCHECK_SHORTUP_NUMBER(ev->keys) && (cz.freqLength < CZ_FREQ_DIGITS))
 		{
 			cz.freqDigits[cz.freqLength++] = (char)ev->keys.key;
+			cz.formDirty = 1;
 			if (cz.freqLength == CZ_FREQ_DIGITS)
 			{
 				czCommitFrequency();
@@ -1477,6 +1581,7 @@ static menuStatus_t czHandleChannel(uiEvent_t *ev, bool down, bool up, bool righ
 			{
 				cssDecrement(tone, &index, 1, &type, false, false);
 			}
+			cz.formDirty = 1;
 			czDraw(0);
 		}
 	}
@@ -1485,6 +1590,7 @@ static menuStatus_t czHandleChannel(uiEvent_t *ev, bool down, bool up, bool righ
 		if (right || left)
 		{
 			cz.wide = (cz.wide ? 0 : 1);
+			cz.formDirty = 1;
 			czDraw(0);
 		}
 	}
@@ -1492,6 +1598,7 @@ static menuStatus_t czHandleChannel(uiEvent_t *ev, bool down, bool up, bool righ
 	{
 		int count = czZoneCount();
 		cz.zoneSel = (int16_t)((cz.zoneSel + (right ? 1 : count - 1)) % count);
+		cz.formDirty = 1;
 		czDraw(0);
 	}
 	return MENU_STATUS_SUCCESS;
@@ -1501,30 +1608,13 @@ static menuStatus_t czHandleZoneName(uiEvent_t *ev)
 {
 	if (KEYCHECK_LONGDOWN(ev->keys, KEY_RED) && (KEYCHECK_LONGDOWN_REPEAT(ev->keys, KEY_RED) == false))
 	{
-		if (cz.renaming)
-		{
-			czStartZoneMenu(CZM_RENAME);
-		}
-		else
-		{
-			czBackToList(CZ_LIST_ZONE);
-		}
+		czCancelForm();
 		czDraw(0);
 		return MENU_STATUS_SUCCESS;
 	}
 	if (KEYCHECK_SHORTUP(ev->keys, KEY_RED))
 	{
-		if (czDeleteLastNameChar() == false)
-		{
-			if (cz.renaming)
-			{
-				czStartZoneMenu(CZM_RENAME);
-			}
-			else
-			{
-				czBackToList(CZ_LIST_ZONE);
-			}
-		}
+		czDeleteLastNameChar();
 		czDraw(0);
 		return MENU_STATUS_SUCCESS;
 	}
@@ -1572,7 +1662,10 @@ static menuStatus_t czHandleZoneMenu(uiEvent_t *ev, bool down, bool up)
 		switch (menuDataGlobal.currentItemIndex)
 		{
 			case CZM_RENAME:
-				czStartZoneName(true);
+				if (czRequireWritable())
+				{
+					czStartZoneName(true);
+				}
 				break;
 			case CZM_CHANNELS:
 				menuDataGlobal.currentItemIndex = 0;
@@ -1580,7 +1673,10 @@ static menuStatus_t czHandleZoneMenu(uiEvent_t *ev, bool down, bool up)
 				czSetMode(CZ_MODE_ZONE_CHANNELS);
 				break;
 			case CZM_DELETE:
-				czRequirePinThen(CZ_MODE_ZONE_CONFIRM);
+				if (czRequireWritable())
+				{
+					czRequirePinThen(CZ_MODE_ZONE_CONFIRM);
+				}
 				break;
 		}
 		czDraw(0);
@@ -1601,6 +1697,10 @@ static menuStatus_t czHandleZoneChannels(uiEvent_t *ev, bool down, bool up)
 	}
 	if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN))
 	{
+		if (czRequireWritable() == false)
+		{
+			return MENU_STATUS_ERROR;
+		}
 		CodeplugZone_t zone;
 		int channel = czChannelAt(menuDataGlobal.currentItemIndex);
 		if ((channel == 0) || (codeplugZoneGetDataForNumber(cz.zoneEdit, &zone) == false))
@@ -1651,7 +1751,17 @@ static menuStatus_t czHandleConfirm(uiEvent_t *ev, bool down, bool up, bool righ
 	else if (KEYCHECK_SHORTUP(ev->keys, KEY_RED) ||
 			(KEYCHECK_SHORTUP(ev->keys, KEY_GREEN) && (cz.confirmYes == 0)))
 	{
-		if (cz.mode == CZ_MODE_CHANNEL_CONFIRM)
+		if (cz.mode == CZ_MODE_FORM_CONFIRM)
+		{
+			czSetMode(cz.formReturnMode);
+			if (cz.formReturnMode == CZ_MODE_CHANNEL)
+			{
+				cz.freqLength = cz.formFreqLength;
+				memcpy(cz.freqDigits, cz.formFreqDigits, sizeof(cz.freqDigits));
+			}
+			czDraw(0);
+		}
+		else if (cz.mode == CZ_MODE_CHANNEL_CONFIRM)
 		{
 			czLeave();
 		}
@@ -1663,8 +1773,33 @@ static menuStatus_t czHandleConfirm(uiEvent_t *ev, bool down, bool up, bool righ
 	}
 	else if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN))
 	{
-		if (cz.mode == CZ_MODE_CHANNEL_CONFIRM)
+		if (cz.mode == CZ_MODE_FORM_CONFIRM)
 		{
+			if (cz.formReturnMode == CZ_MODE_CHANNEL)
+			{
+				czBackToList(CZ_LIST_CHANNEL);
+			}
+			else if (cz.formReturnMode == CZ_MODE_IDENTITY)
+			{
+				czBackToList(CZ_LIST_IDENTITY);
+			}
+			else if (cz.renaming)
+			{
+				czStartZoneMenu(CZM_RENAME);
+			}
+			else
+			{
+				czBackToList(CZ_LIST_ZONE);
+			}
+			czDraw(0);
+		}
+		else if (cz.mode == CZ_MODE_CHANNEL_CONFIRM)
+		{
+			if (czRequireWritable() == false)
+			{
+				czDraw(0);
+				return MENU_STATUS_ERROR;
+			}
 			bool deleted = codeplugChannelDelete(cz.deleteChannel);
 			if (deleted)
 			{
@@ -1679,6 +1814,11 @@ static menuStatus_t czHandleConfirm(uiEvent_t *ev, bool down, bool up, bool righ
 		}
 		else
 		{
+			if (czRequireWritable() == false)
+			{
+				czDraw(0);
+				return MENU_STATUS_ERROR;
+			}
 			bool deleted = codeplugZoneDelete(cz.zoneEdit);
 			cz.dirty = 1;
 			if (deleted)
@@ -1736,12 +1876,13 @@ static menuStatus_t czHandleEvent(uiEvent_t *ev)
 		case CZ_MODE_ZONE_CHANNELS: return czHandleZoneChannels(ev, (down || right), (up || left));
 		case CZ_MODE_IDENTITY: return czHandleIdentity(ev, (down || right), (up || left));
 		case CZ_MODE_IDENTITY_ID: return czHandleIdentityId(ev);
-		case CZ_MODE_IDENTITY_CALLSIGN: return czHandleIdentityCallsign(ev);
+		case CZ_MODE_IDENTITY_NAME: return czHandleIdentityName(ev);
 		case CZ_MODE_PIN:
 		case CZ_MODE_PIN_NEW:
 		case CZ_MODE_PIN_AGAIN: return czHandlePin(ev);
 		case CZ_MODE_CHANNEL_CONFIRM:
-		case CZ_MODE_ZONE_CONFIRM: return czHandleConfirm(ev, down, up, right, left);
+		case CZ_MODE_ZONE_CONFIRM:
+		case CZ_MODE_FORM_CONFIRM: return czHandleConfirm(ev, down, up, right, left);
 		default: return czHandleList(ev, (down || right), (up || left));
 	}
 }
@@ -1783,9 +1924,8 @@ bool menuChannelZoneOpenDelete(int channelIndex)
 		czNotify("No active channel", true);
 		return false;
 	}
-	if (settingsIsOptionBitSet(BIT_CHANNELS_ARE_READ_ONLY))
+	if (czRequireWritable() == false)
 	{
-		czNotify("Channels are read-only", true);
 		return false;
 	}
 

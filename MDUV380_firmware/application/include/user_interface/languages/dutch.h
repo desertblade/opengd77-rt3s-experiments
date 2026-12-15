@@ -341,6 +341,7 @@ const stringsTable_t dutchLanguage =
 .aprs_global			= "Global", // MaxLen: 16
 .global_squelch			= "Globale SQL",
 .radio_setup				= "Radio instellen", // MaxLen: 16 - Main-menu tile and Radio Setup title
+.aprs_ssid			= "SSID",
 };
 /********************************************************************
  *

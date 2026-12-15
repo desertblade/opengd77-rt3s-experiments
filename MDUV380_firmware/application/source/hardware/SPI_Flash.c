@@ -80,6 +80,10 @@ __attribute__((section(".ccmram"))) uint8_t SPI_Flash_sectorbuffer[4096];
 
 #define WINBOND_MANUF   0xef
 
+#define SPI_FLASH_SECTOR_SIZE  4096U
+#define SPI_FLASH_PAGE_SIZE    256U
+#define SPI_FLASH_SIZE         (16U * 1024U * 1024U)
+
 
 uint32_t flashChipPartNumber;
 
@@ -110,64 +114,170 @@ bool SPI_Flash_read(uint32_t addr, uint8_t *dataBuf, int size)
   return true;
 }
 
-bool SPI_Flash_write(uint32_t addr, uint8_t *dataBuf, int size)
+static bool spi_flash_writeSector(uint32_t sectorAddress)
 {
-	bool retVal = true;
-	int flashWritePos = addr;
-	int flashSector;
-	int flashEndSector;
-	int bytesToWriteInCurrentSector = size;
-
-	flashSector	= flashWritePos / 4096;
-	flashEndSector = (flashWritePos + size) / 4096;
-
-	if (flashSector != flashEndSector)
-	{
-		bytesToWriteInCurrentSector = (flashEndSector * 4096) - flashWritePos;
-	}
-
-	if (bytesToWriteInCurrentSector != 4096)
-	{
-		SPI_Flash_read(flashSector * 4096, SPI_Flash_sectorbuffer, 4096);
-	}
-	uint8_t *writePos = SPI_Flash_sectorbuffer + flashWritePos - (flashSector * 4096);
-	memcpy(writePos, dataBuf, bytesToWriteInCurrentSector);
-
-	retVal = SPI_Flash_eraseSector(flashSector * 4096);
-	if (!retVal)
+	if (SPI_Flash_eraseSector(sectorAddress) == false)
 	{
 		return false;
 	}
 
 	for (int i = 0; i < 16; i++)
 	{
-		retVal = SPI_Flash_writePage(flashSector * 4096 + i * 256, SPI_Flash_sectorbuffer + i * 256);
-		if (!retVal)
+		if (SPI_Flash_writePage(sectorAddress + (i * SPI_FLASH_PAGE_SIZE),
+				SPI_Flash_sectorbuffer + (i * SPI_FLASH_PAGE_SIZE)) == false)
 		{
 			return false;
 		}
 	}
 
-	if (flashSector != flashEndSector)
+	return true;
+}
+
+bool SPI_Flash_writeBatch(const SPI_Flash_Write_t *writes, size_t writeCount)
+{
+	bool hasWrites = false;
+
+	if ((writeCount > 0U) && (writes == NULL))
 	{
-		uint8_t *bufPusOffset = (uint8_t *) dataBuf + bytesToWriteInCurrentSector;
-		bytesToWriteInCurrentSector = size - bytesToWriteInCurrentSector;
+		return false;
+	}
 
-		SPI_Flash_read(flashEndSector * 4096, SPI_Flash_sectorbuffer, 4096);
-		memcpy(SPI_Flash_sectorbuffer, (uint8_t *) bufPusOffset, bytesToWriteInCurrentSector);
+	for (size_t i = 0; i < writeCount; i++)
+	{
+		const SPI_Flash_Write_t *write = &writes[i];
 
-		retVal = SPI_Flash_eraseSector(flashEndSector * 4096);
+		if (write->size == 0U)
+		{
+			continue;
+		}
 
-		if (!retVal)
+		if ((write->data == NULL) || (write->address >= SPI_FLASH_SIZE) ||
+				(write->size > (SPI_FLASH_SIZE - write->address)))
 		{
 			return false;
 		}
 
-		for (int i = 0; i < 16; i++)
-		{
-			retVal = SPI_Flash_writePage(flashEndSector * 4096 + i * 256, SPI_Flash_sectorbuffer + i * 256);
+		uint32_t startSector = write->address & ~(SPI_FLASH_SECTOR_SIZE - 1U);
+		uintptr_t dataStart = (uintptr_t)write->data;
+		uintptr_t dataEnd = dataStart + write->size;
+		uintptr_t scratchStart = (uintptr_t)SPI_Flash_sectorbuffer;
+		uintptr_t scratchEnd = scratchStart + SPI_FLASH_SECTOR_SIZE;
 
-			if (!retVal)
+		if (dataEnd < dataStart)
+		{
+			return false;
+		}
+
+		// A partial update sourced from the scratch sector would be overwritten by the
+		// sector read. Full in-place sector replacement is handled below.
+		if ((dataStart < scratchEnd) && (dataEnd > scratchStart) &&
+				!((writeCount == 1U) && (write->address == startSector) && (write->size == SPI_FLASH_SECTOR_SIZE) &&
+						(write->data == SPI_Flash_sectorbuffer)))
+		{
+			return false;
+		}
+
+		hasWrites = true;
+	}
+
+	if (hasWrites == false)
+	{
+		return true;
+	}
+
+	// Visit sectors in the order their first update appears. This retains useful
+	// write ordering for multi-sector operations (zone data before its in-use bit).
+	for (size_t updateIndex = 0; updateIndex < writeCount; updateIndex++)
+	{
+		const SPI_Flash_Write_t *update = &writes[updateIndex];
+		if (update->size == 0U)
+		{
+			continue;
+		}
+
+		uint32_t updateEnd = update->address + update->size;
+		uint32_t firstSector = update->address & ~(SPI_FLASH_SECTOR_SIZE - 1U);
+		uint32_t lastSector = (updateEnd - 1U) & ~(SPI_FLASH_SECTOR_SIZE - 1U);
+		for (uint32_t sectorAddress = firstSector; sectorAddress <= lastSector; sectorAddress += SPI_FLASH_SECTOR_SIZE)
+		{
+			bool alreadyWritten = false;
+			for (size_t previousIndex = 0; previousIndex < updateIndex; previousIndex++)
+			{
+				const SPI_Flash_Write_t *previous = &writes[previousIndex];
+				if ((previous->size > 0U) &&
+						(previous->address < (sectorAddress + SPI_FLASH_SECTOR_SIZE)) &&
+						((previous->address + previous->size) > sectorAddress))
+				{
+					alreadyWritten = true;
+					break;
+				}
+			}
+			if (alreadyWritten)
+			{
+				continue;
+			}
+
+			size_t lastFullSectorWrite = writeCount;
+			bool sectorHasWrites = false;
+
+			// A complete replacement initializes the sector without first reading its old
+			// contents. If several replacements overlap, later updates retain input order.
+			for (size_t i = 0; i < writeCount; i++)
+			{
+				uint32_t writeEnd = writes[i].address + writes[i].size;
+				if ((writes[i].size > 0U) && (writes[i].address < (sectorAddress + SPI_FLASH_SECTOR_SIZE)) &&
+						(writeEnd > sectorAddress))
+				{
+					sectorHasWrites = true;
+				}
+				if ((writes[i].size > 0U) && (writes[i].address <= sectorAddress) &&
+						(writeEnd >= (sectorAddress + SPI_FLASH_SECTOR_SIZE)))
+				{
+					lastFullSectorWrite = i;
+				}
+			}
+
+			if (sectorHasWrites == false)
+			{
+				continue;
+			}
+
+			if (lastFullSectorWrite == writeCount)
+			{
+				if (SPI_Flash_read(sectorAddress, SPI_Flash_sectorbuffer, SPI_FLASH_SECTOR_SIZE) == false)
+				{
+					return false;
+				}
+			}
+			else if (writes[lastFullSectorWrite].data != SPI_Flash_sectorbuffer)
+			{
+				const SPI_Flash_Write_t *write = &writes[lastFullSectorWrite];
+				memcpy(SPI_Flash_sectorbuffer,
+						write->data + (sectorAddress - write->address), SPI_FLASH_SECTOR_SIZE);
+			}
+
+			size_t firstUpdate = ((lastFullSectorWrite == writeCount) ? 0U : (lastFullSectorWrite + 1U));
+			for (size_t i = firstUpdate; i < writeCount; i++)
+			{
+				const SPI_Flash_Write_t *write = &writes[i];
+				if (write->size == 0U)
+				{
+					continue;
+				}
+
+				uint32_t writeEnd = write->address + write->size;
+				uint32_t overlapStart = (write->address > sectorAddress) ? write->address : sectorAddress;
+				uint32_t sectorEnd = sectorAddress + SPI_FLASH_SECTOR_SIZE;
+				uint32_t overlapEnd = (writeEnd < sectorEnd) ? writeEnd : sectorEnd;
+
+				if (overlapStart < overlapEnd)
+				{
+					memcpy(SPI_Flash_sectorbuffer + (overlapStart - sectorAddress),
+							write->data + (overlapStart - write->address), overlapEnd - overlapStart);
+				}
+			}
+
+			if (spi_flash_writeSector(sectorAddress) == false)
 			{
 				return false;
 			}
@@ -175,6 +285,17 @@ bool SPI_Flash_write(uint32_t addr, uint8_t *dataBuf, int size)
 	}
 
 	return true;
+}
+
+bool SPI_Flash_write(uint32_t addr, uint8_t *dataBuf, int size)
+{
+	if (size < 0)
+	{
+		return false;
+	}
+
+	SPI_Flash_Write_t write = { addr, dataBuf, (uint32_t)size };
+	return SPI_Flash_writeBatch(&write, 1U);
 }
 
 uint32_t SPI_Flash_readStatusRegisters(void)

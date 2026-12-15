@@ -161,7 +161,8 @@ SECTIONS
 	    KEEP(*(.codec_bin_section_1))
 	} >FLASH AT>FLASH
 
-  /* Fork: code and constants of the field tool screens, after the codec (see .text) */
+  /* Fork: code and constants of the field tools, shortcut help, and explicitly
+     placed persistence routines, after the codec (see .text). Do not move codeplug.o wholesale. */
   .upper_text :
   {
     . = ALIGN(4);
@@ -180,7 +181,7 @@ SECTIONS
     *menuDmrSms.o(.text .text* .rodata .rodata*)
     *menuDecoders.o(.text .text* .rodata .rodata*)
     *menuChannelZone.o(.text .text* .rodata .rodata*)
-    *(.upper_text)
+    *(.upper_text .upper_text.*)
     . = ALIGN(4);
   } >FLASH
 

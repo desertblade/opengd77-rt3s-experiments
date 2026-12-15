@@ -40,6 +40,7 @@ typedef struct
 
 bool fieldPaceGet(int slot, paceSlot_t *data);  // false: empty
 void fieldPaceSet(int slot, const paceSlot_t *data); // NULL clears the slot
+bool fieldDataClearChannelReferences(int channelNumber); // Clears PACE and direct-sked references before channel reuse
 bool paceActivateChannel(const paceSlot_t *data); // menuPACE.c: channel mode on that channel, false: deleted / empty
 
 // --- coverage survey -----------------------------------------------------------------------

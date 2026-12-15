@@ -162,6 +162,7 @@ void aprsBeaconingSetSettings(aprsBeaconingSettings_t *src);
 
 void aprsBeaconingInit(void);
 void aprsBeaconingStart(void);
+void aprsBeaconingReloadConfiguration(void); // refresh codeplug profile caches after an on-radio edit
 void aprsBeaconingStop(void);
 void aprsBeaconingResetTimers(void);
 void aprsBeaconingPrepareSatelliteConfig(void);

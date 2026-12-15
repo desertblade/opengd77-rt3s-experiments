@@ -30,11 +30,17 @@
 #define _OPENGD77_EEPROM_H_
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <FreeRTOS.h>
 #include <task.h>
 #include "interfaces/i2c.h"
+#include "hardware/SPI_Flash.h"
 
 bool EEPROM_Read(int address,uint8_t *buf, int size);
 bool EEPROM_Write(int address,uint8_t *buf, int size);
+// Uses EEPROM offsets and applies all updates with one RMW/erase per touched flash sector.
+// The batch is not power-loss-atomic.
+typedef SPI_Flash_Write_t EEPROM_Write_t;
+bool EEPROM_WriteBatch(const EEPROM_Write_t *writes, size_t writeCount);
 
 #endif /* _OPENGD77_EEPROM_H_ */

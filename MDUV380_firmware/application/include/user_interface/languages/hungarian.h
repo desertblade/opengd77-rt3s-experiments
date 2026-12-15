@@ -341,6 +341,7 @@ const stringsTable_t hungarianLanguage=
 .aprs_global			= "Global", // MaxLen: 16
 .global_squelch			= "Közös zajzár",
 .radio_setup				= "Radio beallitas", // MaxLen: 16 - Main-menu tile and Radio Setup title
+.aprs_ssid			= "SSID",
 };
 /********************************************************************
  *

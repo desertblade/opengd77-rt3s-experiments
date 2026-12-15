@@ -12,6 +12,7 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include <stddef.h>
 
 #define APRS_TEXT_MSG_MAX       67U  // APRS 1.0.1 message text
 #define APRS_TEXT_CALL_MAX       9U  // addressee field
@@ -31,6 +32,9 @@ typedef struct
 char aprsTextNormaliseChar(char c, bool callsign);
 // Callsign / addressee: 1..9 chars, letters, digits, at most one '-' followed by 1..2 chars.
 bool aprsTextCallsignIsValid(const char *call);
+// Extract the AX.25 base callsign from the CPS radio name (for example, "SP7TQ/P" -> "SP7TQ").
+// The CPS name is preserved; this returns an uppercase, at-most-6-character packet callsign.
+bool aprsTextCpsRadioNameToCallsign(const char *radioName, char *buf, size_t size);
 // Not empty, not only spaces, every char allowed, at most maxLen chars.
 bool aprsTextIsValid(const char *text, uint32_t maxLen);
 

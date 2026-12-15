@@ -79,6 +79,61 @@ static void storeWrite(const paceStore_t *store)
 	SPI_Flash_write(PACE_ADDRESS, (uint8_t *)store, sizeof(paceStore_t));
 }
 
+__attribute__((section(".upper_text"))) bool fieldDataClearChannelReferences(int channelNumber)
+{
+	paceStore_t pace;
+	fieldSked_t skeds[FIELD_SKED_SLOTS];
+	SPI_Flash_Write_t writes[1 + FIELD_SKED_SLOTS];
+	size_t writeCount = 0U;
+
+	if ((channelNumber < 1) || (channelNumber > 1024))
+	{
+		return false;
+	}
+
+	paceRead(&pace);
+	bool paceChanged = false;
+	for (int i = 0; i < PACE_SLOTS; i++)
+	{
+		if (pace.slots[i].channelNumber == channelNumber)
+		{
+			pace.slots[i].zoneNumber = -1;
+			pace.slots[i].channelNumber = 0;
+			paceChanged = true;
+		}
+	}
+	if (paceChanged)
+	{
+		writes[writeCount++] = (SPI_Flash_Write_t) {
+			.address = PACE_ADDRESS,
+			.data = (const uint8_t *)&pace,
+			.size = sizeof(pace)
+		};
+	}
+
+	for (int i = 0; i < FIELD_SKED_SLOTS; i++)
+	{
+		uint32_t address = SKEDS_ADDRESS + (i * sizeof(fieldSked_t));
+		if (SPI_Flash_read(address, (uint8_t *)&skeds[i], sizeof(fieldSked_t)) == false)
+		{
+			return false;
+		}
+
+		if ((skeds[i].magic == SKED_MAGIC) && (skeds[i].time.tune == SKED_TUNE_CHANNEL) &&
+				(skeds[i].channel.channelNumber == channelNumber))
+		{
+			skeds[i].magic = 0xFFFFFFFFU;
+			writes[writeCount++] = (SPI_Flash_Write_t) {
+				.address = address,
+				.data = (const uint8_t *)&skeds[i].magic,
+				.size = sizeof(skeds[i].magic)
+			};
+		}
+	}
+
+	return ((writeCount == 0U) || SPI_Flash_writeBatch(writes, writeCount));
+}
+
 void fieldPaceSet(int slot, const paceSlot_t *data)
 {
 	paceStore_t storeBuf;

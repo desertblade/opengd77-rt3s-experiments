@@ -148,8 +148,55 @@ enum
 	OPTIONS_MENU_APRS_REPLIES,  // Fork: canned message texts, in the SPI flash
 #endif
 	OPTIONS_MENU_APRS_GLOBAL_CONFIG,
+	OPTIONS_MENU_APRS_SSID,
 	NUM_APRS_MENU_ITEMS
 };
+
+static uint8_t getActiveAPRSProfileIndex(void)
+{
+	return ((aprsSettingsCopy.globalConfigIndex != 0U) ?
+			aprsSettingsCopy.globalConfigIndex : currentChannelData->aprsConfigIndex);
+}
+
+static bool changeActiveAPRSSSID(bool increment)
+{
+	CodeplugAPRSConfig_t config = { 0 };
+	uint8_t index = getActiveAPRSProfileIndex();
+
+	if ((index == 0U) || (codeplugAPRSGetDataForIndex(index, &config) == false))
+	{
+		return false;
+	}
+
+	if (config.senderSSID > 15U)
+	{
+		config.senderSSID = 0U;
+	}
+
+	if (increment)
+	{
+		if (config.senderSSID >= 15U)
+		{
+			return false;
+		}
+		config.senderSSID++;
+	}
+	else
+	{
+		if (config.senderSSID == 0U)
+		{
+			return false;
+		}
+		config.senderSSID--;
+	}
+
+	if (codeplugAPRSSetDataForIndex(index, &config) == false)
+	{
+		return false;
+	}
+	aprsBeaconingReloadConfiguration();
+	return true;
+}
 
 #if defined(HAS_FIELD_TOOLS)
 // Fork: editing the APRS texts on the radio. The state lives in the field tools CCM
@@ -649,6 +696,33 @@ static void updateScreen(bool isFirstRun)
 						}
 					}
 					break;
+
+				case OPTIONS_MENU_APRS_SSID:
+					{
+						CodeplugAPRSConfig_t config = { 0 };
+
+						leftSide = currentLanguage->aprs_ssid;
+						if (codeplugAPRSGetDataForIndex(getActiveAPRSProfileIndex(), &config))
+						{
+							if (config.senderSSID == 0U)
+							{
+								rightSideConst = currentLanguage->none;
+							}
+							else if (config.senderSSID <= 15U)
+							{
+								snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "/%u", config.senderSSID);
+							}
+							else
+							{
+								rightSideConst = currentLanguage->error;
+							}
+						}
+						else
+						{
+							rightSideConst = currentLanguage->n_a;
+						}
+					}
+					break;
 			}
 
 			snprintf(buf, SCREEN_LINE_BUFFER_SIZE, "%s:%s", leftSide, (rightSideVar[0] ? rightSideVar : (rightSideConst ? rightSideConst : "")));
@@ -959,6 +1033,10 @@ static void handleEvent(uiEvent_t *ev)
 						aprsSettingsCopy.globalConfigIndex++;
 					}
 					break;
+
+				case OPTIONS_MENU_APRS_SSID:
+					changeActiveAPRSSSID(true);
+					break;
 			}
 		}
 		else if (KEYCHECK_PRESS(ev->keys, KEY_LEFT)
@@ -1051,6 +1129,10 @@ static void handleEvent(uiEvent_t *ev)
 					{
 						aprsSettingsCopy.globalConfigIndex--;
 					}
+					break;
+
+				case OPTIONS_MENU_APRS_SSID:
+					changeActiveAPRSSSID(false);
 					break;
 			}
 		}

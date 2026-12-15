@@ -41,6 +41,17 @@ int main(void)
 	CHECK(!aprsTextCallsignIsValid("SP5ABCD-15"));
 	CHECK(!aprsTextCallsignIsValid("SP7 TQ"));
 
+	// CPS radio names may carry a modifier; APRS uses the base AX.25 callsign.
+	char callsign[7];
+	char shortCallsign[5];
+	CHECK(aprsTextCpsRadioNameToCallsign("SP7TQ/P", callsign, sizeof(callsign)) && (strcmp(callsign, "SP7TQ") == 0));
+	CHECK(aprsTextCpsRadioNameToCallsign("sp7tq/7", callsign, sizeof(callsign)) && (strcmp(callsign, "SP7TQ") == 0));
+	CHECK(aprsTextCpsRadioNameToCallsign("SP7TQ-9", callsign, sizeof(callsign)) && (strcmp(callsign, "SP7TQ") == 0));
+	CHECK(aprsTextCpsRadioNameToCallsign("ABCDEFGH", callsign, sizeof(callsign)) && (strcmp(callsign, "ABCDEF") == 0));
+	CHECK(!aprsTextCpsRadioNameToCallsign("SP7TQ!", callsign, sizeof(callsign)) && (callsign[0] == 0));
+	CHECK(!aprsTextCpsRadioNameToCallsign("/7", callsign, sizeof(callsign)) && (callsign[0] == 0));
+	CHECK(!aprsTextCpsRadioNameToCallsign("SP7TQ/P", shortCallsign, sizeof(shortCallsign)) && (shortCallsign[0] == 0));
+
 	// texts
 	CHECK(aprsTextIsValid("QRV 145.500", APRS_TEXT_MSG_MAX));
 	CHECK(!aprsTextIsValid("", APRS_TEXT_MSG_MAX));

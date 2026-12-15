@@ -3203,6 +3203,12 @@ static bool validateNewChannel(void)
 
 	if (uiDataGlobal.MessageBox.keyPressed == KEY_GREEN)
 	{
+		if (settingsIsOptionBitSet(BIT_CHANNELS_ARE_READ_ONLY))
+		{
+			nextKeyBeepMelody = (int16_t *)MELODY_NACK_BEEP;
+			return true;
+		}
+
 		int16_t newChannelIndex;
 
 		//look for empty channel
@@ -3616,16 +3622,19 @@ static void handleQuickMenuEvent(uiEvent_t *ev)
 				case VFO_SCREEN_QUICK_MENU_VFO_TO_NEW:
 					if (quickmenuNewChannelHandled == false)
 					{
-						snprintf(uiDataGlobal.MessageBox.message, MESSAGEBOX_MESSAGE_LEN_MAX, "%s\n%s", currentLanguage->new_channel, currentLanguage->please_confirm);
+						bool channelsReadOnly = settingsIsOptionBitSet(BIT_CHANNELS_ARE_READ_ONLY);
+
+						snprintf(uiDataGlobal.MessageBox.message, MESSAGEBOX_MESSAGE_LEN_MAX, "%s\n%s",
+								currentLanguage->new_channel, (channelsReadOnly ? currentLanguage->locked : currentLanguage->please_confirm));
 						uiDataGlobal.MessageBox.type = MESSAGEBOX_TYPE_INFO;
 						uiDataGlobal.MessageBox.decoration = MESSAGEBOX_DECORATION_FRAME;
-						uiDataGlobal.MessageBox.buttons = MESSAGEBOX_BUTTONS_YESNO;
-						uiDataGlobal.MessageBox.validatorCallback = validateNewChannel;
+						uiDataGlobal.MessageBox.buttons = (channelsReadOnly ? MESSAGEBOX_BUTTONS_OK : MESSAGEBOX_BUTTONS_YESNO);
+						uiDataGlobal.MessageBox.validatorCallback = (channelsReadOnly ? NULL : validateNewChannel);
 						menuSystemPushNewMenu(UI_MESSAGE_BOX);
 
 						voicePromptsInit();
 						voicePromptsAppendLanguageString(currentLanguage->new_channel);
-						voicePromptsAppendLanguageString(currentLanguage->please_confirm);
+						voicePromptsAppendLanguageString(channelsReadOnly ? currentLanguage->locked : currentLanguage->please_confirm);
 						voicePromptsPlay();
 					}
 					return;

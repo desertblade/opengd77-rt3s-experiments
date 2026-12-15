@@ -341,6 +341,7 @@ const stringsTable_t italianLanguage =
 .aprs_global			= "Global", // MaxLen: 16
 .global_squelch			= "SQL globale",
 .radio_setup				= "Impost. radio", // MaxLen: 16 - Main-menu tile and Radio Setup title
+.aprs_ssid			= "SSID",
 };
 /********************************************************************
  *
