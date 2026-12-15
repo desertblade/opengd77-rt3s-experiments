@@ -1,0 +1,3 @@
+#ifndef APRS_RX_SPI_TEST_GPIO_H
+#define APRS_RX_SPI_TEST_GPIO_H
+#endif
