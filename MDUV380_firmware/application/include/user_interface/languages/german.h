@@ -451,6 +451,7 @@ const stringsTable_t germanLanguage =
 		[RADIO_GUIDE_TEXT_SCOPE_NOISE_FLOOR] = "RSSI Schwelle",
 		[RADIO_GUIDE_TEXT_THEME_LONG_RESET] = "Lang: zuruck",
 	},
+.radio_setup				= "Radioeinstellung", // MaxLen: 16 - Main-menu tile and Radio Setup title
 };
 /********************************************************************
  *

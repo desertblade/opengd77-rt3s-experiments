@@ -451,6 +451,7 @@ const stringsTable_t hungarianLanguage=
 		[RADIO_GUIDE_TEXT_SCOPE_NOISE_FLOOR] = "RSSI kuszob",
 		[RADIO_GUIDE_TEXT_THEME_LONG_RESET] = "Hosszu: vissza",
 	},
+.radio_setup				= "Radio beallitas", // MaxLen: 16 - Main-menu tile and Radio Setup title
 };
 /********************************************************************
  *

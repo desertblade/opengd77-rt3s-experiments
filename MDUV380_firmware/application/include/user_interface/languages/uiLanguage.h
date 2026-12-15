@@ -462,7 +462,8 @@ typedef struct
    const char aprs_comment[LANGUAGE_TEXTS_LENGTH];// Fork: APRS options entry: beacon comment edited on the radio
    const char aprs_replies[LANGUAGE_TEXTS_LENGTH];// Fork: APRS options entry: canned message texts
    const char radio_guide[LANGUAGE_TEXTS_LENGTH];// Fork: Options-menu entry for the on-radio shortcut guide
-   const char radio_guide_text[RADIO_GUIDE_TEXT_COUNT][LANGUAGE_TEXTS_LENGTH];// Fork: on-radio guide text; keep last to preserve prior field offsets
+   const char radio_guide_text[RADIO_GUIDE_TEXT_COUNT][LANGUAGE_TEXTS_LENGTH];// Fork: on-radio guide text; preserve its existing offset
+   const char radio_setup[LANGUAGE_TEXTS_LENGTH];// Fork: main-menu label and title for on-radio channel/zone settings
 } stringsTable_t;
 
 #endif // _OPENGD77_UILANGUAGE_H_

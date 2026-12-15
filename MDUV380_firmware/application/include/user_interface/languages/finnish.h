@@ -451,6 +451,7 @@ const stringsTable_t finnishLanguage =
 		[RADIO_GUIDE_TEXT_SCOPE_NOISE_FLOOR] = "RSSI kohina",
 		[RADIO_GUIDE_TEXT_THEME_LONG_RESET] = "Pitka: palauta",
 	},
+.radio_setup				= "Radioasetukset", // MaxLen: 16 - Main-menu tile and Radio Setup title
 };
 /********************************************************************
  *

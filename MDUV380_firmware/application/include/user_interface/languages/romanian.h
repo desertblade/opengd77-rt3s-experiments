@@ -451,6 +451,7 @@ const stringsTable_t romanianLanguage =
 		[RADIO_GUIDE_TEXT_SCOPE_NOISE_FLOOR] = "Prag RSSI",
 		[RADIO_GUIDE_TEXT_THEME_LONG_RESET] = "Lung: reset",
 	},
+.radio_setup				= "Setari radio", // MaxLen: 16 - Main-menu tile and Radio Setup title
 };
 /********************************************************************
  *

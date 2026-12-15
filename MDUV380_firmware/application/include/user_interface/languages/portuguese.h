@@ -451,6 +451,7 @@ const stringsTable_t portuguesLanguage =
 		[RADIO_GUIDE_TEXT_SCOPE_NOISE_FLOOR] = "Piso ruido RSSI",
 		[RADIO_GUIDE_TEXT_THEME_LONG_RESET] = "Longo: repor",
 	},
+.radio_setup				= "Definicoes radio", // MaxLen: 16 - Main-menu tile and Radio Setup title
 };
 /********************************************************************
  *

@@ -107,6 +107,7 @@ menuDataGlobal_t menuDataGlobal =
 				NULL,// Decoders
 				NULL,// DMR SMS
 #endif
+				NULL,// Channel / zone setup
 				// *** Add new menus to be accessed using quickkey (ID: 0..31) above this line ***
 				NULL,// MessageBox
 				NULL,// hotspot mode
@@ -184,6 +185,7 @@ static menuFunctionData_t menuFunctions[] =
 		{ menuDecoders,             NULL, NULL, 0 },
 		{ menuDmrSms,               NULL, NULL, 0 },
 #endif
+		{ menuChannelZone,          NULL, NULL, 0 },
 		// *** Add new menus to be accessed using quickkey (ID: 0..31) above this line ***
 		{ uiMessageBox,             NULL, NULL, 0 },
 		{ menuHotspotMode,          NULL, NULL, 0 },
@@ -687,6 +689,7 @@ void menuSystemLanguageHasChanged(void)
 const menuItemNewData_t mainMenuItems[] =
 {
 	{   3, MENU_ZONE_LIST       },
+	{ MENU_STRING_RADIO_SETUP, MENU_CHANNEL_ZONE },
 	{   6, MENU_CONTACTS_MENU   },
 	{  12, MENU_CHANNEL_DETAILS },
 	{   4, MENU_RSSI_SCREEN     },
@@ -706,7 +709,7 @@ const menuItemNewData_t mainMenuItems[] =
 	{ 195, MENU_GPS		        },
 #endif
 #if defined(HAS_SSTV_MENU)
-	{ 282, MENU_SSTV            },// stringOffset 282 = .sstv field (fork, end of stringsTable_t)
+	{ 282, MENU_SSTV            },// stringOffset 282 = .sstv field (fork)
 	{ 284, MENU_EVENT_LOG       },// stringOffset 284 = .event_log field (fork)
 #endif
 	{ 150, MENU_RADIO_INFOS     },
@@ -775,6 +778,8 @@ const char *menuItemName(const menuItemNewData_t *item)
 			return "Decoders";
 		case MENU_STRING_DMR_SMS:
 			return "DMR SMS";
+		case MENU_STRING_RADIO_SETUP:
+			return currentLanguage->radio_setup;
 #if defined(PLATFORM_MDUV380)
 		case MENU_STRING_RADIO_GUIDE:
 			return currentLanguage->radio_guide;

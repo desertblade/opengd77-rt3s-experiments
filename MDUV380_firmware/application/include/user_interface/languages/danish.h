@@ -451,6 +451,7 @@ const stringsTable_t danishLanguage =
 		[RADIO_GUIDE_TEXT_SCOPE_NOISE_FLOOR] = "RSSI graense",
 		[RADIO_GUIDE_TEXT_THEME_LONG_RESET] = "Lang: nulstil",
 	},
+.radio_setup				= "Radioindstilling", // MaxLen: 16 - Main-menu tile and Radio Setup title
 };
 /********************************************************************
  *

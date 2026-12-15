@@ -451,6 +451,7 @@ const stringsTable_t croatianLanguage =
 		[RADIO_GUIDE_TEXT_SCOPE_NOISE_FLOOR] = "RSSI prag",
 		[RADIO_GUIDE_TEXT_THEME_LONG_RESET] = "Dugo: reset",
 	},
+.radio_setup				= "Postavke radija", // MaxLen: 16 - Main-menu tile and Radio Setup title
 };
 /********************************************************************
  *

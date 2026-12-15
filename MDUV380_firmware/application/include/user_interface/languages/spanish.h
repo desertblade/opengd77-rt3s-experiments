@@ -451,6 +451,7 @@ const stringsTable_t spanishLanguage =
 		[RADIO_GUIDE_TEXT_SCOPE_NOISE_FLOOR] = "Umbral RSSI",
 		[RADIO_GUIDE_TEXT_THEME_LONG_RESET] = "Largo: reset",
 	},
+.radio_setup				= "Ajustes de radio", // MaxLen: 16 - Main-menu tile and Radio Setup title
 };
 /********************************************************************
  *

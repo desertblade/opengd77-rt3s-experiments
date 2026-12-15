@@ -451,6 +451,7 @@ const stringsTable_t turkishLanguage =
 		[RADIO_GUIDE_TEXT_SCOPE_NOISE_FLOOR] = "RSSI taban",
 		[RADIO_GUIDE_TEXT_THEME_LONG_RESET] = "Uzun: sifirla",
 	},
+.radio_setup				= "Telsiz ayarlari", // MaxLen: 16 - Main-menu tile and Radio Setup title
 };
 /********************************************************************
  *

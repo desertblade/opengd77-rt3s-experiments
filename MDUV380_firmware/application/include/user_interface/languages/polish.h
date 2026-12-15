@@ -451,6 +451,7 @@ const stringsTable_t polishLanguage =
 		[RADIO_GUIDE_TEXT_SCOPE_NOISE_FLOOR] = "Prog RSSI",
 		[RADIO_GUIDE_TEXT_THEME_LONG_RESET] = "Dlugie: reset",
 	},
+.radio_setup				= "Ustawienia radia", // MaxLen: 16 - Main-menu tile and Radio Setup title
 };
 /********************************************************************
  *

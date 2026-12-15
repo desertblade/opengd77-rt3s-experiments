@@ -451,6 +451,7 @@ const stringsTable_t dutchLanguage =
 		[RADIO_GUIDE_TEXT_SCOPE_NOISE_FLOOR] = "RSSI drempel",
 		[RADIO_GUIDE_TEXT_THEME_LONG_RESET] = "Lang: herstel",
 	},
+.radio_setup				= "Radio instellen", // MaxLen: 16 - Main-menu tile and Radio Setup title
 };
 /********************************************************************
  *

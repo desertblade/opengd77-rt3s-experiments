@@ -451,6 +451,7 @@ const stringsTable_t catalanLanguage=
 		[RADIO_GUIDE_TEXT_SCOPE_NOISE_FLOOR] = "Llindar RSSI",
 		[RADIO_GUIDE_TEXT_THEME_LONG_RESET] = "Llarg: reinicia",
 	},
+.radio_setup				= "Ajustos de radio", // MaxLen: 16 - Main-menu tile and Radio Setup title
 };
 /********************************************************************
  *

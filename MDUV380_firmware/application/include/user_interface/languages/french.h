@@ -451,6 +451,7 @@ const stringsTable_t frenchLanguage =
 		[RADIO_GUIDE_TEXT_SCOPE_NOISE_FLOOR] = "Seuil RSSI",
 		[RADIO_GUIDE_TEXT_THEME_LONG_RESET] = "Long: reinit",
 	},
+.radio_setup				= "Reglages radio", // MaxLen: 16 - Main-menu tile and Radio Setup title
 };
 /********************************************************************
  *

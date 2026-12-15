@@ -87,8 +87,8 @@ SECTIONS
     . = ALIGN(4);
     /* Fork: the field tool screens go after the codec (.upper_text below), as the code
        before the fixed codec address is full. Keep this list the same as in .rodata and .upper_text. */
-    *(EXCLUDE_FILE(*menuSked.o *menuWaypoints.o *sked.o *skedMath.o *menuNetControl.o *netControl.o *netRoster.o *menuPACE.o *menuCoverage.o *menuRadioCheck.o *menuPosition.o *menuEventLog.o *menuDmrSms.o *menuDecoders.o *menuShortcutHelp.o) .text)
-    *(EXCLUDE_FILE(*menuSked.o *menuWaypoints.o *sked.o *skedMath.o *menuNetControl.o *netControl.o *netRoster.o *menuPACE.o *menuCoverage.o *menuRadioCheck.o *menuPosition.o *menuEventLog.o *menuDmrSms.o *menuDecoders.o *menuShortcutHelp.o) .text*)
+    *(EXCLUDE_FILE(*menuSked.o *menuWaypoints.o *sked.o *skedMath.o *menuNetControl.o *netControl.o *netRoster.o *menuPACE.o *menuCoverage.o *menuRadioCheck.o *menuPosition.o *menuEventLog.o *menuDmrSms.o *menuDecoders.o *menuChannelZone.o *menuShortcutHelp.o) .text)
+    *(EXCLUDE_FILE(*menuSked.o *menuWaypoints.o *sked.o *skedMath.o *menuNetControl.o *netControl.o *netRoster.o *menuPACE.o *menuCoverage.o *menuRadioCheck.o *menuPosition.o *menuEventLog.o *menuDmrSms.o *menuDecoders.o *menuChannelZone.o *menuShortcutHelp.o) .text*)
     *(.glue_7)         /* glue arm to thumb code */
     *(.glue_7t)        /* glue thumb to arm code */
     *(.eh_frame)
@@ -104,8 +104,8 @@ SECTIONS
   .rodata :
   {
     . = ALIGN(4);
-    *(EXCLUDE_FILE(*menuSked.o *menuWaypoints.o *sked.o *skedMath.o *menuNetControl.o *netControl.o *netRoster.o *menuPACE.o *menuCoverage.o *menuRadioCheck.o *menuPosition.o *menuEventLog.o *menuDmrSms.o *menuDecoders.o *menuShortcutHelp.o) .rodata)
-    *(EXCLUDE_FILE(*menuSked.o *menuWaypoints.o *sked.o *skedMath.o *menuNetControl.o *netControl.o *netRoster.o *menuPACE.o *menuCoverage.o *menuRadioCheck.o *menuPosition.o *menuEventLog.o *menuDmrSms.o *menuDecoders.o *menuShortcutHelp.o) .rodata*)
+    *(EXCLUDE_FILE(*menuSked.o *menuWaypoints.o *sked.o *skedMath.o *menuNetControl.o *netControl.o *netRoster.o *menuPACE.o *menuCoverage.o *menuRadioCheck.o *menuPosition.o *menuEventLog.o *menuDmrSms.o *menuDecoders.o *menuChannelZone.o *menuShortcutHelp.o) .rodata)
+    *(EXCLUDE_FILE(*menuSked.o *menuWaypoints.o *sked.o *skedMath.o *menuNetControl.o *netControl.o *netRoster.o *menuPACE.o *menuCoverage.o *menuRadioCheck.o *menuPosition.o *menuEventLog.o *menuDmrSms.o *menuDecoders.o *menuChannelZone.o *menuShortcutHelp.o) .rodata*)
     . = ALIGN(4);
   } >FLASH
 
@@ -179,6 +179,7 @@ SECTIONS
     *menuEventLog.o(.text .text* .rodata .rodata*)
     *menuDmrSms.o(.text .text* .rodata .rodata*)
     *menuDecoders.o(.text .text* .rodata .rodata*)
+    *menuChannelZone.o(.text .text* .rodata .rodata*)
     *menuShortcutHelp.o(.text .text* .rodata .rodata*)
     *(.upper_text)
     . = ALIGN(4);

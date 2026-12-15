@@ -451,6 +451,7 @@ const stringsTable_t czechLanguage =
 		[RADIO_GUIDE_TEXT_SCOPE_NOISE_FLOOR] = "RSSI prah",
 		[RADIO_GUIDE_TEXT_THEME_LONG_RESET] = "Dlouze: reset",
 	},
+.radio_setup				= "Nastaveni radia", // MaxLen: 16 - Main-menu tile and Radio Setup title
 };
 /********************************************************************
  *

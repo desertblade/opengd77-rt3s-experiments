@@ -451,6 +451,7 @@ const stringsTable_t slovenianLanguage =
 		[RADIO_GUIDE_TEXT_SCOPE_NOISE_FLOOR] = "RSSI prag",
 		[RADIO_GUIDE_TEXT_THEME_LONG_RESET] = "Dolgo: reset",
 	},
+.radio_setup				= "Nastavitve radia", // MaxLen: 16 - Main-menu tile and Radio Setup title
 };
 /********************************************************************
  *

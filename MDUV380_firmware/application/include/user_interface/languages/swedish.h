@@ -451,6 +451,7 @@ const stringsTable_t swedishLanguage =
 		[RADIO_GUIDE_TEXT_SCOPE_NOISE_FLOOR] = "RSSI grans",
 		[RADIO_GUIDE_TEXT_THEME_LONG_RESET] = "Lang: aterstall",
 	},
+.radio_setup				= "Radioinstallning", // MaxLen: 16 - Main-menu tile and Radio Setup title
 };
 /********************************************************************
  *

@@ -451,6 +451,7 @@ const stringsTable_t italianLanguage =
 		[RADIO_GUIDE_TEXT_SCOPE_NOISE_FLOOR] = "Soglia RSSI",
 		[RADIO_GUIDE_TEXT_THEME_LONG_RESET] = "Lungo: reset",
 	},
+.radio_setup				= "Impost. radio", // MaxLen: 16 - Main-menu tile and Radio Setup title
 };
 /********************************************************************
  *
