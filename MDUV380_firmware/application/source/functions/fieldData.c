@@ -24,6 +24,12 @@
 #define WAYPOINT_MAGIC   0x31505757UL // "WWP1"
 #define SKED_MAGIC       0x31444B53UL // "SKD1"
 
+#if defined(OPENGD77_HOST_TEST)
+#define FIELD_DATA_SECTION(name)
+#else
+#define FIELD_DATA_SECTION(name) __attribute__((section(name)))
+#endif
+
 typedef struct
 {
 	uint32_t   magic;
@@ -33,7 +39,7 @@ typedef struct
 
 static uint32_t coverageCount = 0xFFFFFFFFU; // unknown until the first access
 
-__attribute__((section(".ccmram"))) uint32_t fieldToolsScratch[FIELD_SCRATCH_SIZE / sizeof(uint32_t)];
+FIELD_DATA_SECTION(".ccmram") uint32_t fieldToolsScratch[FIELD_SCRATCH_SIZE / sizeof(uint32_t)];
 
 // --- PACE --------------------------------------------------------------------------------
 static void paceRead(paceStore_t *store)
@@ -79,7 +85,7 @@ static void storeWrite(const paceStore_t *store)
 	SPI_Flash_write(PACE_ADDRESS, (uint8_t *)store, sizeof(paceStore_t));
 }
 
-__attribute__((section(".upper_text"))) bool fieldDataClearChannelReferences(int channelNumber)
+FIELD_DATA_SECTION(".upper_text") bool fieldDataClearChannelReferences(int channelNumber)
 {
 	paceStore_t pace;
 	fieldSked_t skeds[FIELD_SKED_SLOTS];

@@ -70,10 +70,10 @@ test_schedule: test_schedule.c $(APP)/include/functions/aprsSchedule.h
 	$(CC) $(CFLAGS) -std=c11 -Wextra -Werror -pedantic -o $@ $<
 
 test_spi_flash_batch: test_spi_flash_batch.c $(APP)/source/hardware/SPI_Flash.c $(APP)/include/hardware/SPI_Flash.h
-	$(CC) '-D__attribute__(x)=' -Istubs/spi -Istubs $(CFLAGS) -DPLATFORM_MDUV380 -o $@ test_spi_flash_batch.c $(APP)/source/hardware/SPI_Flash.c
+	$(CC) -DOPENGD77_HOST_TEST -Istubs/spi -Istubs $(CFLAGS) -DPLATFORM_MDUV380 -o $@ test_spi_flash_batch.c $(APP)/source/hardware/SPI_Flash.c
 
 test_field_data_channel_delete: test_field_data_channel_delete.c $(APP)/source/functions/fieldData.c $(APP)/source/functions/aprsText.c $(APP)/source/functions/skedMath.c
-	$(CC) '-D__attribute__(x)=' -Istubs $(CFLAGS) -DPLATFORM_MDUV380 -o $@ $^
+	$(CC) -DOPENGD77_HOST_TEST -Istubs $(CFLAGS) -DPLATFORM_MDUV380 -o $@ $^
 
 clean:
 	rm -f test_stqc test_dmr_sms test_decoder test_parse test_tones test_sstv test_text test_sstv_store test_net test_batt test_sked test_dmr_rx_agc test_emcom_distance test_gps test_schedule test_spi_flash_batch test_field_data_channel_delete

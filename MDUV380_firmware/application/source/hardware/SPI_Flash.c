@@ -30,6 +30,12 @@
 #include <string.h>
 #include "main.h"
 
+#if defined(OPENGD77_HOST_TEST)
+#define SPI_FLASH_BUFFER_SECTION(name)
+#else
+#define SPI_FLASH_BUFFER_SECTION(name) __attribute__((section(name)))
+#endif
+
 // private functions
 static bool spi_flash_busy(void);
 
@@ -39,10 +45,10 @@ static inline void spi_flash_disable(void);
 
 #if defined(PLATFORM_MD9600)
 #define HANDLE_SPI  hspi2
-__attribute__((section(".data.$RAM2"))) uint8_t SPI_Flash_sectorbuffer[4096];
+SPI_FLASH_BUFFER_SECTION(".data.$RAM2") uint8_t SPI_Flash_sectorbuffer[4096];
 #elif defined(PLATFORM_MD380) || defined(PLATFORM_MDUV380) || defined(PLATFORM_RT84_DM1701) || defined(PLATFORM_MD2017)
 #define HANDLE_SPI  hspi1
-__attribute__((section(".ccmram"))) uint8_t SPI_Flash_sectorbuffer[4096];
+SPI_FLASH_BUFFER_SECTION(".ccmram") uint8_t SPI_Flash_sectorbuffer[4096];
 #else
 #error SPI FLASH: unsupported platform
 #endif
