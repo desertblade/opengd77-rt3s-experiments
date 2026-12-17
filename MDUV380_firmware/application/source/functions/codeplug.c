@@ -1298,10 +1298,15 @@ uint32_t codeplugGetUserDMRID(void)
 	return bcd2int(byteSwap32(dmrId));
 }
 
-void codeplugSetUserDMRID(uint32_t dmrId)
+bool codeplugSetUserDMRID(uint32_t dmrId)
 {
+	if ((dmrId != 0U) && ((dmrId < MIN_TG_OR_PC_VALUE) || (dmrId > MAX_TG_OR_PC_VALUE)))
+	{
+		return false;
+	}
+
 	dmrId = byteSwap32(int2bcd(dmrId));
-	EEPROM_Write(CODEPLUG_ADDR_USER_DMRID, (uint8_t *)&dmrId, 4);
+	return EEPROM_Write(CODEPLUG_ADDR_USER_DMRID, (uint8_t *)&dmrId, 4);
 }
 
 // Max length the user can enter is 8. Hence buf must be 16 chars to allow for the termination
@@ -1310,6 +1315,27 @@ void codeplugGetRadioName(char *buf)
 	memset(buf, 0, 9);
 	EEPROM_Read(CODEPLUG_ADDR_USER_CALLSIGN, (uint8_t *)buf, 8);
 	codeplugUtilConvertBufToString(buf, buf, 8);
+}
+
+bool codeplugSetRadioName(const char *name)
+{
+	uint8_t nameBuf[8];
+	size_t nameLen;
+
+	if (name == NULL)
+	{
+		return false;
+	}
+
+	nameLen = strlen(name);
+	if (nameLen > sizeof(nameBuf))
+	{
+		return false;
+	}
+
+	memset(nameBuf, 0xFF, sizeof(nameBuf));
+	memcpy(nameBuf, name, nameLen);
+	return EEPROM_Write(CODEPLUG_ADDR_USER_CALLSIGN, nameBuf, sizeof(nameBuf));
 }
 
 // Max length the user can enter is 16. Hence buf must be 17 chars to allow for the termination

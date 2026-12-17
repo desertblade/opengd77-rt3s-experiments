@@ -606,17 +606,25 @@ unread messages.
   falls back to a valid global profile. Your call is the radio name + that
   profile's SSID. Messages and ACKs use its QSY frequency when set.
 
-**Options → Channel editor** edits the active channel or VFO using Channel Details,
-opens the VFO quick menu to add a channel from a VFO, and creates APRS channels.
+**Options → Channel editor** has **Add Channel** and **Edit Channel**. Add offers
+APRS, FM, and DMR; FM/DMR channels start from the current VFO. Edit offers the
+active channel/VFO or **List Channels**, which lists every codeplug channel.
+Choosing a channel from that list switches to **All Channels**, selects it,
+and opens Channel Details.
 For APRS, choose one of the CPS regional presets below or **Custom frequency**.
 Custom entry uses eight digits in MHz × 100000; RX and TX are set to the same
 frequency. The wizard creates an APRS profile with `WIDE1-1,WIDE2-1`, carries
 over the active profile's SSID when available, and lets you adjust the SSID
-before saving. It keeps the current APRS beacon mode unchanged. To edit the
-active profile's SSID later, choose **Edit active APRS SSID**; LEFT/RIGHT
-changes it and GREEN saves. The profile can be shared by multiple channels.
+before saving. It keeps the current APRS beacon mode unchanged. The profile
+can be shared by multiple channels.
 If the current zone is full, switch to **All Channels** before creating.
 Always verify local frequency rules before transmitting.
+
+**Options → Identity** edits the radio callsign, DMR ID, and active APRS
+profile's SSID. The callsign accepts up to 8 letters or digits (APRS uses the
+first 6). DMR ID changes require confirmation because they affect DMR
+transmission; entering `0` clears the ID. APRS SSID changes apply to the
+profile shared by channels using it.
 
 | CPS region | Frequency |
 |---|---:|

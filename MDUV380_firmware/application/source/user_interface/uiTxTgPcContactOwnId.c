@@ -561,13 +561,19 @@ static void handleEvent(uiEvent_t *ev)
 					if (BUTTONCHECK_DOWN(ev, BUTTON_SK2))
 					{
 						// make the change to DMR ID permanent if Function + Green is pressed
-						codeplugSetUserDMRID(trxDMRID);
-						uiDataGlobal.userDMRId = trxDMRID;
-
-						if ((uiDataGlobal.manualOverrideDMRId != 0) &&
-								((chanIDOverride == 0) || (uiDataGlobal.manualOverrideDMRId == chanIDOverride)))
+						if (codeplugSetUserDMRID(trxDMRID))
 						{
-							uiDataGlobal.manualOverrideDMRId = 0;
+							uiDataGlobal.userDMRId = trxDMRID;
+
+							if ((uiDataGlobal.manualOverrideDMRId != 0) &&
+									((chanIDOverride == 0) || (uiDataGlobal.manualOverrideDMRId == chanIDOverride)))
+							{
+								uiDataGlobal.manualOverrideDMRId = 0;
+							}
+						}
+						else
+						{
+							soundSetMelody(MELODY_ERROR_BEEP);
 						}
 					}
 				}
