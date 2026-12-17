@@ -20,7 +20,7 @@
 #include "functions/aprsRx.h"
 
 //
-// Options -> Quickkeys
+// Radio Setup -> Quickkeys
 //
 // Lists the ten SK2 + digit quickkey slots and lets the user (re)assign them
 // without having to remember the per-menu "SK2 + digit" recording gesture.
@@ -302,7 +302,14 @@ static bool quickkeyValueIsEmpty(uint16_t value)
 
 static const char *quickkeyMenuTitle(int menuId)
 {
-	const menuItemsList_t *lists[] = { &menuDataMainMenu, &menuDataOptions, &menuDataContact };
+	const menuItemsList_t *lists[] = {
+		&menuDataMainMenu,
+		&menuDataOptions,
+#if !defined(PLATFORM_GD77S)
+		&menuDataRadioSetup,
+#endif
+		&menuDataContact
+	};
 
 	for (int l = 0; l < (int)(sizeof(lists) / sizeof(lists[0])); l++)
 	{

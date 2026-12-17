@@ -184,7 +184,7 @@ static void updateScreen(bool isFirstRun)
 		};
 
 		menuDataGlobal.numItems = 3;
-		menuDisplayTitle("Channel editor");
+		menuDisplayTitle("Channel Setup");
 		for (int i = MENU_START_ITERATION_VALUE; i <= MENU_END_ITERATION_VALUE; i++)
 		{
 			int item = menuGetMenuOffset(3, i);
@@ -471,7 +471,7 @@ static void updateScreen(bool isFirstRun)
 	else
 	{
 		menuDataGlobal.numItems = 0;
-		menuDisplayTitle("Channel editor");
+		menuDisplayTitle("Channel Setup");
 		displayPrintCentered(32, "Action failed", FONT_SIZE_1_BOLD);
 		displayPrintCentered(54, (setupError ? setupError : "Save failed"), FONT_SIZE_1);
 		drawKeyBar("GREEN/RED BACK");

@@ -41,7 +41,7 @@ menuStatus_t menuDisplayMenuList(uiEvent_t *ev, bool isFirstRun)
 {
 	if (isFirstRun)
 	{
-		const char *menuName = NULL;
+		const menuItemNewData_t *parentMenuItem = NULL;
 		int currentMenuNumber = menuSystemGetCurrentMenuNumber();
 
 		menuDataGlobal.currentMenuList = (menuItemNewData_t *)menuDataGlobal.data[currentMenuNumber]->items;
@@ -53,18 +53,22 @@ menuStatus_t menuDisplayMenuList(uiEvent_t *ev, bool isFirstRun)
 			{
 				int lastIndex = menuSystemGetLastItemIndex(menuDataGlobal.controlData.stackPosition - 1);
 
-				if ((lastIndex != -1) && (menuDataGlobal.data[menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition - 1]]->items[lastIndex].stringOffset >= 0))
+				if (lastIndex != -1)
 				{
-					menuName = menuItemName(&menuDataGlobal.data[menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition - 1]]->items[lastIndex]);
+					parentMenuItem = &menuDataGlobal.data[menuDataGlobal.controlData.stack[menuDataGlobal.controlData.stackPosition - 1]]->items[lastIndex];
+					if (menuItemName(parentMenuItem) == NULL)
+					{
+						parentMenuItem = NULL;
+					}
 				}
 			}
 		}
 
 		voicePromptsInit();
-		if (menuName)
+		if (parentMenuItem != NULL)
 		{
 			voicePromptsAppendPrompt(PROMPT_SILENCE);
-			voicePromptsAppendLanguageString((const char *)menuName);
+			menuItemNamePrompt(parentMenuItem);
 		}
 		voicePromptsAppendLanguageString(currentLanguage->menu);
 		voicePromptsAppendPrompt(PROMPT_SILENCE);
@@ -104,6 +108,7 @@ static uiIcon_t menuIcon(int menuNum)
 		case MENU_CONTACTS_MENU:      return UI_ICON_CONTACTS;
 		case MENU_CHANNEL_DETAILS:    return UI_ICON_CHANNEL;
 #if !defined(PLATFORM_GD77S)
+		case MENU_RADIO_SETUP:       return UI_ICON_RADIO;
 		case MENU_CHANNEL_EDITOR:    return UI_ICON_CHANNEL;
 		case MENU_IDENTITY:          return UI_ICON_INFO;
 #endif
@@ -247,6 +252,11 @@ static void updateScreen(bool isFirstRun)
 		case MENU_OPTIONS:
 			mName = currentLanguage->options;
 			break;
+#if !defined(PLATFORM_GD77S)
+		case MENU_RADIO_SETUP:
+			mName = "Radio Setup";
+			break;
+#endif
 	}
 
 #if defined(HAS_EMCOM_UI)

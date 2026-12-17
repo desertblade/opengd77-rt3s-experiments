@@ -175,8 +175,9 @@ typedef struct
 #define MENU_STRING_NET_CONTROL   (-2)
 #define MENU_STRING_DECODERS      (-3)
 #define MENU_STRING_DMR_SMS       (-4)
-#define MENU_STRING_CHANNEL_EDITOR (-5)
 #define MENU_STRING_IDENTITY      (-6)
+#define MENU_STRING_RADIO_SETUP  (-7)
+#define MENU_STRING_CHANNEL_SETUP (-8)
 const char *menuItemName(const menuItemNewData_t *item);  // NULL: no name
 void menuItemNamePrompt(const menuItemNewData_t *item);   // voice prompt of the name
 
@@ -363,6 +364,7 @@ enum MENU_SCREENS
 #if !defined(PLATFORM_GD77S)
 	MENU_CHANNEL_EDITOR,// on-radio add/edit channel entry point
 	MENU_IDENTITY,// on-radio callsign / DMR ID editor
+	MENU_RADIO_SETUP,// on-radio identity, channel setup, and quickkeys menu
 #endif
 	// *** Add new menus to be accessed using quickkey (ID: 0..31) above this line ***
 	UI_MESSAGE_BOX,
@@ -516,6 +518,9 @@ extern menuDataGlobal_t 		menuDataGlobal;
 extern const menuItemsList_t 	menuDataMainMenu;
 extern const menuItemsList_t 	menuDataContact;
 extern const menuItemsList_t 	menuDataOptions;
+#if !defined(PLATFORM_GD77S)
+extern const menuItemsList_t	menuDataRadioSetup;
+#endif
 extern bool lockscreenIsRearming;
 
 menuStatus_t uiVFOMode(uiEvent_t *event, bool isFirstRun);
