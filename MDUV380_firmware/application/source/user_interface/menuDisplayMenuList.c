@@ -103,6 +103,9 @@ static uiIcon_t menuIcon(int menuNum)
 		case MENU_ZONE_LIST:          return UI_ICON_ZONE;
 		case MENU_CONTACTS_MENU:      return UI_ICON_CONTACTS;
 		case MENU_CHANNEL_DETAILS:    return UI_ICON_CHANNEL;
+#if !defined(PLATFORM_GD77S)
+		case MENU_CHANNEL_EDITOR:    return UI_ICON_CHANNEL;
+#endif
 		case MENU_RSSI_SCREEN:        return UI_ICON_RSSI;
 		case MENU_FIRMWARE_INFO:      return UI_ICON_INFO;
 		case MENU_OPTIONS:            return UI_ICON_OPTIONS;

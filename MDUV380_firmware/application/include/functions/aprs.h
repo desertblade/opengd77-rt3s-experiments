@@ -184,6 +184,8 @@ typedef enum
 	APRS_INFO_TX_NOT_ALLOWED    // TX inhibit, RX only, out of band, DMR without APRS QSY
 } aprsInfoTxResult_t;
 bool aprsGetOwnCallsign(char *buf, size_t size); // true with a callsign and an info frame profile
+bool aprsGetOwnSSID(uint8_t *ssid); // active channel profile, or the configured global fallback
+bool aprsSetOwnSSID(uint8_t ssid);
 #define APRS_COMMENT_MAX_LEN  23U // codeplug comment[24], NUL padded
 bool aprsBeaconingCommentGet(char *buf, size_t size); // false when the active beacon profile cannot be read
 bool aprsBeaconingCommentSet(const char *text);       // writes the active beacon profile to the codeplug

@@ -107,6 +107,9 @@ menuDataGlobal_t menuDataGlobal =
 				NULL,// Decoders
 				NULL,// DMR SMS
 #endif
+#if !defined(PLATFORM_GD77S)
+					NULL,// Channel editor
+#endif
 				// *** Add new menus to be accessed using quickkey (ID: 0..31) above this line ***
 				NULL,// MessageBox
 				NULL,// hotspot mode
@@ -180,6 +183,9 @@ static menuFunctionData_t menuFunctions[] =
 		{ menuSked,                 NULL, NULL, 0 },
 		{ menuDecoders,             NULL, NULL, 0 },
 		{ menuDmrSms,               NULL, NULL, 0 },
+#endif
+#if !defined(PLATFORM_GD77S)
+		{ menuChannelEditor,        NULL, NULL, 0 },
 #endif
 		// *** Add new menus to be accessed using quickkey (ID: 0..31) above this line ***
 		{ uiMessageBox,             NULL, NULL, 0 },
@@ -740,6 +746,7 @@ static const menuItemNewData_t optionsMenuItems[] =
 #endif
 #if !defined(PLATFORM_GD77S)
 	{ 257, MENU_APRS            },
+	{ MENU_STRING_CHANNEL_EDITOR, MENU_CHANNEL_EDITOR },
 #endif
 	{ 280, MENU_RESET_CUSTOM_DATA },// stringOffset 280 = .reset_configuration field (added at end of stringsTable_t)
 	{ 281, MENU_QUICKKEYS         },// stringOffset 281 = .quickkeys field
@@ -766,6 +773,8 @@ const char *menuItemName(const menuItemNewData_t *item)
 			return "Decoders";
 		case MENU_STRING_DMR_SMS:
 			return "DMR SMS";
+		case MENU_STRING_CHANNEL_EDITOR:
+			return "Channel editor";
 		default:
 			return NULL;
 	}

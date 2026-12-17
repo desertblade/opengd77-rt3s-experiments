@@ -54,6 +54,7 @@ extern const int CPS_CODEPLUG_SECTION_2_START;
 
 // APRS Config
 #define CODEPLUG_APRS_CONFIG_DATA_STRUCT_SIZE                      64U
+#define CODEPLUG_APRS_CONFIG_MAX_COUNT                               8U
 
 // Zone
 #define CODEPLUG_ZONE_DATA_ORIGINAL_STRUCT_SIZE                    48 // 16 channels per zone
@@ -472,6 +473,7 @@ bool codeplugSaveLastUsedChannelInZone(void);
 
 int codeplugAPRSConfigGetCount(void);
 bool codeplugAPRSGetDataForIndex(int index, CodeplugAPRSConfig_t *APRS_Buf);
+int codeplugAPRSAddData(const CodeplugAPRSConfig_t *APRS_Buf);
 bool codeplugAPRSSetDataForIndex(int index, const CodeplugAPRSConfig_t *APRS_Buf); // Fork
 int codeplugAPRSGetIndexOfName(char *configName);
 

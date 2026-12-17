@@ -1884,6 +1884,64 @@ static const CodeplugAPRSConfig_t *aprsLoadInfoConfig(void)
 			&aprsBcnData.aprsConfig[APRS_CONFIG_BEACON] : NULL);
 }
 
+bool aprsGetOwnSSID(uint8_t *ssid)
+{
+	const CodeplugAPRSConfig_t *config = aprsLoadInfoConfig();
+	if ((ssid == NULL) || (config == NULL))
+	{
+		return false;
+	}
+
+	*ssid = config->senderSSID;
+	return true;
+}
+
+bool aprsSetOwnSSID(uint8_t ssid)
+{
+	CodeplugAPRSConfig_t config;
+	uint8_t index = currentChannelData->aprsConfigIndex;
+
+	if ((ssid > 15U) || aprsBeaconingIsTransmitting())
+	{
+		return false;
+	}
+
+	// Keep the source consistent with aprsLoadInfoConfig(): prefer a valid
+	// channel profile, otherwise edit the active global fallback profile.
+	if ((index == 0U) || (codeplugAPRSGetDataForIndex(index, &config) == false))
+	{
+		if ((aprsBeaconingUsesGlobalConfiguration() == false) ||
+				(aprsBeaconingStateEnabled(APRS_BEACONING_STATE_HAS_APRS_CONFIG) == false))
+		{
+			return false;
+		}
+
+		index = aprsBeaconingConfigIndex();
+		if ((index == 0U) || (codeplugAPRSGetDataForIndex(index, &config) == false))
+		{
+			return false;
+		}
+	}
+
+	config.senderSSID = ssid;
+	if (codeplugAPRSSetDataForIndex(index, &config) == false)
+	{
+		return false;
+	}
+
+	if (channelMessageConfigIndex == index)
+	{
+		channelMessageConfig = config;
+		channelMessageConfigValid = true;
+	}
+	if (aprsBeaconingConfigIndex() == index)
+	{
+		aprsBcnData.aprsConfig[APRS_CONFIG_BEACON] = config;
+	}
+
+	return true;
+}
+
 bool aprsGetOwnCallsign(char *buf, size_t size)
 {
 	char call[16];

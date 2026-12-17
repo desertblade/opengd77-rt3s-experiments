@@ -606,6 +606,37 @@ unread messages.
   falls back to a valid global profile. Your call is the radio name + that
   profile's SSID. Messages and ACKs use its QSY frequency when set.
 
+**Options → Channel editor** edits the active channel or VFO using Channel Details,
+opens the VFO quick menu to add a channel from a VFO, and creates APRS channels.
+For APRS, choose one of the CPS regional presets below or **Custom frequency**.
+Custom entry uses eight digits in MHz × 100000; RX and TX are set to the same
+frequency. The wizard creates an APRS profile with `WIDE1-1,WIDE2-1`, carries
+over the active profile's SSID when available, and lets you adjust the SSID
+before saving. It keeps the current APRS beacon mode unchanged. To edit the
+active profile's SSID later, choose **Edit active APRS SSID**; LEFT/RIGHT
+changes it and GREEN saves. The profile can be shared by multiple channels.
+If the current zone is full, switch to **All Channels** before creating.
+Always verify local frequency rules before transmitting.
+
+| CPS region | Frequency |
+|---|---:|
+| North America | 144.390 MHz |
+| Colombia | 144.390 MHz |
+| Chile | 144.390 MHz |
+| Indonesia | 144.390 MHz |
+| Malaysia | 144.390 MHz |
+| Thailand | 144.390 MHz |
+| Europe | 144.800 MHz |
+| South Africa | 144.800 MHz |
+| Russia | 144.800 MHz |
+| Australia | 145.175 MHz |
+| New Zealand | 144.575 MHz |
+| Japan | 144.660 MHz |
+| China | 144.640 MHz |
+| Brazil | 145.570 MHz |
+| Argentina | 144.930 MHz |
+| Uruguay | 144.930 MHz |
+
 The DTMF (Goertzel, twist / energy checks), CW (repeater IDs, with WPM and
 tone) and STQC selcall decoders have their own screen, *main menu → Decoders*.
 

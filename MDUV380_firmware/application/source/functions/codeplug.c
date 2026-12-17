@@ -1646,7 +1646,7 @@ static void codeplugAPRSInitCache(void)
 		aprsIdx++;
 		codeplugAPRSCache.numOfConfigs++;
 
-	} while(aprsIdx <= 8);
+	} while(aprsIdx <= CODEPLUG_APRS_CONFIG_MAX_COUNT);
 
 	codeplugAPRSCache.numOfConfigs = (aprsIdx - 1);
 }
@@ -1815,6 +1815,30 @@ bool codeplugSaveLastUsedChannelInZone(void)
 int codeplugAPRSConfigGetCount(void)
 {
 	return codeplugAPRSCache.numOfConfigs;
+}
+
+int codeplugAPRSAddData(const CodeplugAPRSConfig_t *APRS_Buf)
+{
+	CodeplugAPRSConfig_t config;
+	int index = (codeplugAPRSCache.numOfConfigs + 1);
+
+	if ((APRS_Buf == NULL) || (APRS_Buf->name[0] == 0xFF) ||
+			(codeplugAPRSCache.numOfConfigs >= CODEPLUG_APRS_CONFIG_MAX_COUNT))
+	{
+		return 0;
+	}
+
+	memcpy(&config, APRS_Buf, sizeof(config));
+	config.magicVer = APRS_MAGIC_VERSION;
+
+	if (EEPROM_Write(CODEPLUG_ADDR_APRS_CONFIGS + ((index - 1) * CODEPLUG_APRS_CONFIG_DATA_STRUCT_SIZE),
+			(uint8_t *)&config, CODEPLUG_APRS_CONFIG_DATA_STRUCT_SIZE) == false)
+	{
+		return 0;
+	}
+
+	codeplugAPRSCache.numOfConfigs = index;
+	return index;
 }
 
 bool codeplugAPRSGetDataForIndex(int index, CodeplugAPRSConfig_t *APRS_Buf)
