@@ -607,11 +607,14 @@ unread messages.
   profile's SSID. Messages and ACKs use its QSY frequency when set.
 
 **Options → Channel editor** has **Add Channel** and **Edit Channel**. Add offers
-APRS, FM, and DMR; FM/DMR channels start from the current VFO. Edit offers the
+APRS, FM, and DMR. FM/DMR channels start from the current VFO and open an edit
+form for the name, RX/TX frequencies, and mode before saving. Edit offers the
 active channel/VFO or **List Channels**, which lists every codeplug channel.
 Choosing a channel from that list switches to **All Channels**, selects it,
-and opens Channel Details.
-For APRS, choose one of the CPS regional presets below or **Custom frequency**.
+and opens Channel Details. Hold **SK2 + GREEN** there to save edits to the
+codeplug.
+APRS presets are grouped under frequency headings, matching the CPS region list;
+choose a region or **Custom frequency**.
 Custom entry uses eight digits in MHz × 100000; RX and TX are set to the same
 frequency. The wizard creates an APRS profile with `WIDE1-1,WIDE2-1`, carries
 over the active profile's SSID when available, and lets you adjust the SSID

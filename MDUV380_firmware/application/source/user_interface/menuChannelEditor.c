@@ -8,6 +8,8 @@
 
 #include "user_interface/uiGlobals.h"
 #include "user_interface/menuSystem.h"
+#include "user_interface/uiEmcom.h"
+#include "user_interface/uiTextEdit.h"
 #include "user_interface/uiUtilities.h"
 #include "functions/aprs.h"
 #include "functions/codeplug.h"
@@ -53,6 +55,36 @@ static const aprsRegionPreset_t regionPresets[] =
 
 _Static_assert(APRS_REGION_COUNT == 16, "APRS presets must match the CPS region list");
 
+typedef struct
+{
+	int8_t regionIndex; // -1: a frequency heading; otherwise an option index
+	const char *heading;
+} aprsRegionMenuEntry_t;
+
+static const aprsRegionMenuEntry_t regionMenuEntries[] =
+{
+	{ -1, "144.390 MHz" },
+	{  0, NULL }, {  1, NULL }, {  2, NULL }, {  3, NULL }, {  4, NULL }, {  5, NULL },
+	{ -1, "144.800 MHz" },
+	{  6, NULL }, {  7, NULL }, {  8, NULL },
+	{ -1, "145.175 MHz" }, {  9, NULL },
+	{ -1, "144.575 MHz" }, { 10, NULL },
+	{ -1, "144.660 MHz" }, { 11, NULL },
+	{ -1, "144.640 MHz" }, { 12, NULL },
+	{ -1, "145.570 MHz" }, { 13, NULL },
+	{ -1, "144.930 MHz" }, { 14, NULL }, { 15, NULL },
+	{ APRS_CUSTOM_REGION_INDEX, NULL }
+};
+
+#define APRS_REGION_MENU_ENTRY_COUNT ((int)(sizeof(regionMenuEntries) / sizeof(regionMenuEntries[0])))
+
+static const uint8_t regionOptionDisplayPosition[APRS_CHANNEL_CHOICE_COUNT] =
+{
+	1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 14, 16, 18, 20, 22, 23, 24
+};
+
+_Static_assert(APRS_REGION_MENU_ENTRY_COUNT == 25, "APRS frequency headings and regions must match the CPS list");
+
 typedef enum
 {
 	APRS_SETUP_MAIN_MENU = 0,
@@ -62,7 +94,9 @@ typedef enum
 	APRS_SETUP_REGION_LIST,
 	APRS_SETUP_CUSTOM_FREQUENCY,
 	APRS_SETUP_CONFIRM,
-	APRS_SETUP_CONFIRM_VFO,
+	APRS_SETUP_VFO_CHANNEL_EDIT,
+	APRS_SETUP_CHANNEL_NAME_EDIT,
+	APRS_SETUP_CHANNEL_FREQUENCY_EDIT,
 	APRS_SETUP_ERROR
 } aprsSetupState_t;
 
@@ -74,6 +108,10 @@ static uint8_t customFrequencyLength;
 static uint32_t customFrequency;
 static uint8_t ssidValue;
 static uint8_t newChannelMode;
+static CodeplugChannel_t newChannelDraft;
+static char newChannelName[17];
+static char newChannelNameEdit[17];
+static uint8_t newChannelFrequencyTarget;
 static uint16_t channelIndices[CODEPLUG_CHANNELS_MAX];
 static int channelListCount;
 static bool managerInitialized;
@@ -92,6 +130,10 @@ static void formatFrequency(uint32_t frequency, char *out, size_t size);
 static uint8_t activeSSIDOrDefault(void);
 static void buildChannelList(void);
 static void editSelectedChannel(void);
+static void drawRegionChoice(int16_t y, int option, const char *label);
+static bool startVfoChannelEditor(uint8_t mode);
+static void startChannelNameEdit(void);
+static void startChannelFrequencyEdit(uint8_t target);
 static void exitCallback(void *data);
 
 menuStatus_t menuChannelEditor(uiEvent_t *ev, bool isFirstRun)
@@ -229,32 +271,46 @@ static void updateScreen(bool isFirstRun)
 	}
 	else if (setupState == APRS_SETUP_REGION_LIST)
 	{
-		char line[SCREEN_LINE_BUFFER_SIZE];
 		menuDataGlobal.numItems = APRS_CHANNEL_CHOICE_COUNT;
-		menuDisplayTitle("APRS channel MHz");
+		menuDisplayTitle("APRS frequency");
 
-		for (int i = MENU_START_ITERATION_VALUE; i <= MENU_END_ITERATION_VALUE; i++)
+		int selectedPosition = regionOptionDisplayPosition[menuDataGlobal.currentItemIndex];
+		if (menuDataGlobal.currentItemIndex == APRS_CUSTOM_REGION_INDEX)
 		{
-			int item = menuGetMenuOffset(APRS_CHANNEL_CHOICE_COUNT, i);
-			if (item == MENU_OFFSET_BEFORE_FIRST_ENTRY)
+			displayThemeApply(THEME_ITEM_FG_HEADER_TEXT, THEME_ITEM_BG);
+			displayPrintCore(DISPLAY_X_POS_MENU_TEXT_OFFSET, 40, "Custom frequency", FONT_SIZE_3, TEXT_ALIGN_LEFT, false);
+			displayThemeResetToDefault();
+			displayPrintCentered(64, "Choose to enter MHz", FONT_SIZE_1);
+		}
+		else
+		{
+			int groupStart = selectedPosition;
+			while ((groupStart > 0) && (regionMenuEntries[groupStart].regionIndex >= 0))
 			{
-				continue;
-			}
-			if (item == MENU_OFFSET_AFTER_LAST_ENTRY)
-			{
-				break;
+				groupStart--;
 			}
 
-			if (item == APRS_CUSTOM_REGION_INDEX)
+			const char *heading = regionMenuEntries[groupStart].heading;
+			int16_t y = 16;
+			displayThemeApply(THEME_ITEM_FG_HEADER_TEXT, THEME_ITEM_BG);
+			displayPrintCore(DISPLAY_X_POS_MENU_TEXT_OFFSET, y, heading, FONT_SIZE_3, TEXT_ALIGN_LEFT, false);
+			displayThemeResetToDefault();
+			y += FONT_SIZE_3_HEIGHT;
+
+			for (int position = (groupStart + 1); position < APRS_REGION_MENU_ENTRY_COUNT; position++)
 			{
-				snprintf(line, sizeof(line), "Custom frequency");
+				if (regionMenuEntries[position].regionIndex < 0)
+				{
+					break;
+				}
+
+				int option = regionMenuEntries[position].regionIndex;
+				if ((option >= 0) && (option < APRS_REGION_COUNT))
+				{
+					drawRegionChoice(y, option, regionPresets[option].region);
+					y += 12;
+				}
 			}
-			else
-			{
-				snprintf(line, sizeof(line), "%-14s%s", regionPresets[item].region, regionPresets[item].frequencyText);
-			}
-			menuDisplayEntry(i, item, line, ((item == APRS_CUSTOM_REGION_INDEX) ? 0 : 14),
-					THEME_ITEM_FG_MENU_ITEM, THEME_ITEM_FG_OPTIONS_VALUE, THEME_ITEM_BG);
 		}
 
 		drawKeyBar("GREEN SELECT  RED BACK");
@@ -328,19 +384,57 @@ static void updateScreen(bool isFirstRun)
 		drawKeyBar("GREEN CREATE  RED CANCEL");
 		menuDataGlobal.numItems = APRS_CHANNEL_CHOICE_COUNT;
 	}
-	else if (setupState == APRS_SETUP_CONFIRM_VFO)
+	else if (setupState == APRS_SETUP_VFO_CHANNEL_EDIT)
+	{
+		const char *labels[] = { "Name", "RX", "TX", "Mode", "Save" };
+		char values[5][SCREEN_LINE_BUFFER_SIZE];
+		char line[SCREEN_LINE_BUFFER_SIZE];
+		formatFrequency(newChannelDraft.rxFreq, values[1], sizeof(values[1]));
+		formatFrequency(newChannelDraft.txFreq, values[2], sizeof(values[2]));
+		size_t channelNameLength = strlen(newChannelName);
+		snprintf(values[0], sizeof(values[0]), "%.*s%s",
+				(int)((channelNameLength > 12U) ? 9U : 12U), newChannelName,
+				(channelNameLength > 12U) ? "..." : "");
+		snprintf(values[3], sizeof(values[3]), "%s",
+				(newChannelMode == RADIO_MODE_ANALOG) ? "FM" : "DMR");
+		snprintf(values[4], sizeof(values[4]), "CREATE");
+
+		menuDataGlobal.numItems = 5;
+		menuDisplayTitle("Edit new channel");
+		for (int i = MENU_START_ITERATION_VALUE; i <= MENU_END_ITERATION_VALUE; i++)
+		{
+			int item = menuGetMenuOffset(menuDataGlobal.numItems, i);
+			if ((item == MENU_OFFSET_BEFORE_FIRST_ENTRY) || (item == MENU_OFFSET_AFTER_LAST_ENTRY))
+			{
+				continue;
+			}
+			snprintf(line, sizeof(line), "%-6s%s", labels[item], values[item]);
+			menuDisplayEntry(i, item, line, 6, THEME_ITEM_FG_MENU_ITEM, THEME_ITEM_FG_OPTIONS_VALUE, THEME_ITEM_BG);
+		}
+		drawKeyBar("GREEN EDIT/SAVE  RED BACK");
+	}
+	else if (setupState == APRS_SETUP_CHANNEL_NAME_EDIT)
 	{
 		menuDataGlobal.numItems = 0;
-		menuDisplayTitle("Confirm Channel");
-		displayPrintCentered(30, ((newChannelMode == RADIO_MODE_ANALOG) ? "FM Channel" : "DMR Channel"), FONT_SIZE_2);
-		char frequency[SCREEN_LINE_BUFFER_SIZE];
-		char frequencyWithUnit[SCREEN_LINE_BUFFER_SIZE];
-		formatFrequency(settingsVFOChannel[nonVolatileSettings.currentVFONumber].rxFreq, frequency, sizeof(frequency));
-		snprintf(frequencyWithUnit, sizeof(frequencyWithUnit), "%s MHz", frequency);
-		displayPrintCentered(55, frequencyWithUnit, FONT_SIZE_3);
-		displayPrintCentered(88, "Based on current VFO", FONT_SIZE_1);
-		drawKeyBar("GREEN CREATE  RED CANCEL");
-		menuDataGlobal.numItems = 1;
+		uiTextEditDraw("Channel name", NULL);
+		return;
+	}
+	else if (setupState == APRS_SETUP_CHANNEL_FREQUENCY_EDIT)
+	{
+		char digits[9];
+		for (int i = 0; i < 8; i++)
+		{
+			digits[i] = ((i < customFrequencyLength) ? customFrequencyDigits[i] : '_');
+		}
+		digits[8] = 0;
+		menuDataGlobal.numItems = 0;
+		menuDisplayTitle((newChannelFrequencyTarget == 0U) ? "RX frequency" : "TX frequency");
+		char value[SCREEN_LINE_BUFFER_SIZE];
+		snprintf(value, sizeof(value), "%c%c%c.%c%c%c%c%c",
+				digits[0], digits[1], digits[2], digits[3], digits[4], digits[5], digits[6], digits[7]);
+		displayPrintCentered(43, value, FONT_SIZE_3);
+		displayPrintCentered(80, "Digits are MHz x 100000", FONT_SIZE_1);
+		drawKeyBar("DIGITS  # DELETE  * CLEAR");
 	}
 	else
 	{
@@ -372,6 +466,100 @@ static void handleEvent(uiEvent_t *ev)
 		return;
 	}
 
+	if (setupState == APRS_SETUP_CHANNEL_NAME_EDIT)
+	{
+		textEditResult_t result = uiTextEditHandleEvent(ev);
+		if (result == TEXT_EDIT_CHANGED)
+		{
+			uiTextEditDraw("Channel name", NULL);
+		}
+		else if (result == TEXT_EDIT_DONE)
+		{
+			if (newChannelNameEdit[0] == 0)
+			{
+				soundSetMelody(MELODY_ERROR_BEEP);
+				startChannelNameEdit();
+			}
+			else
+			{
+				snprintf(newChannelName, sizeof(newChannelName), "%s", newChannelNameEdit);
+				setupState = APRS_SETUP_VFO_CHANNEL_EDIT;
+				updateScreen(false);
+			}
+		}
+		else if (result == TEXT_EDIT_CANCEL)
+		{
+			setupState = APRS_SETUP_VFO_CHANNEL_EDIT;
+			updateScreen(false);
+		}
+		return;
+	}
+
+	if (setupState == APRS_SETUP_CHANNEL_FREQUENCY_EDIT)
+	{
+		if (KEYCHECK_SHORTUP_NUMBER(ev->keys) && (customFrequencyLength < 8U))
+		{
+			customFrequencyDigits[customFrequencyLength++] = (char)ev->keys.key;
+			customFrequencyDigits[customFrequencyLength] = 0;
+			setupError = NULL;
+			updateScreen(false);
+		}
+		else if (KEYCHECK_SHORTUP(ev->keys, KEY_HASH))
+		{
+			if (customFrequencyLength > 0U)
+			{
+				customFrequencyDigits[--customFrequencyLength] = 0;
+			}
+			setupError = NULL;
+			updateScreen(false);
+		}
+		else if (KEYCHECK_SHORTUP(ev->keys, KEY_STAR))
+		{
+			customFrequencyLength = 0;
+			customFrequencyDigits[0] = 0;
+			setupError = NULL;
+			updateScreen(false);
+		}
+		else if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN))
+		{
+			if (customFrequencyLength != 8U)
+			{
+				setupError = "Enter all 8 digits";
+				updateScreen(false);
+				return;
+			}
+
+			uint32_t frequency = (uint32_t)strtoul(customFrequencyDigits, NULL, 10);
+			if (trxGetBandFromFrequency(frequency) == FREQUENCY_OUT_OF_BAND)
+			{
+				setupError = "Frequency outside radio band";
+				updateScreen(false);
+				return;
+			}
+
+			if (newChannelFrequencyTarget == 0U)
+			{
+				newChannelDraft.rxFreq = frequency;
+			}
+			else
+			{
+				newChannelDraft.txFreq = frequency;
+			}
+			keypadAlphaEnable = true;
+			setupError = NULL;
+			setupState = APRS_SETUP_VFO_CHANNEL_EDIT;
+			updateScreen(false);
+		}
+		else if (KEYCHECK_SHORTUP(ev->keys, KEY_RED))
+		{
+			keypadAlphaEnable = true;
+			setupError = NULL;
+			setupState = APRS_SETUP_VFO_CHANNEL_EDIT;
+			updateScreen(false);
+		}
+		return;
+	}
+
 	if (setupState == APRS_SETUP_ERROR)
 	{
 		if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN) || KEYCHECK_SHORTUP(ev->keys, KEY_RED))
@@ -384,7 +572,9 @@ static void handleEvent(uiEvent_t *ev)
 				case APRS_SETUP_ADD_MENU: menuDataGlobal.numItems = 3; break;
 				case APRS_SETUP_EDIT_MENU: menuDataGlobal.numItems = 2; break;
 				case APRS_SETUP_CHANNEL_LIST: menuDataGlobal.numItems = channelListCount; break;
-				case APRS_SETUP_CONFIRM_VFO: menuDataGlobal.numItems = 3; break;
+				case APRS_SETUP_VFO_CHANNEL_EDIT: menuDataGlobal.numItems = 5; break;
+				case APRS_SETUP_CHANNEL_NAME_EDIT:
+				case APRS_SETUP_CHANNEL_FREQUENCY_EDIT: menuDataGlobal.numItems = 0; break;
 				default: menuDataGlobal.numItems = APRS_CHANNEL_CHOICE_COUNT; break;
 			}
 			keypadAlphaEnable = true;
@@ -443,8 +633,7 @@ static void handleEvent(uiEvent_t *ev)
 			else
 			{
 				newChannelMode = ((menuDataGlobal.currentItemIndex == 1) ? RADIO_MODE_ANALOG : RADIO_MODE_DIGITAL);
-				setupState = APRS_SETUP_CONFIRM_VFO;
-				updateScreen(false);
+				startVfoChannelEditor(newChannelMode);
 			}
 		}
 		else if (KEYCHECK_SHORTUP(ev->keys, KEY_RED))
@@ -588,21 +777,57 @@ static void handleEvent(uiEvent_t *ev)
 		return;
 	}
 
-	if (setupState == APRS_SETUP_CONFIRM_VFO)
+	if (setupState == APRS_SETUP_VFO_CHANNEL_EDIT)
 	{
-		if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN))
+		if (KEYCHECK_PRESS(ev->keys, KEY_DOWN))
 		{
-			if (createVfoChannel())
+			menuSystemMenuIncrement(&menuDataGlobal.currentItemIndex, 5);
+			updateScreen(false);
+		}
+		else if (KEYCHECK_PRESS(ev->keys, KEY_UP))
+		{
+			menuSystemMenuDecrement(&menuDataGlobal.currentItemIndex, 5);
+			updateScreen(false);
+		}
+		else if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN))
+		{
+			switch (menuDataGlobal.currentItemIndex)
 			{
-				soundSetMelody(MELODY_ACK_BEEP);
-				menuSystemPopAllAndDisplaySpecificRootMenu(UI_CHANNEL_MODE, true);
-			}
-			else
-			{
-				soundSetMelody(MELODY_NACK_BEEP);
-				errorReturnState = APRS_SETUP_ADD_MENU;
-				setupState = APRS_SETUP_ERROR;
-				updateScreen(false);
+				case 0:
+					startChannelNameEdit();
+					break;
+				case 1:
+					startChannelFrequencyEdit(0U);
+					break;
+				case 2:
+					startChannelFrequencyEdit(1U);
+					break;
+				case 3:
+					newChannelMode = ((newChannelMode == RADIO_MODE_ANALOG) ? RADIO_MODE_DIGITAL : RADIO_MODE_ANALOG);
+					newChannelDraft.chMode = newChannelMode;
+					if (newChannelMode == RADIO_MODE_DIGITAL)
+					{
+						newChannelDraft.rxTone = 0U;
+						newChannelDraft.txTone = 0U;
+					}
+					updateScreen(false);
+					break;
+				case 4:
+					if (createVfoChannel())
+					{
+						soundSetMelody(MELODY_ACK_BEEP);
+						menuSystemPopAllAndDisplaySpecificRootMenu(UI_CHANNEL_MODE, true);
+					}
+					else
+					{
+						soundSetMelody(MELODY_NACK_BEEP);
+						errorReturnState = APRS_SETUP_VFO_CHANNEL_EDIT;
+						setupState = APRS_SETUP_ERROR;
+						updateScreen(false);
+					}
+					break;
+				default:
+					break;
 			}
 		}
 		else if (KEYCHECK_SHORTUP(ev->keys, KEY_RED))
@@ -837,12 +1062,17 @@ static bool createSelectedChannel(void)
 
 static bool createVfoChannel(void)
 {
-	CodeplugChannel_t channel = settingsVFOChannel[nonVolatileSettings.currentVFONumber];
+	CodeplugChannel_t channel = newChannelDraft;
 	int channelIndex;
 
 	if ((channel.rxFreq == 0U) || (trxGetBandFromFrequency(channel.rxFreq) == FREQUENCY_OUT_OF_BAND))
 	{
-		setupError = "Set a valid VFO frequency first";
+		setupError = "RX frequency is invalid";
+		return false;
+	}
+	if ((channel.txFreq == 0U) || (trxGetBandFromFrequency(channel.txFreq) == FREQUENCY_OUT_OF_BAND))
+	{
+		setupError = "TX frequency is invalid";
 		return false;
 	}
 	if (prepareChannelSlot(&channelIndex) == false)
@@ -850,15 +1080,7 @@ static bool createVfoChannel(void)
 		return false;
 	}
 
-	if ((channel.txFreq == 0U) || (trxGetBandFromFrequency(channel.txFreq) == FREQUENCY_OUT_OF_BAND))
-	{
-		channel.txFreq = channel.rxFreq;
-	}
-
-	char name[SCREEN_LINE_BUFFER_SIZE];
-	snprintf(name, sizeof(name), "%s %d",
-			((newChannelMode == RADIO_MODE_ANALOG) ? "New FM" : "New DMR"), channelIndex);
-	codeplugUtilConvertStringToBuf(name, channel.name, sizeof(channel.name));
+	codeplugUtilConvertStringToBuf(newChannelName, channel.name, sizeof(channel.name));
 	channel.chMode = newChannelMode;
 	channel.aprsConfigIndex = 0U;
 	if (newChannelMode == RADIO_MODE_DIGITAL)
@@ -916,9 +1138,96 @@ static void drawKeyBar(const char *text)
 	displayThemeResetToDefault();
 }
 
+static void drawRegionChoice(int16_t y, int option, const char *label)
+{
+	bool focused = (option == menuDataGlobal.currentItemIndex);
+
+#if defined(HAS_EMCOM_UI)
+	if (focused && emcomStyleEnabled())
+	{
+		displayThemeApply(THEME_ITEM_BG_MENU_ITEM_SELECTED, THEME_ITEM_BG);
+		displayFillRect(0, y, DISPLAY_SIZE_X, 12, false);
+		displayThemeApply(THEME_ITEM_BG, THEME_ITEM_BG_MENU_ITEM_SELECTED);
+		displayFillRect(0, y + 2, 2, 8, false);
+	}
+	else
+#endif
+	if (focused)
+	{
+		displayThemeApply(THEME_ITEM_BG_MENU_ITEM_SELECTED, THEME_ITEM_BG);
+		displayFillRoundRect(DISPLAY_X_POS_MENU_OFFSET, y,
+				DISPLAY_SIZE_X - (DISPLAY_X_POS_MENU_OFFSET * 2), 12, 2, true);
+	}
+
+	displayThemeApply(THEME_ITEM_FG_MENU_ITEM, THEME_ITEM_BG);
+	displayPrintCore(DISPLAY_X_POS_MENU_TEXT_OFFSET, (y + 2), label,
+			(focused ? FONT_SIZE_1_BOLD : FONT_SIZE_1), TEXT_ALIGN_LEFT, focused);
+	displayThemeResetToDefault();
+}
+
 static void formatFrequency(uint32_t frequency, char *out, size_t size)
 {
 	snprintf(out, size, "%u.%05u", (unsigned)(frequency / 100000U), (unsigned)(frequency % 100000U));
+}
+
+static bool startVfoChannelEditor(uint8_t mode)
+{
+	newChannelDraft = settingsVFOChannel[nonVolatileSettings.currentVFONumber];
+	newChannelMode = mode;
+
+	if ((newChannelDraft.rxFreq == 0U) || (trxGetBandFromFrequency(newChannelDraft.rxFreq) == FREQUENCY_OUT_OF_BAND))
+	{
+		setupError = "Set a valid VFO frequency first";
+		errorReturnState = APRS_SETUP_ADD_MENU;
+		setupState = APRS_SETUP_ERROR;
+		updateScreen(false);
+		return false;
+	}
+
+	if ((newChannelDraft.txFreq == 0U) || (trxGetBandFromFrequency(newChannelDraft.txFreq) == FREQUENCY_OUT_OF_BAND))
+	{
+		newChannelDraft.txFreq = newChannelDraft.rxFreq;
+	}
+
+	newChannelDraft.chMode = mode;
+	newChannelDraft.aprsConfigIndex = 0U;
+	newChannelDraft.NOT_IN_CODEPLUG_flag = 0U;
+	newChannelDraft.NOT_IN_CODEPLUG_CALCULATED_DISTANCE_X10 = -1;
+	if (mode == RADIO_MODE_DIGITAL)
+	{
+		newChannelDraft.rxTone = 0U;
+		newChannelDraft.txTone = 0U;
+	}
+
+	snprintf(newChannelName, sizeof(newChannelName), "%s",
+			(mode == RADIO_MODE_ANALOG) ? "New FM" : "New DMR");
+	menuDataGlobal.currentItemIndex = 0;
+	menuDataGlobal.numItems = 5;
+	setupState = APRS_SETUP_VFO_CHANNEL_EDIT;
+	setupError = NULL;
+	updateScreen(false);
+	return true;
+}
+
+static void startChannelNameEdit(void)
+{
+	snprintf(newChannelNameEdit, sizeof(newChannelNameEdit), "%s", newChannelName);
+	setupState = APRS_SETUP_CHANNEL_NAME_EDIT;
+	uiTextEditStart(newChannelNameEdit, 16U, false);
+	uiTextEditDraw("Channel name", NULL);
+}
+
+static void startChannelFrequencyEdit(uint8_t target)
+{
+	uint32_t frequency = ((target == 0U) ? newChannelDraft.rxFreq : newChannelDraft.txFreq);
+
+	newChannelFrequencyTarget = target;
+	snprintf(customFrequencyDigits, sizeof(customFrequencyDigits), "%08lu", (unsigned long)frequency);
+	customFrequencyLength = 8U;
+	keypadAlphaEnable = false;
+	setupError = NULL;
+	setupState = APRS_SETUP_CHANNEL_FREQUENCY_EDIT;
+	updateScreen(false);
 }
 
 static void exitCallback(void *data)
