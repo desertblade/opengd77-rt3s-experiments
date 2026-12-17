@@ -24,6 +24,13 @@
 #define WAYPOINT_MAGIC   0x31505757UL // "WWP1"
 #define SKED_MAGIC       0x31444B53UL // "SKD1"
 
+#if defined(__APPLE__)
+// Mach-O host-test links do not accept the embedded linker section name.
+#define FIELD_DATA_CCM_SECTION
+#else
+#define FIELD_DATA_CCM_SECTION __attribute__((section(".ccmram")))
+#endif
+
 typedef struct
 {
 	uint32_t   magic;
@@ -33,7 +40,7 @@ typedef struct
 
 static uint32_t coverageCount = 0xFFFFFFFFU; // unknown until the first access
 
-__attribute__((section(".ccmram"))) uint32_t fieldToolsScratch[FIELD_SCRATCH_SIZE / sizeof(uint32_t)];
+FIELD_DATA_CCM_SECTION uint32_t fieldToolsScratch[FIELD_SCRATCH_SIZE / sizeof(uint32_t)];
 
 // --- PACE --------------------------------------------------------------------------------
 static void paceRead(paceStore_t *store)
@@ -74,19 +81,19 @@ _Static_assert((FIELD_SKEDS_OFFSET + (FIELD_SKED_SLOTS * sizeof(fieldSked_t))) <
 
 // Sector 0 is shared (PACE store + APRS replies): read-modify-write of the whole
 // sector through the SPI flash sector buffer, so the other records are kept.
-static void storeWrite(const paceStore_t *store)
+static bool storeWrite(const paceStore_t *store)
 {
-	SPI_Flash_write(PACE_ADDRESS, (uint8_t *)store, sizeof(paceStore_t));
+	return SPI_Flash_write(PACE_ADDRESS, (uint8_t *)store, sizeof(paceStore_t));
 }
 
-void fieldPaceSet(int slot, const paceSlot_t *data)
+bool fieldPaceSet(int slot, const paceSlot_t *data)
 {
 	paceStore_t storeBuf;
 	paceStore_t *store = &storeBuf;
 
 	if ((slot < 0) || (slot >= PACE_SLOTS))
 	{
-		return;
+		return false;
 	}
 
 	paceRead(store);
@@ -100,7 +107,7 @@ void fieldPaceSet(int slot, const paceSlot_t *data)
 		store->slots[slot].channelNumber = 0;
 	}
 
-	storeWrite(store);
+	return storeWrite(store);
 }
 
 // --- APRS canned replies ------------------------------------------------------------------
@@ -242,13 +249,13 @@ bool fieldSkedGet(int slot, fieldSked_t *sked)
 	return ((sked->magic == SKED_MAGIC) && skedTimeIsValid(&sked->time));
 }
 
-void fieldSkedSet(int slot, const fieldSked_t *sked)
+bool fieldSkedSet(int slot, const fieldSked_t *sked)
 {
 	fieldSked_t rec;
 
 	if ((slot < 0) || (slot >= FIELD_SKED_SLOTS))
 	{
-		return;
+		return false;
 	}
 
 	if (sked != NULL)
@@ -260,7 +267,60 @@ void fieldSkedSet(int slot, const fieldSked_t *sked)
 	{
 		memset(&rec, 0xFF, sizeof(rec));
 	}
-	SPI_Flash_write((SKEDS_ADDRESS + (slot * sizeof(fieldSked_t))), (uint8_t *)&rec, sizeof(rec));
+	return SPI_Flash_write((SKEDS_ADDRESS + (slot * sizeof(fieldSked_t))), (uint8_t *)&rec, sizeof(rec));
+}
+
+bool fieldDataClearChannelReferences(int channelNumber)
+{
+	if ((channelNumber < 1) || (channelNumber > 1024))
+	{
+		return false;
+	}
+
+	paceStore_t paceStore;
+	bool clearedPace[PACE_SLOTS] = { false };
+	bool paceChanged = false;
+	paceRead(&paceStore);
+	for (int slot = 0; slot < PACE_SLOTS; slot++)
+	{
+		paceSlot_t *pace = &paceStore.slots[slot];
+		if ((pace->zoneNumber >= 0) && (pace->channelNumber > 0) &&
+				(pace->channelNumber <= 1024) && (pace->channelNumber == channelNumber))
+		{
+			pace->zoneNumber = -1;
+			pace->channelNumber = 0;
+			clearedPace[slot] = true;
+			paceChanged = true;
+		}
+	}
+	if (paceChanged && (storeWrite(&paceStore) == false))
+	{
+		return false;
+	}
+
+	fieldSked_t skeds[FIELD_SKED_SLOTS];
+	bool skedChanged = false;
+	for (int slot = 0; slot < FIELD_SKED_SLOTS; slot++)
+	{
+		if (fieldSkedGet(slot, &skeds[slot]) == false)
+		{
+			continue;
+		}
+
+		uint8_t tune = skeds[slot].time.tune;
+		bool directChannelReference = ((tune == SKED_TUNE_CHANNEL) &&
+				(skeds[slot].channel.channelNumber == channelNumber));
+		bool clearedPaceReference = ((tune >= SKED_TUNE_PACE_FIRST) &&
+				(tune < (SKED_TUNE_PACE_FIRST + PACE_SLOTS)) &&
+				clearedPace[tune - SKED_TUNE_PACE_FIRST]);
+		if (directChannelReference || clearedPaceReference)
+		{
+			memset(&skeds[slot], 0xFF, sizeof(skeds[slot]));
+			skedChanged = true;
+		}
+	}
+
+	return ((!skedChanged) || SPI_Flash_write(SKEDS_ADDRESS, (uint8_t *)skeds, sizeof(skeds)));
 }
 
 // --- coverage survey -----------------------------------------------------------------------

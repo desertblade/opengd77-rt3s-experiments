@@ -30,6 +30,8 @@
 #include <stdint.h>
 #include <stdio.h>
 #include "functions/codeplug.h"
+#include "functions/fieldData.h"
+#include "functions/settings.h"
 #include "hardware/EEPROM.h"
 #include "hardware/SPI_Flash.h"
 #include "functions/trx.h"
@@ -445,6 +447,184 @@ void codeplugAllChannelsIndexSetUsed(int index)
 			allChannelsHighestChannelIndex = (index + 1);
 		}
 	}
+}
+
+static bool codeplugAllChannelsIndexSetUnused(int index)
+{
+	if ((index < CODEPLUG_CHANNELS_MIN) || (index > CODEPLUG_CHANNELS_MAX) ||
+			(codeplugAllChannelsIndexIsInUse(index) == false))
+	{
+		return false;
+	}
+
+	index--;
+	int channelBank = index / CODEPLUG_CHANNELS_PER_BANK;
+	int byteNo = (index % CODEPLUG_CHANNELS_PER_BANK) / 8;
+	int cacheOffset = index / 8;
+	uint8_t oldByte = codeplugAllChannelsCache[cacheOffset];
+	codeplugAllChannelsCache[cacheOffset] &= (uint8_t)~(1U << (index % 8));
+
+	bool written;
+	if (channelBank == 0)
+	{
+		written = EEPROM_Write(CODEPLUG_ADDR_CHANNEL_HEADER_EEPROM + byteNo,
+				&codeplugAllChannelsCache[cacheOffset], 1);
+	}
+	else
+	{
+		written = SPI_Flash_write(FLASH_ADDRESS_OFFSET + CODEPLUG_ADDR_CHANNEL_HEADER_FLASH +
+				((channelBank - 1) * (CODEPLUG_CHANNELS_PER_BANK * CODEPLUG_CHANNEL_DATA_STRUCT_SIZE + 16)) + byteNo,
+				&codeplugAllChannelsCache[cacheOffset], 1);
+	}
+
+	if (written == false)
+	{
+		codeplugAllChannelsCache[cacheOffset] = oldByte;
+	}
+	return written;
+}
+
+static bool codeplugZoneRemoveChannelFromAll(int channelIndex)
+{
+	const int zoneCount = codeplugZonesGetCount() - 1; // Exclude virtual All Channels.
+
+	for (int zoneNumber = 0; zoneNumber < zoneCount; zoneNumber++)
+	{
+		CodeplugZone_t zone;
+		if (codeplugZoneGetDataForNumber(zoneNumber, &zone) == false)
+		{
+			return false;
+		}
+
+		int removedAt = -1;
+		int kept = 0;
+		for (int i = 0; i < codeplugChannelsPerZone; i++)
+		{
+			uint16_t channel = zone.channels[i];
+			if (channel == 0)
+			{
+				break;
+			}
+			if (channel == channelIndex)
+			{
+				if (removedAt < 0)
+				{
+					removedAt = i;
+				}
+				continue;
+			}
+			zone.channels[kept++] = channel;
+		}
+
+		if (removedAt < 0)
+		{
+			continue;
+		}
+
+		for (int i = kept; i < codeplugChannelsPerZone; i++)
+		{
+			zone.channels[i] = 0;
+		}
+		zone.NOT_IN_CODEPLUGDATA_numChannelsInZone = kept;
+		zone.NOT_IN_CODEPLUGDATA_highestIndex = kept;
+
+		int zoneSlot = zone.NOT_IN_CODEPLUGDATA_indexNumber;
+		int zoneRecordSize = ((codeplugChannelsPerZone == 16) ?
+				CODEPLUG_ZONE_DATA_ORIGINAL_STRUCT_SIZE : CODEPLUG_ZONE_DATA_OPENGD77_STRUCT_SIZE);
+		int zoneRecordAddress = CODEPLUG_ADDR_EX_ZONE_LIST +
+				(zoneSlot * (16 + (sizeof(uint16_t) * codeplugChannelsPerZone)));
+		if (EEPROM_Write(zoneRecordAddress, (uint8_t *)&zone, zoneRecordSize) == false)
+		{
+			return false;
+		}
+
+		if (zoneSlot < CODEPLUG_ZONES_MAX)
+		{
+			int lastUsed = codeplugGetLastUsedChannelInZone(zoneSlot);
+			int newLastUsed = lastUsed;
+			if (kept == 0)
+			{
+				newLastUsed = 0;
+			}
+			else if (lastUsed > removedAt)
+			{
+				newLastUsed--;
+			}
+			else if (lastUsed == removedAt)
+			{
+				newLastUsed = ((removedAt < kept) ? removedAt : (kept - 1));
+			}
+			if ((kept > 0) && (newLastUsed >= kept))
+			{
+				newLastUsed = kept - 1;
+			}
+			if (newLastUsed < 0)
+			{
+				newLastUsed = 0;
+			}
+			codeplugSetLastUsedChannelInZone(zoneSlot, (int16_t)newLastUsed);
+		}
+	}
+
+	return codeplugSaveLastUsedChannelInZone();
+}
+
+bool codeplugChannelDelete(int index)
+{
+	codeplugAllChannelsInitCache();
+	codeplugZonesInitCache();
+
+	if (settingsIsOptionBitSet(BIT_CHANNELS_ARE_READ_ONLY) ||
+			(index < CODEPLUG_CHANNELS_MIN) || (index > CODEPLUG_CHANNELS_MAX) ||
+			(codeplugAllChannelsIndexIsInUse(index) == false) ||
+			(allChannelsTotalNumOfChannels <= 1U))
+	{
+		return false;
+	}
+
+#if defined(HAS_FIELD_TOOLS)
+	if (fieldDataClearChannelReferences(index) == false)
+	{
+		return false;
+	}
+#endif
+
+	if (codeplugZoneRemoveChannelFromAll(index) == false)
+	{
+		return false;
+	}
+
+	int lastUsedChannel = codeplugGetLastUsedChannelInZone(-1);
+	if (codeplugAllChannelsIndexIsInUse(lastUsedChannel) == false ||
+			(lastUsedChannel == index))
+	{
+		int nextChannel = 0;
+		for (int candidate = CODEPLUG_CHANNELS_MIN; candidate <= CODEPLUG_CHANNELS_MAX; candidate++)
+		{
+			if ((candidate != index) && codeplugAllChannelsIndexIsInUse(candidate))
+			{
+				nextChannel = candidate;
+				break;
+			}
+		}
+		if (nextChannel == 0)
+		{
+			return false;
+		}
+		codeplugSetLastUsedChannelInZone(-1, (int16_t)nextChannel);
+		if (codeplugSaveLastUsedChannelInZone() == false)
+		{
+			return false;
+		}
+	}
+
+	if (codeplugAllChannelsIndexSetUnused(index) == false)
+	{
+		return false;
+	}
+
+	codeplugAllChannelsInitCache();
+	return (codeplugAllChannelsIndexIsInUse(index) == false);
 }
 
 void codeplugAllChannelsInitCache(void)

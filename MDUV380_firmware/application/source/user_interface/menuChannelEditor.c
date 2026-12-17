@@ -91,6 +91,8 @@ typedef enum
 	APRS_SETUP_ADD_MENU,
 	APRS_SETUP_EDIT_MENU,
 	APRS_SETUP_CHANNEL_LIST,
+	APRS_SETUP_DELETE_LIST,
+	APRS_SETUP_DELETE_CONFIRM,
 	APRS_SETUP_REGION_LIST,
 	APRS_SETUP_CUSTOM_FREQUENCY,
 	APRS_SETUP_CONFIRM,
@@ -114,6 +116,7 @@ static char newChannelNameEdit[17];
 static uint8_t newChannelFrequencyTarget;
 static uint16_t channelIndices[CODEPLUG_CHANNELS_MAX];
 static int channelListCount;
+static int deleteChannelIndex;
 static bool managerInitialized;
 static menuStatus_t menuAPRSSetupExitCode = MENU_STATUS_SUCCESS;
 
@@ -130,6 +133,8 @@ static void formatFrequency(uint32_t frequency, char *out, size_t size);
 static uint8_t activeSSIDOrDefault(void);
 static void buildChannelList(void);
 static void editSelectedChannel(void);
+static void confirmDeleteSelectedChannel(void);
+static void deleteSelectedChannel(void);
 static void drawRegionChoice(int16_t y, int option, const char *label);
 static bool startVfoChannelEditor(uint8_t mode);
 static void startChannelNameEdit(void);
@@ -143,7 +148,7 @@ menuStatus_t menuChannelEditor(uiEvent_t *ev, bool isFirstRun)
 		if (managerInitialized == false)
 		{
 			menuDataGlobal.currentItemIndex = 0;
-			menuDataGlobal.numItems = 2;
+			menuDataGlobal.numItems = 3;
 			setupState = APRS_SETUP_MAIN_MENU;
 			setupError = NULL;
 			customFrequencyDigits[0] = 0;
@@ -174,14 +179,15 @@ static void updateScreen(bool isFirstRun)
 		static const char * const items[] =
 		{
 			"Add Channel",
-			"Edit Channel"
+			"Edit Channel",
+			"Delete Channel"
 		};
 
-		menuDataGlobal.numItems = 2;
+		menuDataGlobal.numItems = 3;
 		menuDisplayTitle("Channel editor");
 		for (int i = MENU_START_ITERATION_VALUE; i <= MENU_END_ITERATION_VALUE; i++)
 		{
-			int item = menuGetMenuOffset(2, i);
+			int item = menuGetMenuOffset(3, i);
 			if (item == MENU_OFFSET_BEFORE_FIRST_ENTRY)
 			{
 				continue;
@@ -233,10 +239,11 @@ static void updateScreen(bool isFirstRun)
 		}
 		drawKeyBar("GREEN SELECT  RED BACK");
 	}
-	else if (setupState == APRS_SETUP_CHANNEL_LIST)
+	else if ((setupState == APRS_SETUP_CHANNEL_LIST) || (setupState == APRS_SETUP_DELETE_LIST))
 	{
+		bool isDeleteList = (setupState == APRS_SETUP_DELETE_LIST);
 		menuDataGlobal.numItems = channelListCount;
-		menuDisplayTitle("List Channels");
+		menuDisplayTitle(isDeleteList ? "Delete Channel" : "List Channels");
 		if (channelListCount == 0)
 		{
 			displayPrintCentered(55, "No channels in codeplug", FONT_SIZE_1);
@@ -267,7 +274,32 @@ static void updateScreen(bool isFirstRun)
 				menuDisplayEntry(i, item, line, 0, THEME_ITEM_FG_MENU_ITEM, THEME_ITEM_FG_OPTIONS_VALUE, THEME_ITEM_BG);
 			}
 		}
-		drawKeyBar("GREEN EDIT  RED BACK");
+		drawKeyBar(isDeleteList ? "GREEN SELECT  RED BACK" : "GREEN EDIT  RED BACK");
+	}
+	else if (setupState == APRS_SETUP_DELETE_CONFIRM)
+	{
+		CodeplugChannel_t channel;
+		char name[17];
+		char frequency[SCREEN_LINE_BUFFER_SIZE];
+		char line[SCREEN_LINE_BUFFER_SIZE];
+
+		codeplugChannelGetDataForIndex(deleteChannelIndex, &channel);
+		codeplugUtilConvertBufToString(channel.name, name, sizeof(channel.name));
+		if (name[0] == 0)
+		{
+			snprintf(name, sizeof(name), "Channel %u", (unsigned)deleteChannelIndex);
+		}
+		formatFrequency(channel.rxFreq, frequency, sizeof(frequency));
+		snprintf(line, sizeof(line), "RX %s MHz", frequency);
+
+		menuDataGlobal.numItems = 0;
+		menuDisplayTitle("Confirm deletion");
+		displayPrintCentered(23, name, FONT_SIZE_2);
+		snprintf(frequency, sizeof(frequency), "Channel %04u", (unsigned)deleteChannelIndex);
+		displayPrintCentered(38, frequency, FONT_SIZE_1);
+		displayPrintCentered(55, line, FONT_SIZE_3);
+		displayPrintCentered(83, "This cannot be undone", FONT_SIZE_1);
+		drawKeyBar("GREEN DELETE  RED CANCEL");
 	}
 	else if (setupState == APRS_SETUP_REGION_LIST)
 	{
@@ -440,13 +472,14 @@ static void updateScreen(bool isFirstRun)
 	{
 		menuDataGlobal.numItems = 0;
 		menuDisplayTitle("Channel editor");
-		displayPrintCentered(32, "Could not create", FONT_SIZE_1_BOLD);
+		displayPrintCentered(32, "Action failed", FONT_SIZE_1_BOLD);
 		displayPrintCentered(54, (setupError ? setupError : "Save failed"), FONT_SIZE_1);
 		drawKeyBar("GREEN/RED BACK");
-		menuDataGlobal.numItems = ((errorReturnState == APRS_SETUP_MAIN_MENU) ? 2 :
+		menuDataGlobal.numItems = ((errorReturnState == APRS_SETUP_MAIN_MENU) ? 3 :
 				(errorReturnState == APRS_SETUP_ADD_MENU ? 3 :
 				(errorReturnState == APRS_SETUP_EDIT_MENU ? 2 :
-				(errorReturnState == APRS_SETUP_CHANNEL_LIST ? channelListCount : APRS_CHANNEL_CHOICE_COUNT))));
+				((errorReturnState == APRS_SETUP_CHANNEL_LIST) || (errorReturnState == APRS_SETUP_DELETE_LIST) ?
+						channelListCount : ((errorReturnState == APRS_SETUP_DELETE_CONFIRM) ? 0 : APRS_CHANNEL_CHOICE_COUNT)))));
 	}
 
 	displayThemeResetToDefault();
@@ -568,10 +601,12 @@ static void handleEvent(uiEvent_t *ev)
 			setupError = NULL;
 			switch (setupState)
 			{
-				case APRS_SETUP_MAIN_MENU: menuDataGlobal.numItems = 2; break;
+				case APRS_SETUP_MAIN_MENU: menuDataGlobal.numItems = 3; break;
 				case APRS_SETUP_ADD_MENU: menuDataGlobal.numItems = 3; break;
 				case APRS_SETUP_EDIT_MENU: menuDataGlobal.numItems = 2; break;
 				case APRS_SETUP_CHANNEL_LIST: menuDataGlobal.numItems = channelListCount; break;
+				case APRS_SETUP_DELETE_LIST: menuDataGlobal.numItems = channelListCount; break;
+				case APRS_SETUP_DELETE_CONFIRM: menuDataGlobal.numItems = 0; break;
 				case APRS_SETUP_VFO_CHANNEL_EDIT: menuDataGlobal.numItems = 5; break;
 				case APRS_SETUP_CHANNEL_NAME_EDIT:
 				case APRS_SETUP_CHANNEL_FREQUENCY_EDIT: menuDataGlobal.numItems = 0; break;
@@ -587,19 +622,50 @@ static void handleEvent(uiEvent_t *ev)
 	{
 		if (KEYCHECK_PRESS(ev->keys, KEY_DOWN))
 		{
-			menuSystemMenuIncrement(&menuDataGlobal.currentItemIndex, 2);
+			menuSystemMenuIncrement(&menuDataGlobal.currentItemIndex, 3);
 			updateScreen(false);
 		}
 		else if (KEYCHECK_PRESS(ev->keys, KEY_UP))
 		{
-			menuSystemMenuDecrement(&menuDataGlobal.currentItemIndex, 2);
+			menuSystemMenuDecrement(&menuDataGlobal.currentItemIndex, 3);
 			updateScreen(false);
 		}
 		else if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN))
 		{
-			setupState = ((menuDataGlobal.currentItemIndex == 0) ? APRS_SETUP_ADD_MENU : APRS_SETUP_EDIT_MENU);
-			menuDataGlobal.currentItemIndex = 0;
-			menuDataGlobal.numItems = ((setupState == APRS_SETUP_ADD_MENU) ? 3 : 2);
+			if (menuDataGlobal.currentItemIndex == 0)
+			{
+				setupState = APRS_SETUP_ADD_MENU;
+			}
+			else if (menuDataGlobal.currentItemIndex == 1)
+			{
+				setupState = APRS_SETUP_EDIT_MENU;
+			}
+			else
+			{
+				buildChannelList();
+				if (channelListCount == 0)
+				{
+					setupError = "No channels in codeplug";
+					errorReturnState = APRS_SETUP_MAIN_MENU;
+					setupState = APRS_SETUP_ERROR;
+				}
+				else
+				{
+					setupState = APRS_SETUP_DELETE_LIST;
+					menuDataGlobal.currentItemIndex = 0;
+					menuDataGlobal.numItems = channelListCount;
+				}
+			}
+			if (setupState == APRS_SETUP_ADD_MENU)
+			{
+				menuDataGlobal.currentItemIndex = 0;
+				menuDataGlobal.numItems = 3;
+			}
+			else if (setupState == APRS_SETUP_EDIT_MENU)
+			{
+				menuDataGlobal.currentItemIndex = 0;
+				menuDataGlobal.numItems = 2;
+			}
 			updateScreen(false);
 		}
 		else if (KEYCHECK_SHORTUP(ev->keys, KEY_RED))
@@ -640,7 +706,7 @@ static void handleEvent(uiEvent_t *ev)
 		{
 			setupState = APRS_SETUP_MAIN_MENU;
 			menuDataGlobal.currentItemIndex = 0;
-			menuDataGlobal.numItems = 2;
+			menuDataGlobal.numItems = 3;
 			updateScreen(false);
 		}
 		return;
@@ -686,13 +752,13 @@ static void handleEvent(uiEvent_t *ev)
 		{
 			setupState = APRS_SETUP_MAIN_MENU;
 			menuDataGlobal.currentItemIndex = 1;
-			menuDataGlobal.numItems = 2;
+			menuDataGlobal.numItems = 3;
 			updateScreen(false);
 		}
 		return;
 	}
 
-	if (setupState == APRS_SETUP_CHANNEL_LIST)
+	if ((setupState == APRS_SETUP_CHANNEL_LIST) || (setupState == APRS_SETUP_DELETE_LIST))
 	{
 		if (KEYCHECK_PRESS(ev->keys, KEY_DOWN))
 		{
@@ -706,13 +772,44 @@ static void handleEvent(uiEvent_t *ev)
 		}
 		else if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN))
 		{
-			editSelectedChannel();
+			if (setupState == APRS_SETUP_CHANNEL_LIST)
+			{
+				editSelectedChannel();
+			}
+			else
+			{
+				confirmDeleteSelectedChannel();
+			}
 		}
 		else if (KEYCHECK_SHORTUP(ev->keys, KEY_RED))
 		{
-			setupState = APRS_SETUP_EDIT_MENU;
-			menuDataGlobal.currentItemIndex = 1;
-			menuDataGlobal.numItems = 2;
+			if (setupState == APRS_SETUP_CHANNEL_LIST)
+			{
+				setupState = APRS_SETUP_EDIT_MENU;
+				menuDataGlobal.currentItemIndex = 1;
+				menuDataGlobal.numItems = 2;
+			}
+			else
+			{
+				setupState = APRS_SETUP_MAIN_MENU;
+				menuDataGlobal.currentItemIndex = 2;
+				menuDataGlobal.numItems = 3;
+			}
+			updateScreen(false);
+		}
+		return;
+	}
+
+	if (setupState == APRS_SETUP_DELETE_CONFIRM)
+	{
+		if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN))
+		{
+			deleteSelectedChannel();
+		}
+		else if (KEYCHECK_SHORTUP(ev->keys, KEY_RED))
+		{
+			setupState = APRS_SETUP_DELETE_LIST;
+			menuDataGlobal.numItems = channelListCount;
 			updateScreen(false);
 		}
 		return;
@@ -1125,6 +1222,78 @@ static void editSelectedChannel(void)
 	settingsSaveIfNeeded(true);
 	menuSystemPopAllAndDisplaySpecificRootMenu(UI_CHANNEL_MODE, true);
 	menuSystemPushNewMenu(MENU_CHANNEL_DETAILS);
+}
+
+static void confirmDeleteSelectedChannel(void)
+{
+	if ((menuDataGlobal.currentItemIndex < 0) || (menuDataGlobal.currentItemIndex >= channelListCount))
+	{
+		setupError = "Select a channel first";
+		errorReturnState = APRS_SETUP_DELETE_LIST;
+		setupState = APRS_SETUP_ERROR;
+		updateScreen(false);
+		return;
+	}
+
+	deleteChannelIndex = channelIndices[menuDataGlobal.currentItemIndex];
+	setupError = NULL;
+	setupState = APRS_SETUP_DELETE_CONFIRM;
+	menuDataGlobal.numItems = 0;
+	updateScreen(false);
+}
+
+static void deleteSelectedChannel(void)
+{
+	if (channelListCount <= 1)
+	{
+		setupError = "At least one channel is required";
+		errorReturnState = APRS_SETUP_DELETE_CONFIRM;
+		setupState = APRS_SETUP_ERROR;
+		updateScreen(false);
+		return;
+	}
+
+	if (settingsIsOptionBitSet(BIT_CHANNELS_ARE_READ_ONLY))
+	{
+		setupError = "Channels are read-only";
+		errorReturnState = APRS_SETUP_DELETE_CONFIRM;
+		setupState = APRS_SETUP_ERROR;
+		updateScreen(false);
+		return;
+	}
+
+	if (codeplugChannelDelete(deleteChannelIndex) == false)
+	{
+		setupError = "Could not delete channel";
+		errorReturnState = APRS_SETUP_DELETE_CONFIRM;
+		setupState = APRS_SETUP_ERROR;
+		updateScreen(false);
+		return;
+	}
+
+	soundSetMelody(MELODY_ACK_BEEP);
+	bool deletedActiveChannel = (uiDataGlobal.currentSelectedChannelNumber == deleteChannelIndex);
+	buildChannelList();
+	if (deletedActiveChannel && (channelListCount > 0))
+	{
+		settingsSet(nonVolatileSettings.currentZone, (int16_t)(codeplugZonesGetCount() - 1));
+		codeplugSetLastUsedChannelInZone(-1, (int16_t)channelIndices[0]);
+		settingsSaveIfNeeded(true);
+		menuSystemPopAllAndDisplaySpecificRootMenu(UI_CHANNEL_MODE, true);
+		return;
+	}
+
+	if (menuDataGlobal.currentItemIndex >= channelListCount)
+	{
+		menuDataGlobal.currentItemIndex = channelListCount - 1;
+	}
+	if (menuDataGlobal.currentItemIndex < 0)
+	{
+		menuDataGlobal.currentItemIndex = 0;
+	}
+	setupState = APRS_SETUP_DELETE_LIST;
+	menuDataGlobal.numItems = channelListCount;
+	updateScreen(false);
 }
 
 static void drawKeyBar(const char *text)
