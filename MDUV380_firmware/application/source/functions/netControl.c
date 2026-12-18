@@ -158,6 +158,11 @@ void netLogQso(const char *station)
 	eventLogAdd(EVENT_LOG_QSO, "%s", text);
 	soundSetMelody(MELODY_ACK_BEEP);
 	uiNotificationShowKind(UI_ALERT_INFO, NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 1500U, "QSO logged", true);
+	voicePromptsInit(); // Fork: spelled
+	voicePromptsAppendString("QSO");
+	voicePromptsAppendPrompt(PROMPT_SILENCE);
+	voicePromptsAppendString(station);
+	voicePromptsPlay();
 }
 
 void netStationName(const LinkItem_t *item, char *buf, size_t size)
@@ -269,6 +274,7 @@ void netTick(void)
 				snprintf(msg, sizeof(msg), "QUIET %s", call);
 				soundSetMelody(MELODY_NACK_BEEP);
 				uiNotificationShowKind(UI_ALERT_WARNING, NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 3000U, msg, true);
+				voicePromptsSayStringLater(msg, true); // after the beep
 			}
 		}
 	}

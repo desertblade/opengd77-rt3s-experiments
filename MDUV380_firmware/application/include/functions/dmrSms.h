@@ -114,6 +114,7 @@ typedef struct
 	uint16_t notUs;      // decoded, not to our ID / not a group
 	uint16_t dup;        // repeats dropped
 	uint16_t stored;     // messages filed
+	uint16_t stale;      // half received PDUs ended after RX_STALE_MS without a burst (issue #79)
 	uint16_t infoInt;    // HR-C6000 "information received" interrupts
 	uint8_t  last51;     // last reg 0x51 of a data burst
 	uint8_t  last90;     // last reg 0x90 of an information interrupt

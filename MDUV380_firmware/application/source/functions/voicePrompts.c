@@ -33,6 +33,12 @@
 #include "functions/rxPowerSaving.h"
 #include "functions/blackout.h"
 #include "hardware/radioHardwareInterface.h"
+#include "functions/trx.h"
+#include "functions/ticks.h"
+#include "io/LEDs.h"
+#include "user_interface/menuSystem.h"
+#include <stdio.h>
+#include <string.h>
 
 const uint32_t VOICE_PROMPTS_DATA_MAGIC = 0x5056;//'VP'
 const uint32_t VOICE_PROMPTS_DATA_VERSION =
@@ -70,7 +76,7 @@ static volatile uint32_t promptTail = 0; // used within ISR
 
 static __attribute__((section(".ccmram"))) uint8_t ambeData[AMBE_DATA_BUFFER_SIZE];
 
-#define VOICE_PROMPTS_SEQUENCE_BUFFER_SIZE 128
+#define VOICE_PROMPTS_SEQUENCE_BUFFER_SIZE 256 // Fork: 128 -> 256, a spelled DMR SMS (140 chars) with its header fits
 
 typedef struct
 {
@@ -79,7 +85,7 @@ typedef struct
 	uint32_t  Length;
 } VoicePromptsSequence_t;
 
-static __attribute__((section(".ccmram"))) VoicePromptsSequence_t voicePromptsCurrentSequence =
+static VoicePromptsSequence_t voicePromptsCurrentSequence = // Fork: in the RAM, the CCM RAM is full
 {
 	.Pos = 0,
 	.Length = 0
@@ -88,6 +94,30 @@ static __attribute__((section(".ccmram"))) VoicePromptsSequence_t voicePromptsCu
 static __attribute__((section(".ccmram"))) uint32_t tableOfContents[VOICE_PROMPTS_TOC_SIZE];
 
 static bool temporaryOverride = false;
+
+// Fork: background speech (APRS messages and stations, DMR SMS, selcalls, sked, net, SOS). A prompt
+// mutes the received audio (FM and HR-C6000), pauses the APRS / DTMF / STQC capture and drops any
+// beep, so the text waits here: until the beep that goes with it has ended, nothing is received or
+// transmitted and the channel has been quiet for a while. A call or a transmission cuts it short:
+// an important text is then said again from the start, the others are dropped.
+#define BG_TEXT_SIZE              68U      // the longest notification: 4 lines of 16 characters
+#define BG_QUIET_MS               2500U    // after the last reception or transmission (an APRS ack goes 2 s after its message)
+#define BG_TIMEOUT_MS             30000U   // a station or a selcall: not said any later
+#define BG_IMPORTANT_TIMEOUT_MS   120000U  // a message, an ack, an error, a reminder
+#define BG_IMPORTANT_TRIES        3U
+
+static struct
+{
+	char     text[BG_TEXT_SIZE];
+	uint32_t queuedMs;
+	uint32_t lastBusyMs;
+	uint8_t  tries;
+	bool     important;
+	bool     waiting;  // text not said yet
+	bool     speaking; // the prompt that plays is this text
+} bg;
+
+static void backgroundTick(void);
 
 void voicePromptsCacheInit(void)
 {
@@ -133,6 +163,20 @@ bool voicePromptsCheckMagicAndVersion(uint32_t *bufferAddress)
 
 // Fork: a prompt number is playable when both its TOC entry and the next one exist
 #define VOICE_PROMPT_IN_TOC(n) (((n) >= 0) && (((n) + 1) < VOICE_PROMPTS_TOC_SIZE))
+
+// Fork: the voice pack has a recording for this prompt (n in the TOC), as tested by the playback
+static bool voicePromptHasRecording(int n)
+{
+	return ((tableOfContents[n] != 0) && (tableOfContents[n + 1] > tableOfContents[n]));
+}
+
+#if ! defined(LANGUAGE_BUILD_JAPANESE)
+// Fork: accented letters of the font (HX8353E_charset.h, codes 127..255) have no prompt, they are
+// spelled as their base letter (Ą -> A, ł -> L, ó -> O, ...). ' ': no letter, spelled as silence.
+static const char accentedBaseLetter[] =
+		"CCCCAAEE" "LLNSNSSZ" "ZZZZIISS" "GGRSREEZ" "YUUOOUUN" "N DD    " "        " "        "  // 127..190
+		" AAAAAA " "CEEEEIII" "IDNOOOOO" " OUUUUY " "SAAAAAA " "CEEEEIII" "IDNOOOOO" " OUUUUY " "Y"; // 191..255
+#endif
 
 static void getAmbeData(int offset, int length)
 {
@@ -199,6 +243,7 @@ void voicePromptsTick(void)
 
 				if (wavbuffer_count == 0)
 				{
+					bg.speaking = false; // Fork: said to the end
 					voicePromptsTerminateOptionalTail(true);
 				}
 			}
@@ -216,6 +261,8 @@ void voicePromptsTick(void)
 			}
 		}
 	}
+
+	backgroundTick(); // Fork
 }
 
 void voicePromptsTerminate(void)
@@ -230,6 +277,8 @@ void voicePromptsTerminateNoTail(void)
 
 void voicePromptsInit(void)
 {
+	bg.speaking = false; // Fork: another prompt (a key, a screen) replaces the background text
+
 	if (blackoutActive()) // Fork: blackout, nothing plays; an empty sequence so nothing stale is kept
 	{
 		if (voicePromptIsActive == false)
@@ -293,43 +342,52 @@ void voicePromptsAppendString(const char *promptString)
 
 	while (*promptString != 0)
 	{
-		if ((*promptString >= '0') && (*promptString <= '9'))
+		uint8_t c = (uint8_t)*promptString;
+
+#if ! defined(LANGUAGE_BUILD_JAPANESE)
+		if ((c >= 127) && (c != 176))
 		{
-			voicePromptsAppendPrompt(*promptString - '0' + PROMPT_0);
+			c = (uint8_t)accentedBaseLetter[c - 127];
 		}
-		else if ((*promptString >= 'A') && (*promptString <= 'Z'))
+#endif
+
+		if ((c >= '0') && (c <= '9'))
 		{
-			voicePromptsAppendPrompt(*promptString - 'A' + PROMPT_A);
+			voicePromptsAppendPrompt(c - '0' + PROMPT_0);
 		}
-		else if ((*promptString >= 'a') && (*promptString <= 'z'))
+		else if ((c >= 'A') && (c <= 'Z'))
 		{
-			voicePromptsAppendPrompt(*promptString - 'a' + PROMPT_A);
+			voicePromptsAppendPrompt(c - 'A' + PROMPT_A);
 		}
-		else if (*promptString == '.')
+		else if ((c >= 'a') && (c <= 'z'))
+		{
+			voicePromptsAppendPrompt(c - 'a' + PROMPT_A);
+		}
+		else if (c == '.')
 		{
 			voicePromptsAppendPrompt(PROMPT_POINT);
 		}
-		else if (*promptString == '+')
+		else if (c == '+')
 		{
 			voicePromptsAppendPrompt(PROMPT_PLUS);
 		}
-		else if (*promptString == '-')
+		else if (c == '-')
 		{
 			voicePromptsAppendPrompt(PROMPT_MINUS);
 		}
-		else if (*promptString == '%')
+		else if (c == '%')
 		{
 			voicePromptsAppendPrompt(PROMPT_PERCENT);
 		}
-		else if (*promptString == '*')
+		else if (c == '*')
 		{
 			voicePromptsAppendPrompt(PROMPT_STAR);
 		}
-		else if (*promptString == '#')
+		else if (c == '#')
 		{
 			voicePromptsAppendPrompt(PROMPT_HASH);
 		}
-		else if (*promptString == 176)
+		else if (c == 176)
 		{
 			voicePromptsAppendPrompt(PROMPT_DEGREES);
 		}
@@ -350,6 +408,163 @@ void voicePromptsAppendInteger(int32_t value)
 	voicePromptsAppendString(buf);
 }
 
+// Fork: helpers for the fork screens, which spell what has no recording
+void voicePromptsSayString(const char *text)
+{
+	voicePromptsInit();
+	voicePromptsAppendString(text);
+	voicePromptsPlay();
+}
+
+// A background event (APRS message, decoded DTMF, ...): said by backgroundTick() when its turn
+// comes. Only one text waits: a newer one replaces it (an important one is added to an important
+// one, while it fits), and a station or a selcall never replaces an important one.
+void voicePromptsSayStringLater(const char *text, bool important)
+{
+	if ((nonVolatileSettings.audioPromptMode < AUDIO_PROMPT_MODE_VOICE_THRESHOLD) || blackoutActive())
+	{
+		return;
+	}
+
+	if (bg.important && (bg.waiting || bg.speaking))
+	{
+		if (important == false)
+		{
+			return;
+		}
+
+		size_t len = strlen(bg.text);
+
+		if (bg.waiting && ((len + 1U + strlen(text)) < sizeof(bg.text)))
+		{
+			snprintf(&bg.text[len], (sizeof(bg.text) - len), " %s", text); // a space is a pause
+			return;
+		}
+	}
+
+	snprintf(bg.text, sizeof(bg.text), "%s", text);
+	bg.important = important;
+	bg.tries = 0U;
+	bg.queuedMs = ticksGetMillis();
+	bg.waiting = true;
+}
+
+// Something is received (FM: the squelch is open, whatever the CTCSS; DMR: a call is heard)
+// or transmitted. Cheap, it runs on every main loop pass.
+bool voicePromptsChannelBusy(void)
+{
+	return (trxTransmissionEnabled || (menuSystemGetCurrentMenuNumber() == UI_TX_SCREEN) ||
+			((audioAmpGetStatus() & AUDIO_AMP_CHANNEL_RF) != 0) ||
+			((trxGetMode() == RADIO_MODE_ANALOG) && (LedRead(LED_GREEN) != 0)));
+}
+
+static void backgroundTick(void)
+{
+	uint32_t now = ticksGetMillis();
+	bool busy = voicePromptsChannelBusy();
+
+	if (busy)
+	{
+		bg.lastBusyMs = now;
+	}
+
+	if (bg.speaking)
+	{
+		if (busy && voicePromptIsActive)
+		{
+			voicePromptsTerminateNoTail(); // a call or a transmission comes first; the FM audio is back at once
+		}
+
+		if (voicePromptIsActive == false)
+		{
+			// Cut short. By a reception or a transmission (PTT, an APRS ack): an important text is
+			// said again later, from the start. By a key or a beep: dropped.
+			bg.speaking = false;
+			if (busy && bg.important && (bg.waiting == false) && (bg.tries < BG_IMPORTANT_TRIES))
+			{
+				bg.waiting = true;
+			}
+		}
+	}
+
+	if (bg.waiting == false)
+	{
+		return;
+	}
+
+	if ((nonVolatileSettings.audioPromptMode < AUDIO_PROMPT_MODE_VOICE_THRESHOLD) || blackoutActive() ||
+			((now - bg.queuedMs) >= (bg.important ? BG_IMPORTANT_TIMEOUT_MS : BG_TIMEOUT_MS)))
+	{
+		bg.waiting = false; // stale
+		return;
+	}
+
+	// after the beep, after any other prompt, and once the channel has been quiet for a while
+	if (busy || ((now - bg.lastBusyMs) < BG_QUIET_MS) || voicePromptsIsPlaying() || soundMelodyIsPlaying())
+	{
+		return;
+	}
+
+	// Last, a fresh noise reading: a carrier under the squelch hysteresis. Then the quiet time again.
+	if ((trxGetMode() == RADIO_MODE_ANALOG) && trxCarrierDetected(RADIO_DEVICE_PRIMARY))
+	{
+		bg.lastBusyMs = now;
+		return;
+	}
+
+	bg.waiting = false;
+	bg.tries++;
+	voicePromptsSayString(bg.text);
+	bg.speaking = voicePromptIsActive;
+}
+
+// "0.85", "12.3", "123" + kilometres
+void voicePromptsAppendDistanceKm(double km)
+{
+	char buf[16];
+	uint32_t t = (uint32_t)((km * ((km < 1.0) ? 100.0 : 10.0)) + 0.5);
+
+	if ((km < 1.0) && (t < 100U))
+	{
+		snprintf(buf, sizeof(buf), "0.%02u", (unsigned)t);
+	}
+	else if (km < 1.0)
+	{
+		snprintf(buf, sizeof(buf), "1.0"); // 0.995 .. 0.999
+	}
+	else if (km < 100.0)
+	{
+		snprintf(buf, sizeof(buf), "%u.%u", (unsigned)(t / 10U), (unsigned)(t % 10U));
+	}
+	else
+	{
+		snprintf(buf, sizeof(buf), "%u", (unsigned)(km + 0.5));
+	}
+	voicePromptsAppendString(buf);
+	voicePromptsAppendPrompt(PROMPT_KILOMETERS);
+}
+
+// How long ago: seconds, minutes or hours
+void voicePromptsAppendAge(uint32_t s)
+{
+
+	if (s < 60U)
+	{
+		voicePromptsAppendInteger((int32_t)s);
+		voicePromptsAppendPrompt(PROMPT_SECONDS);
+	}
+	else if (s < 3600U)
+	{
+		voicePromptsAppendInteger((int32_t)(s / 60U));
+		voicePromptsAppendPrompt(PROMPT_MINUTES);
+	}
+	else
+	{
+		voicePromptsAppendInteger((int32_t)(s / 3600U));
+		voicePromptsAppendLanguageString(currentLanguage->hours);
+	}
+}
+
 void voicePromptsAppendLanguageString(const char *languageStringAdd)
 {
 	if (((nonVolatileSettings.audioPromptMode < AUDIO_PROMPT_MODE_VOICE_THRESHOLD) && !temporaryOverride) || (languageStringAdd == NULL) || blackoutActive()) // Fork: blackout
@@ -368,7 +583,8 @@ void voicePromptsAppendLanguageString(const char *languageStringAdd)
 	// Fork: strings added after the end of the voice pack table of contents (SSTV, APRS RX,
 	// Event log, PACE, ...) have no recorded prompt: spell them instead of reading past
 	// tableOfContents[], which played garbage lengths and froze the radio (issue #21).
-	if (VOICE_PROMPT_IN_TOC(prompt) == false)
+	// Strings with an empty TOC entry (not recorded in this voice pack) are spelled too.
+	if ((VOICE_PROMPT_IN_TOC(prompt) == false) || (voicePromptHasRecording(prompt) == false))
 	{
 		voicePromptsAppendString(languageStringAdd);
 		return;

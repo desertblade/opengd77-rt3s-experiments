@@ -371,6 +371,103 @@ static void updateScreen(void)
 	displayRender();
 }
 
+// --- Voice prompts: the selected slot or the edited field, spelled where there is no recording
+static void announceField(bool withName)
+{
+	char buf[SCREEN_LINE_BUFFER_SIZE + 8];
+
+	if (withName)
+	{
+		voicePromptsAppendString(fieldNames[ui.field]);
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+	}
+	fieldValue((skField_t)ui.field, buf, sizeof(buf));
+	voicePromptsAppendString(buf);
+}
+
+static void announce(bool header)
+{
+	char buf[SCREEN_LINE_BUFFER_SIZE + 8];
+	fieldSked_t s;
+	int i = selected();
+
+	voicePromptsInit();
+
+	if (ui.mode == SK_MODE_EDIT)
+	{
+		if (header)
+		{
+			snprintf(buf, sizeof(buf), "EDIT S%d", (i + 1));
+			voicePromptsAppendString(buf);
+			voicePromptsAppendPrompt(PROMPT_SILENCE);
+		}
+		announceField(true);
+		return;
+	}
+
+	if (header)
+	{
+		skedNext_t next;
+
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+		voicePromptsAppendString("SKED");
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+		if (skedClockValid() == false)
+		{
+			voicePromptsAppendString("NO CLOCK");
+		}
+		else
+		{
+			skedNextGet(&next);
+			if (next.slot >= 0)
+			{
+				snprintf(buf, sizeof(buf), (next.on ? "S%d NOW" : "NEXT S%d"), (next.slot + 1));
+				voicePromptsAppendString(buf);
+				skedFormatCountdown(next.secs, buf, sizeof(buf));
+				voicePromptsAppendString(buf);
+			}
+		}
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+	}
+
+	if (ui.mode == SK_MODE_CONFIRM_DELETE)
+	{
+		snprintf(buf, sizeof(buf), "DELETE S%d", (i + 1));
+		voicePromptsAppendString(buf);
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+		voicePromptsAppendLanguageString(currentLanguage->please_confirm);
+		return;
+	}
+
+	snprintf(buf, sizeof(buf), "S%d", (i + 1));
+	voicePromptsAppendString(buf);
+	voicePromptsAppendPrompt(PROMPT_SILENCE);
+	if (fieldSkedGet(i, &s) == false)
+	{
+		voicePromptsAppendString("EMPTY");
+		return;
+	}
+
+	bool clock = skedClockValid();
+	bool on = (s.time.enabled && clock && skedIsOn(uiDataGlobal.dateTimeSecs, &s.time));
+
+	skedFormatWhen(&s.time, buf, sizeof(buf));
+	voicePromptsAppendString(buf);
+	voicePromptsAppendPrompt(PROMPT_SILENCE);
+	voicePromptsAppendString(on ? "NOW" : (s.time.enabled ? "ON" : "OFF"));
+	voicePromptsAppendPrompt(PROMPT_SILENCE);
+	voicePromptsAppendInteger((int32_t)s.time.durationMin);
+	voicePromptsAppendPrompt(PROMPT_MINUTES);
+	tuneText(&s, buf, sizeof(buf));
+	voicePromptsAppendString(buf);
+	if (s.time.enabled && clock)
+	{
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+		skedFormatCountdown((on ? skedSecondsSinceStart(uiDataGlobal.dateTimeSecs, &s.time) : skedSecondsToStart(uiDataGlobal.dateTimeSecs, &s.time)), buf, sizeof(buf));
+		voicePromptsAppendString(buf);
+	}
+}
+
 static void editChange(int dir)
 {
 	skedTime_t *t = &ui.edit.time;
@@ -411,6 +508,8 @@ static void handleEdit(uiEvent_t *ev)
 	{
 		ui.mode = SK_MODE_LIST; // cancel
 		updateScreen();
+		announce(false);
+		voicePromptsPlay();
 	}
 	else if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN))
 	{
@@ -425,26 +524,47 @@ static void handleEdit(uiEvent_t *ev)
 			soundSetMelody(MELODY_ERROR_BEEP);
 		}
 		updateScreen();
+		if (ui.mode == SK_MODE_EDIT) // not valid: still editing
+		{
+			voicePromptsInit();
+			voicePromptsAppendLanguageString(currentLanguage->error);
+			voicePromptsPlay();
+		}
+		else
+		{
+			announce(false);
+			voicePromptsPlay();
+		}
 	}
 	else if (KEYCHECK_PRESS(ev->keys, KEY_DOWN))
 	{
 		ui.field = (uint8_t)((ui.field + 1) % SK_FIELD_COUNT);
 		updateScreen();
+		announce(false);
+		voicePromptsPlay();
 	}
 	else if (KEYCHECK_PRESS(ev->keys, KEY_UP))
 	{
 		ui.field = (uint8_t)((ui.field + SK_FIELD_COUNT - 1) % SK_FIELD_COUNT);
 		updateScreen();
+		announce(false);
+		voicePromptsPlay();
 	}
 	else if (KEYCHECK_PRESS(ev->keys, KEY_RIGHT) || KEYCHECK_LONGDOWN_REPEAT(ev->keys, KEY_RIGHT))
 	{
 		editChange(1);
 		updateScreen();
+		voicePromptsInit();
+		announceField(false);
+		voicePromptsPlay();
 	}
 	else if (KEYCHECK_PRESS(ev->keys, KEY_LEFT) || KEYCHECK_LONGDOWN_REPEAT(ev->keys, KEY_LEFT))
 	{
 		editChange(-1);
 		updateScreen();
+		voicePromptsInit();
+		announceField(false);
+		voicePromptsPlay();
 	}
 }
 
@@ -464,6 +584,8 @@ static void handleList(uiEvent_t *ev)
 			}
 			ui.mode = SK_MODE_LIST;
 			updateScreen();
+			announce(false);
+			voicePromptsPlay();
 		}
 		return;
 	}
@@ -487,6 +609,8 @@ static void handleList(uiEvent_t *ev)
 		ui.field = SK_FIELD_PERIOD;
 		ui.mode = SK_MODE_EDIT;
 		updateScreen();
+		announce(true);
+		voicePromptsPlay();
 	}
 	else if (KEYCHECK_SHORTUP(ev->keys, KEY_0))
 	{
@@ -499,16 +623,22 @@ static void handleList(uiEvent_t *ev)
 			soundSetMelody(MELODY_ERROR_BEEP); // already empty
 		}
 		updateScreen();
+		announce(false);
+		voicePromptsPlay();
 	}
 	else if (KEYCHECK_PRESS(ev->keys, KEY_DOWN))
 	{
 		menuDataGlobal.currentItemIndex = ((selected() + 1) % FIELD_SKED_SLOTS);
 		updateScreen();
+		announce(false);
+		voicePromptsPlay();
 	}
 	else if (KEYCHECK_PRESS(ev->keys, KEY_UP))
 	{
 		menuDataGlobal.currentItemIndex = ((selected() + FIELD_SKED_SLOTS - 1) % FIELD_SKED_SLOTS);
 		updateScreen();
+		announce(false);
+		voicePromptsPlay();
 	}
 }
 
@@ -523,11 +653,18 @@ menuStatus_t menuSked(uiEvent_t *ev, bool isFirstRun)
 			menuDataGlobal.currentItemIndex = 0;
 		}
 		updateScreen();
+		announce(true);
+		promptsPlayNotAfterTx();
 		return MENU_STATUS_SUCCESS;
 	}
 
 	if (ev->hasEvent)
 	{
+		if ((ev->events & BUTTON_EVENT) && repeatVoicePromptOnSK1(ev))
+		{
+			return MENU_STATUS_SUCCESS;
+		}
+
 		if ((ev->events & FUNCTION_EVENT) && (ev->function == FUNC_REDRAW))
 		{
 			updateScreen();

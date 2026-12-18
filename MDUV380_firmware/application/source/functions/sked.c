@@ -203,6 +203,7 @@ void skedTick(void)
 				snprintf(msg, sizeof(msg), "SKED in 1 min\nS%d %s", (i + 1), name);
 				alert(MELODY_NACK_BEEP);
 				uiNotificationShowKind(UI_ALERT_WARNING, NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, CARD_WARN_MS, msg, true);
+				voicePromptsSayStringLater(msg, true); // after the beep
 			}
 		}
 		else if (to == 0U)
@@ -220,6 +221,7 @@ void skedTick(void)
 				rt.tuneSlot = (int8_t)(canTune ? i : -1);
 				alert(MELODY_ACK_BEEP);
 				uiNotificationShowKind(UI_ALERT_INFO, NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_USER_SKED, CARD_NOW_MS, msg, true);
+				voicePromptsSayStringLater(msg, true); // after the beep
 			}
 		}
 	}

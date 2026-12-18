@@ -399,6 +399,67 @@ static void redraw(void)
 	updateScreen();
 }
 
+// --- Voice prompts: the state and the selected station, spelled where there is no recording
+static void announce(bool header)
+{
+	const netRoster_t *r = netGetRoster();
+	char buf[NET_CALL_BUF + 8];
+
+	voicePromptsInit();
+	if (header)
+	{
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+		voicePromptsAppendString("NET CONTROL");
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+	}
+
+	if (ui.confirmEnd)
+	{
+		voicePromptsAppendString("END NET");
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+		voicePromptsAppendLanguageString(currentLanguage->please_confirm);
+		return;
+	}
+
+	if (netIsRunning() == false)
+	{
+		voicePromptsAppendLanguageString(currentLanguage->stop);
+		if (header)
+		{
+			voicePromptsAppendPrompt(PROMPT_SILENCE);
+			voicePromptsAppendString("GREEN START");
+		}
+		return;
+	}
+
+	if (header)
+	{
+		runningTime(buf, sizeof(buf));
+		voicePromptsAppendString(buf);
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+		voicePromptsAppendInteger((int32_t)r->count);
+		voicePromptsAppendString("IN");
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+	}
+
+	if (ui.sel < (int)r->count)
+	{
+		const netEntry_t *e = &r->e[ui.sel];
+		uint16_t nowS = netNowS();
+
+		netEntryCall(e, buf);
+		voicePromptsAppendString(buf);
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+		voicePromptsAppendAge((nowS >= e->lastS) ? (nowS - e->lastS) : 0U);
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+		voicePromptsAppendString(netEntryIsQuiet(e, nowS, netQuietLimitS()) ? "QUIET" : "IN");
+	}
+	else
+	{
+		voicePromptsAppendLanguageString(currentLanguage->list_empty);
+	}
+}
+
 static void handleKeys(uiEvent_t *ev)
 {
 	const netRoster_t *r = netGetRoster();
@@ -415,6 +476,8 @@ static void handleKeys(uiEvent_t *ev)
 			}
 			ui.confirmEnd = false;
 			redraw();
+			announce(false);
+			voicePromptsPlay();
 		}
 		return;
 	}
@@ -439,6 +502,8 @@ static void handleKeys(uiEvent_t *ev)
 			ui.top = 0;
 			soundSetMelody(MELODY_ACK_BEEP);
 			redraw();
+			announce(true);
+			voicePromptsPlay();
 		}
 		return;
 	}
@@ -450,6 +515,8 @@ static void handleKeys(uiEvent_t *ev)
 			ui.sel++;
 			redraw();
 		}
+		announce(false);
+		voicePromptsPlay();
 	}
 	else if (KEYCHECK_PRESS(ev->keys, KEY_UP))
 	{
@@ -458,6 +525,8 @@ static void handleKeys(uiEvent_t *ev)
 			ui.sel--;
 			redraw();
 		}
+		announce(false);
+		voicePromptsPlay();
 	}
 	else if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN) && (ui.sel < (int)r->count))
 	{
@@ -466,6 +535,8 @@ static void handleKeys(uiEvent_t *ev)
 			netMarkHeard(ui.sel);
 			soundSetMelody(MELODY_ACK_BEEP);
 			redraw();
+			announce(false);
+			voicePromptsPlay();
 		}
 		else
 		{
@@ -473,7 +544,7 @@ static void handleKeys(uiEvent_t *ev)
 
 			netEntryCall(&r->e[ui.sel], call);
 			redraw();
-			netLogQso(call);
+			netLogQso(call); // says "QSO <call>"
 		}
 	}
 	else if (KEYCHECK_SHORTUP(ev->keys, KEY_STAR))
@@ -485,22 +556,32 @@ static void handleKeys(uiEvent_t *ev)
 			ui.sel = (int16_t)index;
 			soundSetMelody(MELODY_ACK_BEEP);
 			redraw();
+			announce(false);
+			voicePromptsPlay();
 		}
 		else
 		{
 			soundSetMelody(MELODY_NACK_BEEP);
 			uiNotificationShowKind(UI_ALERT_WARNING, NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 1500U, "Roster full", true);
+			voicePromptsSayString("Roster full");
 		}
 	}
 	else if (KEYCHECK_SHORTUP(ev->keys, KEY_HASH))
 	{
 		netQuietLimitCycle();
 		redraw();
+		voicePromptsInit();
+		voicePromptsAppendString("QUIET");
+		voicePromptsAppendInteger((int32_t)(netQuietLimitS() / 60U));
+		voicePromptsAppendPrompt(PROMPT_MINUTES);
+		voicePromptsPlay();
 	}
 	else if (KEYCHECK_SHORTUP(ev->keys, KEY_0))
 	{
 		ui.confirmEnd = true;
 		redraw();
+		announce(false);
+		voicePromptsPlay();
 	}
 }
 
@@ -511,11 +592,18 @@ menuStatus_t menuNetControl(uiEvent_t *ev, bool isFirstRun)
 		menuDataGlobal.numItems = 0;
 		memset(&ui, 0, sizeof(netUi_t));
 		redraw();
+		announce(true);
+		promptsPlayNotAfterTx();
 		return MENU_STATUS_SUCCESS;
 	}
 
 	if (ev->hasEvent)
 	{
+		if ((ev->events & BUTTON_EVENT) && repeatVoicePromptOnSK1(ev))
+		{
+			return MENU_STATUS_SUCCESS;
+		}
+
 		if ((ev->events & FUNCTION_EVENT) && (ev->function == FUNC_REDRAW))
 		{
 			redraw();
