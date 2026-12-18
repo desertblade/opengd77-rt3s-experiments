@@ -33,7 +33,6 @@
 #include <stddef.h>
 #include <string.h>
 #include <unistd.h>
-#include <inttypes.h>
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <fcntl.h>
@@ -162,9 +161,9 @@ static bool CreateLanguageFile(const stringsTable_t *language, const char *filen
 
 static void checkLanguage(const stringsTable_t *l, const char *name)
 {
-     size_t len = sizeof(stringsTable_t) - (sizeof(*l->magicNumber));
+     size_t len = sizeof(stringsTable_t) - sizeof(l->magicNumber);
      char buffer[LANGUAGE_TEXTS_LENGTH + 1];
-     char *p = (char *)l->LANGUAGE_NAME;
+     const char *p = l->LANGUAGE_NAME;
      bool hasError = false;
 
      fprintf(stdout, "Checking '%s' language...\n", name);
@@ -178,8 +177,8 @@ static void checkLanguage(const stringsTable_t *l, const char *name)
 	  {
 	       //fprintf(stdout, "                                                   1      \\0\n");
 	       //fprintf(stdout, "                                          1234567890123456\n");
-	       fprintf(stdout, "  > LENGTH ERROR in member #%3" PRIu64 " / %3" PRIu64 ":  ", i + 1, (len / LANGUAGE_TEXTS_LENGTH));
-	       fprintf(stdout, " '%-*s' len: >= %" PRIu64 " (max: %u)\n", LANGUAGE_TEXTS_LENGTH, buffer, strlen(buffer), (LANGUAGE_TEXTS_LENGTH - 1));
+	       fprintf(stdout, "  > LENGTH ERROR in member #%3zu / %3zu:  ", i + 1, (len / LANGUAGE_TEXTS_LENGTH));
+	       fprintf(stdout, " '%-*s' len: >= %zu (max: %u)\n", LANGUAGE_TEXTS_LENGTH, buffer, strlen(buffer), (LANGUAGE_TEXTS_LENGTH - 1));
 
 	       hasError = true;
 	  }
@@ -197,6 +196,8 @@ static void checkLanguage(const stringsTable_t *l, const char *name)
 
 static void checkLanguages(void)
 {
+     fprintf(stdout, "Language table size: %zu bytes\n", sizeof(stringsTable_t));
+
      // English
      checkLanguage(&englishLanguage, "English");
 
@@ -281,5 +282,5 @@ int main(int argc, char **argv)
      }
 
 
-     return 0;
+     return (languagesInError ? EXIT_FAILURE : EXIT_SUCCESS);
 }

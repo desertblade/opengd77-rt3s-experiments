@@ -10,6 +10,12 @@ LDFLAGS           =
 INCLUDES          = -I../
 LDLIBS            =
 
+# The language tables contain legacy radio character encodings, not UTF-8.
+# Apple Clang warns while parsing those intentional source bytes.
+ifneq (,$(findstring clang,$(shell $(CC) --version 2>/dev/null)))
+CFLAGS += -Wno-invalid-source-encoding
+endif
+
 .PHONY: all clean
 
 .SUFFIXES: .o .c

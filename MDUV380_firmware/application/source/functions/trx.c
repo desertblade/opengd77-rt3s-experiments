@@ -37,6 +37,7 @@
 #include "functions/aprs.h"
 #include "user_interface/menuSystem.h"
 #include "user_interface/uiUtilities.h"
+#include "utils.h"
 #include <FreeRTOS.h>
 #include <string.h>
 
@@ -394,34 +395,23 @@ void trxReadRSSIAndNoise(bool force)
 	}
 }
 
+static uint8_t trxGetSquelchNoiseThreshold(uint32_t band, int mode)
+{
+	return TRX_SQUELCH_MAX - ((trxGetSquelchLevel(band, mode) - 1) * TRX_SQUELCH_INC);
+}
+
 bool trxCarrierDetected(RadioDevice_t deviceId)
 {
 	TRXDevice_t *radioDevice = &radioDevices[deviceId];// Get pointer to device to make code below more efficient
-	uint8_t squelch = 0;
 
 	trxReadRSSIAndNoise(true); // We need to get the RSSI and noise now.
 
-	switch(radioDevice->currentMode)
+	if ((radioDevice->currentMode != RADIO_MODE_ANALOG) && (radioDevice->currentMode != RADIO_MODE_DIGITAL))
 	{
-		case RADIO_MODE_NONE:
-			return false;
-			break;
-
-		case RADIO_MODE_ANALOG:
-			if (currentChannelData->sql != 0)
-			{
-				squelch = TRX_SQUELCH_MAX - ((currentChannelData->sql - 1) * TRX_SQUELCH_INC);
-			}
-			else
-			{
-				squelch = TRX_SQUELCH_MAX - ((nonVolatileSettings.squelchDefaults[radioDevice->trxCurrentBand[TRX_RX_FREQ_BAND]] - 1) * TRX_SQUELCH_INC);
-			}
-			break;
-
-		case RADIO_MODE_DIGITAL:
-			squelch = TRX_SQUELCH_MAX - ((nonVolatileSettings.squelchDefaults[radioDevice->trxCurrentBand[TRX_RX_FREQ_BAND]] - 1) * TRX_SQUELCH_INC);
-			break;
+		return false;
 	}
+
+	const uint8_t squelch = trxGetSquelchNoiseThreshold(radioDevice->trxCurrentBand[TRX_RX_FREQ_BAND], radioDevice->currentMode);
 	return (radioDevice->trxRxNoise < squelch);
 }
 
@@ -433,9 +423,7 @@ bool trxCheckDigitalSquelch(RadioDevice_t deviceId)
 	{
 		if (radioDevice->currentMode != RADIO_MODE_NONE)
 		{
-			uint8_t squelch;
-
-			squelch = TRX_SQUELCH_MAX - ((nonVolatileSettings.squelchDefaults[radioDevice->trxCurrentBand[TRX_RX_FREQ_BAND]] - 1) * TRX_SQUELCH_INC);
+			const uint8_t squelch = trxGetSquelchNoiseThreshold(radioDevice->trxCurrentBand[TRX_RX_FREQ_BAND], RADIO_MODE_DIGITAL);
 
 			if (radioDevice->trxRxNoise < squelch)
 			{
@@ -500,17 +488,7 @@ bool trxCheckAnalogSquelch(void)
 
 	if (ticksTimerHasExpired((ticksTimer_t *)&trxNextSquelchCheckingTimer))
 	{
-		uint8_t squelch;
-
-		// check for variable squelch control
-		if (currentChannelData->sql != 0)
-		{
-			squelch = TRX_SQUELCH_MAX - ((currentChannelData->sql - 1) * TRX_SQUELCH_INC);
-		}
-		else
-		{
-			squelch = TRX_SQUELCH_MAX - ((nonVolatileSettings.squelchDefaults[currentRadioDevice->trxCurrentBand[TRX_RX_FREQ_BAND]] - 1) * TRX_SQUELCH_INC);
-		}
+		const uint8_t squelch = trxGetSquelchNoiseThreshold(currentRadioDevice->trxCurrentBand[TRX_RX_FREQ_BAND], RADIO_MODE_ANALOG);
 
 		if (currentRadioDevice->trxRxNoise < squelch) //noise less than squelch level = signal present.
 		{
@@ -1321,6 +1299,61 @@ int trxGetNoisedBm(RadioDevice_t deviceId)
 int trxGetSNRMargindBm(RadioDevice_t deviceId)
 {
 	return (trxGetRSSIdBm(deviceId) - trxGetNoisedBm(deviceId));
+}
+
+uint8_t trxGetSquelchLevel(uint32_t band, int mode)
+{
+#if defined(HAS_GLOBAL_SQUELCH)
+	// Monitor mode uses the band threshold for DMR detection and opens FM through the channel's level.
+	if ((nonVolatileSettings.globalSquelch != 0U) && (monitorModeData.isEnabled == false))
+	{
+		return nonVolatileSettings.globalSquelch;
+	}
+#endif
+
+	if ((mode == RADIO_MODE_ANALOG) && (currentChannelData->sql != 0U))
+	{
+		return currentChannelData->sql;
+	}
+
+	return nonVolatileSettings.squelchDefaults[band];
+}
+
+uint8_t trxGetAnalogSquelchLevel(uint32_t band)
+{
+	return trxGetSquelchLevel(band, RADIO_MODE_ANALOG);
+}
+
+void trxStepAnalogSquelch(int dir)
+{
+#if defined(HAS_GLOBAL_SQUELCH)
+	const uint8_t globalSquelch = nonVolatileSettings.globalSquelch;
+	if ((globalSquelch != 0U) && (trxGetMode() != RADIO_MODE_ANALOG))
+	{
+		return;
+	}
+#else
+	const uint8_t globalSquelch = 0U;
+#endif
+
+	const int level = (globalSquelch != 0U ? globalSquelch :
+			trxGetAnalogSquelchLevel(currentRadioDevice->trxCurrentBand[TRX_RX_FREQ_BAND])) + dir;
+	const uint8_t sql = (uint8_t)CLAMP(level, CODEPLUG_MIN_VARIABLE_SQUELCH, CODEPLUG_MAX_VARIABLE_SQUELCH);
+
+	if (globalSquelch == 0U)
+	{
+		currentChannelData->sql = sql;
+	}
+#if defined(HAS_GLOBAL_SQUELCH)
+	else if (sql != globalSquelch)
+	{
+		settingsSet(nonVolatileSettings.globalSquelch, sql);
+		for (uint32_t band = 0; band < RADIO_BANDS_TOTAL_NUM_SQUELCH; band++)
+		{
+			settingsSet(nonVolatileSettings.squelchDefaults[band], sql);
+		}
+	}
+#endif
 }
 
 uint8_t trxGetSignalRaw(RadioDevice_t deviceId)

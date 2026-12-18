@@ -152,4 +152,5 @@ void blackoutToggle(void)
 	}
 
 	uiNotificationShowKind(UI_ALERT_INFO, NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 1500U, (active ? "BLACKOUT ON" : "BLACKOUT OFF"), false);
+	voicePromptsSayString("BLACKOUT OFF"); // Fork: nothing is said while the blackout is on
 }

@@ -34,3 +34,12 @@ MDUV380_firmware/tests/aprs_rx/test_sstv_store
 MDUV380_firmware/tests/aprs_rx/test_net
 MDUV380_firmware/tests/aprs_rx/test_batt
 MDUV380_firmware/tests/aprs_rx/test_gps
+
+# Codex Support Files
+.codex-attachments/
+
+# Generated language pack builder outputs
+/MDUV380_firmware/application/include/user_interface/languages/src/languages_builder
+/MDUV380_firmware/application/include/user_interface/languages/src/Languages.zip
+/MDUV380_firmware/application/include/user_interface/languages/src/*.gla
+/MDUV380_firmware/application/include/user_interface/languages/src/languages/

@@ -37,6 +37,7 @@
 #include "user_interface/uiUtilities.h"
 #include "user_interface/uiEmcom.h"
 #include "user_interface/uiLocalisation.h"
+#include "user_interface/radioGuideNavigation.h"
 #include "utils.h"
 #include "interfaces/i2s.h"
 #include "functions/aprsRx.h"
@@ -88,6 +89,8 @@ static void vfoSweepChangeResolution(bool finer);
 static void vfoSweepDrawSample(int offset);
 #if defined(VFO_SWEEP_WATERFALL)
 static void vfoSweepWaterfallClear(void);
+static void vfoSweepBuildWaterfallPalette(void);
+static uint8_t vfoSweepGetWaterfallPaletteMode(void);
 #endif
 static void clearNuisance(void);
 
@@ -107,6 +110,9 @@ static void emcomRenderVfo(int txTimeSecs, bool isTransmitting);
 
 static menuStatus_t menuVFOExitStatus = MENU_STATUS_SUCCESS;
 static menuStatus_t menuQuickVFOExitStatus = MENU_STATUS_SUCCESS;
+#if defined(PLATFORM_MDUV380)
+static radioGuideGreenGesture_t vfoGuideGreenGesture;
+#endif
 
 static bool quickmenuNewChannelHandled = false; // Quickmenu new channel confirmation window
 
@@ -140,6 +146,7 @@ static bool vfoSweepSavedBandwidth;
 static uint16_t vfoSweepWaterfallPalette[32];	// RSSI-to-colour LUT in native pixel format
 static uint16_t vfoSweepBarPalette[32];		// Same gradient at 150% brightness (clamped), used for the band-scope bars
 static bool vfoSweepWaterfallEnabled = true;	// short-press * toggles waterfall vs full-height bar view
+static uint8_t vfoSweepWaterfallPaletteMode = 0xFF;	// invalid until the first LUT build
 static uint8_t vfoSweepPeakHold[VFO_SWEEP_NUM_SAMPLES];	// Per-column decaying maximum (raw RSSI units), drawn as a dot on the band scope
 static int16_t vfoSweepPeakIndex = -1;			// Strongest column of the last complete sweep, -1 when nothing stands out
 #define VFO_SWEEP_PEAK_HOLD_DECAY       2	// Raw RSSI units the peak-hold trace drops per completed sweep
@@ -548,6 +555,9 @@ void uiVFOModeUpdateScreen(int txTimeSecs)
 	static uint32_t blinkTime = 0;
 	char buffer[SCREEN_LINE_BUFFER_SIZE];
 	bool isTransmitting = isTransmittingIgnoringAPRSBeaconing();
+#if defined(VFO_SWEEP_WATERFALL)
+	bool redrawSweepPalette = false;
+#endif
 
 	// We don't want QSO info to be displayed while in Sweep scan, or screen redrawing while Sweep is paused
 	if (uiVFOModeSweepScanning(true) && ((uiDataGlobal.displayQSOState >= QSO_DISPLAY_CALLER_DATA) || (uiDataGlobal.Scan.state == SCAN_STATE_PAUSED)))
@@ -575,6 +585,19 @@ void uiVFOModeUpdateScreen(int txTimeSecs)
 		uiDataGlobal.displayQSOStatePrev = QSO_DISPLAY_DEFAULT_SCREEN;
 		uiDataGlobal.displayQSOState = QSO_DISPLAY_DEFAULT_SCREEN;
 	}
+
+#if defined(VFO_SWEEP_WATERFALL)
+	if ((screenOperationMode[nonVolatileSettings.currentVFONumber] == VFO_SCREEN_OPERATION_SWEEP) &&
+			(vfoSweepWaterfallPaletteMode != vfoSweepGetWaterfallPaletteMode()))
+	{
+		// Night mode and the accessibility style can change while a sweep is active.
+		// Rebuild the LUT and repaint the current sweep so old colours do not linger.
+		vfoSweepBuildWaterfallPalette();
+		vfoSweepWaterfallClear();
+		vfoSweepPeaksReset();
+		redrawSweepPalette = true;
+	}
+#endif
 
 #if defined(HAS_EMCOM_UI)
 	if (emcomVfoUpdateAllowed())
@@ -623,6 +646,13 @@ void uiVFOModeUpdateScreen(int txTimeSecs)
 			((buttonsRead() & BUTTON_SK1) == BUTTON_SK1)
 #endif
 	);
+
+#if defined(VFO_SWEEP_WATERFALL)
+	if (redrawSweepPalette)
+	{
+		vfoSweepUpdateSamples(0, true, 0);
+	}
+#endif
 
 	switch(uiDataGlobal.displayQSOState)
 	{
@@ -1188,14 +1218,61 @@ static void handleEvent(uiEvent_t *ev)
 	}
 
 #if defined(PLATFORM_MDUV380)
-	// Keep VFO scan state intact while showing its context-sensitive guide page.
-	if ((ev->events & KEY_EVENT) && (uiDataGlobal.FreqEnter.index == 0) &&
-			KEYCHECK_LONGDOWN(ev->keys, KEY_GREEN) && (KEYCHECK_LONGDOWN_REPEAT(ev->keys, KEY_GREEN) == false) &&
-			uiVFOModeFrequencyScanningIsActiveAndEnabled(NULL, NULL))
+	// Let GREEN resolve as short or long before the general scan-stop handler
+	// consumes its initial KEY_MOD_DOWN | KEY_MOD_PRESS event.
+	if ((ev->events & KEY_EVENT) && (ev->keys.key == KEY_GREEN) &&
+			((uiDataGlobal.FreqEnter.index == 0) || vfoGuideGreenGesture.pending))
 	{
-		menuShortcutHelpSetVFOScanContext();
-		menuSystemPushNewMenu(MENU_SHORTCUT_HELP);
-		return;
+		bool scanActive = uiDataGlobal.Scan.active;
+		radioGuideContext_t guideContext = vfoGuideGreenGesture.pending ?
+				vfoGuideGreenGesture.context : RADIO_GUIDE_CONTEXT_AUTOMATIC;
+		if (!vfoGuideGreenGesture.pending &&
+				uiVFOModeFrequencyScanningIsActiveAndEnabled(NULL, NULL))
+		{
+			guideContext = RADIO_GUIDE_CONTEXT_VFO_SCAN;
+		}
+		else if (!vfoGuideGreenGesture.pending && scanActive &&
+				(screenOperationMode[nonVolatileSettings.currentVFONumber] == VFO_SCREEN_OPERATION_DUAL_SCAN))
+		{
+			guideContext = RADIO_GUIDE_CONTEXT_DUAL_WATCH;
+		}
+		else if (!vfoGuideGreenGesture.pending && scanActive &&
+				(screenOperationMode[nonVolatileSettings.currentVFONumber] == VFO_SCREEN_OPERATION_SWEEP))
+		{
+			guideContext = RADIO_GUIDE_CONTEXT_BAND_SCOPE;
+		}
+
+		if ((guideContext != RADIO_GUIDE_CONTEXT_AUTOMATIC) || vfoGuideGreenGesture.pending)
+		{
+			radioGuideScanGreenAction_t action = radioGuideScanHandleGreen(&vfoGuideGreenGesture,
+					scanActive, guideContext, ev->keys.event, KEY_MOD_UP, KEY_MOD_LONG,
+					KEY_MOD_DOWN, KEY_MOD_PRESS);
+
+			if (action == RADIO_GUIDE_SCAN_GREEN_DEFER)
+			{
+				return;
+			}
+
+			if ((action == RADIO_GUIDE_SCAN_GREEN_STOP) ||
+					(action == RADIO_GUIDE_SCAN_GREEN_STOP_AND_OPEN_GUIDE))
+			{
+				uiVFOModeStopScanning();
+			}
+
+			if ((action == RADIO_GUIDE_SCAN_GREEN_STOP_AND_OPEN_GUIDE) ||
+					(action == RADIO_GUIDE_SCAN_GREEN_OPEN_GUIDE))
+			{
+				menuShortcutHelpSetContext(vfoGuideGreenGesture.context);
+				menuSystemPushNewMenu(MENU_SHORTCUT_HELP);
+				return;
+			}
+
+			if ((action == RADIO_GUIDE_SCAN_GREEN_STOP) ||
+					(action == RADIO_GUIDE_SCAN_GREEN_CONSUME))
+			{
+				return;
+			}
+		}
 	}
 #endif
 
@@ -1461,6 +1538,7 @@ static void handleEvent(uiEvent_t *ev)
 		if ((uiDataGlobal.FreqEnter.index == 0) && KEYCHECK_LONGDOWN(ev->keys, KEY_GREEN)
 				&& (KEYCHECK_LONGDOWN_REPEAT(ev->keys, KEY_GREEN) == false))
 		{
+			menuShortcutHelpSetContext(RADIO_GUIDE_CONTEXT_VFO);
 			menuSystemPushNewMenu(MENU_SHORTCUT_HELP);
 			return;
 		}
@@ -2012,15 +2090,7 @@ static void handleEvent(uiEvent_t *ev)
 							}
 							else
 							{
-								if(currentChannelData->sql == 0) //If we were using default squelch level
-								{
-									currentChannelData->sql = nonVolatileSettings.squelchDefaults[currentRadioDevice->trxCurrentBand[TRX_RX_FREQ_BAND]];//start the adjustment from that point.
-								}
-
-								if (currentChannelData->sql < CODEPLUG_MAX_VARIABLE_SQUELCH)
-								{
-									currentChannelData->sql++;
-								}
+								trxStepAnalogSquelch(+1); // Fork: the global squelch when it is on
 
 								announceItem(PROMPT_SQUENCE_SQUELCH,PROMPT_THRESHOLD_3);
 
@@ -2120,15 +2190,7 @@ static void handleEvent(uiEvent_t *ev)
 						}
 						else
 						{
-							if(currentChannelData->sql == 0) //If we were using default squelch level
-							{
-								currentChannelData->sql = nonVolatileSettings.squelchDefaults[currentRadioDevice->trxCurrentBand[TRX_RX_FREQ_BAND]];//start the adjustment from that point.
-							}
-
-							if (currentChannelData->sql > CODEPLUG_MIN_VARIABLE_SQUELCH)
-							{
-								currentChannelData->sql--;
-							}
+							trxStepAnalogSquelch(-1); // Fork: the global squelch when it is on
 
 							announceItem(PROMPT_SQUENCE_SQUELCH,PROMPT_THRESHOLD_3);
 
@@ -2459,14 +2521,29 @@ static void handleDownKey(uiEvent_t *ev)
 #if defined(VFO_SWEEP_WATERFALL)
 // The native 16-bit pixel format depends on the runtime panel type, hence the
 // palette is built at sweep entry rather than stored as a constant.
+static uint8_t vfoSweepGetWaterfallPaletteMode(void)
+{
+#if defined(HAS_EMCOM_UI)
+	uint8_t mode = ((emcomStyleEnabled() && (DAYTIME_CURRENT == NIGHT)) ? 0x01U : 0x00U);
+	if (emcomShapeCues())
+	{
+		mode |= 0x02U;
+	}
+	return mode;
+#else
+	return 0;
+#endif
+}
+
 static void vfoSweepBuildWaterfallPalette(void)
 {
 	static const uint32_t stops[5] = { 0x000040, 0x0000FF, 0x00FFFF, 0xFFFF00, 0xFF0000 };
 #if defined(HAS_EMCOM_UI)
-	// Fork: mono / contrast styles: a brightness ramp (grey, red at night), readable without hue
+	// Night mode uses a red brightness ramp. Mono / contrast use grey by day.
 	static const uint32_t greyStops[5] = { 0x101010, 0x404040, 0x808080, 0xC0C0C0, 0xFFFFFF };
 	static const uint32_t redStops[5]  = { 0x100000, 0x400404, 0x800808, 0xC01010, 0xFF2020 };
-	const uint32_t *ramp = (emcomShapeCues() ? ((DAYTIME_CURRENT == NIGHT) ? redStops : greyStops) : stops);
+	uint8_t mode = vfoSweepGetWaterfallPaletteMode();
+	const uint32_t *ramp = ((mode & 0x01U) ? redStops : ((mode & 0x02U) ? greyStops : stops));
 #else
 	const uint32_t *ramp = stops;
 #endif
@@ -2490,6 +2567,8 @@ static void vfoSweepBuildWaterfallPalette(void)
 		uint32_t bb  = MIN(255U, (bl * 3) / 2);
 		vfoSweepBarPalette[i] = displayConvertRGB888ToNative((rb << 16) | (gb << 8) | bb);
 	}
+
+	vfoSweepWaterfallPaletteMode = vfoSweepGetWaterfallPaletteMode();
 }
 
 // Scroll the waterfall history down one pixel so the freshest sweep stays on top.

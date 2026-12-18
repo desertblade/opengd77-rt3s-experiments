@@ -58,6 +58,9 @@
 #endif
 #include "user_interface/menuSystem.h"
 #include "user_interface/uiEmcom.h"
+#if defined(HAS_EVENT_LOG)
+#include "functions/eventLog.h"
+#endif
 
 #define AX25_PACKET_BUFFER_SIZE        256U
 #define SMART_BEACONING_SPEED_MIN       54U // more than 1km/h (0.5399568034557235 kn == 1km/h)
@@ -223,6 +226,11 @@ typedef struct
 	uint8_t                      beaconingFailureCounter;
 	bool                         scanWasActive;
 	bool                         fixedScheduleBeaconTx; // In-flight beacon for the current fixed schedule
+	uint8_t                      waitReason;      // aprsBeaconWait_t, see aprsBeaconingUpdateWait()
+	uint8_t                      sendFailReason;  // aprsBeaconWait_t of the last aprsBeaconingSendBeacon() refusal
+	uint32_t                     waitSinceMs;     // 0: not waiting
+	uint32_t                     busyRefreshMs;   // last stale busy refresh
+	bool                         waitLogged;
 }  aprsBeaconingData_t;
 
 typedef struct
@@ -648,7 +656,6 @@ static void enqueuePositionPayload(const CodeplugAPRSConfig_t *config, const apr
 	uint8_t ambiguity = (config->flags & CODEPLUG_APRS_CONFIG_FLAG_AMBIGUITY_MASK) >> 5;
 	if (ambiguity != 0U)
 	{
-		int tmp;
 		double ambCoeff;
 
 		switch (ambiguity)
@@ -679,11 +686,10 @@ static void enqueuePositionPayload(const CodeplugAPRSConfig_t *config, const apr
 				break;
 		}
 
-		tmp = lat * ambCoeff;
-		lat = tmp / ambCoeff;
-
-		tmp = lon * ambCoeff;
-		lon = tmp / ambCoeff;
+		// Fork: the centre of the grid cell, not its corner: the (int) truncation put every
+		// masked position up to a whole cell south-west of the station (e.g. 48 km at 0.5 deg).
+		lat = ((floor(lat * ambCoeff) + 0.5) / ambCoeff);
+		lon = ((floor(lon * ambCoeff) + 0.5) / ambCoeff);
 	}
 
 	if (aprsBeaconingStateEnabled(APRS_BEACONING_STATE_COMPRESSED_FORMAT))
@@ -1735,9 +1741,18 @@ bool aprsBeaconingSendBeacon(bool fromSatScreen, bool forcedManualBeaconing)
 	bool unsupportedScan = (uiDataGlobal.Scan.toneActive ||
 			((menuSystemGetRootMenuNumber() == UI_VFO_MODE) && uiVFOModeSweepSessionIsActive()));
 
-	if ((uiDataGlobal.Scan.active && (globalBeacon == false)) || unsupportedScan ||
-			(radioMode == RADIO_MODE_NONE) || aprsBeaconingIsTransmitting() || aprsRfBusy(useExistingTx) ||
-			settingsIsOptionBitSet(BIT_TX_INHIBIT))
+	aprsBcnData.sendFailReason = APRS_BEACON_WAIT_NONE;
+	if ((uiDataGlobal.Scan.active && (globalBeacon == false)) || unsupportedScan)
+	{
+		aprsBcnData.sendFailReason = APRS_BEACON_WAIT_SCAN;
+		return false;
+	}
+	if (settingsIsOptionBitSet(BIT_TX_INHIBIT))
+	{
+		aprsBcnData.sendFailReason = APRS_BEACON_WAIT_NO_TX;
+		return false;
+	}
+	if ((radioMode == RADIO_MODE_NONE) || aprsBeaconingIsTransmitting() || aprsRfBusy(useExistingTx))
 	{
 		return false;
 	}
@@ -1783,6 +1798,7 @@ bool aprsBeaconingSendBeacon(bool fromSatScreen, bool forcedManualBeaconing)
 
 	if (positionIsValid == false)
 	{
+		aprsBcnData.sendFailReason = APRS_BEACON_WAIT_POSITION;
 		if (anyManualMode)
 		{
 			char buffer[SCREEN_LINE_BUFFER_SIZE];
@@ -1814,18 +1830,21 @@ bool aprsBeaconingSendBeacon(bool fromSatScreen, bool forcedManualBeaconing)
 #endif
 				))
 		{
+			aprsBcnData.sendFailReason = APRS_BEACON_WAIT_NO_TX;
 			return false;
 		}
 
 		// Defer before retuning so the pending beacon can retry on the next check.
 		if (qsy && (anyManualMode == false) && aprsCurrentChannelBusy(radioMode))
 		{
+			aprsBcnData.sendFailReason = APRS_BEACON_WAIT_BUSY;
 			return false;
 		}
 
 		aprsBcnData.scanWasActive = uiDataGlobal.Scan.active;
 		if (aprsStartIndependentTx(txFrequency, qsy) == false)
 		{
+			aprsBcnData.sendFailReason = APRS_BEACON_WAIT_BUSY;
 			aprsTxProgress = APRS_TX_FAILED_WAITING_TO_BEACON;
 			return false;
 		}
@@ -2131,6 +2150,87 @@ void aprsBeaconingSetSettings(aprsBeaconingSettings_t *src)
 	}
 }
 
+// Fork: what holds an automatic beacon, whatever the screen (beaconing off / manual / PTT: nothing)
+static aprsBeaconWait_t aprsBeaconingStaticWait(void)
+{
+	if ((aprsBcnData.settings.mode != APRS_BEACONING_MODE_AUTO) && (aprsBcnData.settings.mode != APRS_BEACONING_MODE_SMART_BEACONING))
+	{
+		return APRS_BEACON_WAIT_NONE;
+	}
+	if (aprsBeaconingStateEnabled(APRS_BEACONING_STATE_ENABLED) == false)
+	{
+		return APRS_BEACON_WAIT_SUSPENDED;
+	}
+	if (aprsBeaconingStateEnabled(APRS_BEACONING_STATE_HAS_APRS_CONFIG) == false)
+	{
+		return APRS_BEACON_WAIT_CONFIG;
+	}
+	if (settingsIsOptionBitSet(BIT_TX_INHIBIT))
+	{
+		return APRS_BEACON_WAIT_NO_TX;
+	}
+	if (uiDataGlobal.Scan.active && (aprsBeaconingUsesGlobalConfiguration() == false))
+	{
+		return APRS_BEACON_WAIT_SCAN;
+	}
+	return APRS_BEACON_WAIT_NONE;
+}
+
+#define APRS_BEACON_BUSY_REFRESH_MS   30000U
+
+// Fork: keeps the reason (APRS screens), logs a beacon held for longer than one interval, and
+// refreshes a squelch state left "busy" with nothing audible: on the MD-9600 the noise can stay
+// between the open and close thresholds (hysteresis) on a CTCSS channel, so the channel looked busy
+// until a menu reloaded it. A real carrier reopens the squelch at the next check.
+static void aprsBeaconingUpdateWait(aprsBeaconWait_t reason)
+{
+	uint32_t now = ticksGetMillis();
+
+	if (reason == APRS_BEACON_WAIT_NONE)
+	{
+		aprsBcnData.waitReason = APRS_BEACON_WAIT_NONE;
+		aprsBcnData.waitSinceMs = 0U;
+		aprsBcnData.waitLogged = false;
+		return;
+	}
+
+	if (aprsBcnData.waitSinceMs == 0U)
+	{
+		aprsBcnData.waitSinceMs = (now | 1U);
+	}
+	aprsBcnData.waitReason = reason;
+
+	uint32_t waited = (now - aprsBcnData.waitSinceMs);
+#if defined(HAS_EVENT_LOG)
+	if ((aprsBcnData.waitLogged == false) && (waited >= (initialIntervalsInSecs[aprsBcnData.settings.initialInterval] * MILLISECS_PER_SEC)))
+	{
+		eventLogAdd(EVENT_LOG_APRS, "beacon waits: %s", aprsBeaconingWaitText(reason));
+		aprsBcnData.waitLogged = true;
+	}
+#endif
+
+	if ((reason == APRS_BEACON_WAIT_BUSY) && (waited >= APRS_BEACON_BUSY_REFRESH_MS) &&
+			((now - aprsBcnData.busyRefreshMs) >= APRS_BEACON_BUSY_REFRESH_MS) &&
+			(trxGetMode() == RADIO_MODE_ANALOG) && ((audioAmpGetStatus() & AUDIO_AMP_CHANNEL_RF) == 0))
+	{
+		trxResetSquelchesState(RADIO_DEVICE_PRIMARY);
+		LedWrite(LED_GREEN, 0);
+		aprsBcnData.busyRefreshMs = now;
+	}
+}
+
+aprsBeaconWait_t aprsBeaconingWaitReason(void)
+{
+	return (aprsBeaconWait_t)aprsBcnData.waitReason;
+}
+
+const char *aprsBeaconingWaitText(aprsBeaconWait_t reason)
+{
+	static const char *const texts[] = { "", "PAUSED", "NO CFG", "SCAN", "NO POS", "NO TX", "BUSY" };
+
+	return (((uint32_t)reason < (sizeof(texts) / sizeof(texts[0]))) ? texts[reason] : "");
+}
+
 void aprsBeaconingTick(uiEvent_t *ev)
 {
 	if (aprsTxProgress != APRS_TX_IDLE)
@@ -2160,6 +2260,16 @@ void aprsBeaconingTick(uiEvent_t *ev)
 		aprsBcnData.triggerBeaconing = true;
 	}
 
+	aprsBeaconWait_t staticWait = aprsBeaconingStaticWait();
+	if (staticWait != APRS_BEACON_WAIT_NONE)
+	{
+		aprsBeaconingUpdateWait(staticWait);
+	}
+	else if ((aprsBcnData.settings.mode != APRS_BEACONING_MODE_AUTO) && (aprsBcnData.settings.mode != APRS_BEACONING_MODE_SMART_BEACONING))
+	{
+		aprsBeaconingUpdateWait(APRS_BEACON_WAIT_NONE);
+	}
+
 	if ((((uiDataGlobal.Scan.active == false) || aprsBeaconingUsesGlobalConfiguration()) &&
 			(aprsBcnData.settings.mode != APRS_BEACONING_MODE_OFF) && aprsBeaconingStateEnabled(APRS_BEACONING_STATE_ENABLED))
 			&& aprsBeaconingStateEnabled(APRS_BEACONING_STATE_HAS_APRS_CONFIG) &&
@@ -2169,6 +2279,7 @@ void aprsBeaconingTick(uiEvent_t *ev)
 		{
 			bool positionReady = aprsBeaconingUpdateCurrentLocation();
 			uint32_t rearmTimerMilliseconds = MILLISECS_PER_SEC;
+			aprsBeaconWait_t wait = (positionReady ? APRS_BEACON_WAIT_NONE : APRS_BEACON_WAIT_POSITION);
 
 			if (positionReady && (aprsBcnData.triggerBeaconing == false))
 			{
@@ -2223,6 +2334,7 @@ void aprsBeaconingTick(uiEvent_t *ev)
 				}
 				else
 				{
+					wait = (aprsBeaconWait_t)aprsBcnData.sendFailReason;
 					if (aprsTxProgress == APRS_TX_FAILED_WAITING_TO_BEACON)
 					{
 						aprsBcnData.beaconingFailureCounter = SAFE_MIN((aprsBcnData.beaconingFailureCounter + 1), APRS_BEACONING_FAILURE_MAX);
@@ -2231,6 +2343,10 @@ void aprsBeaconingTick(uiEvent_t *ev)
 				}
 			}
 
+			if ((aprsBcnData.settings.mode == APRS_BEACONING_MODE_AUTO) || (aprsBcnData.settings.mode == APRS_BEACONING_MODE_SMART_BEACONING))
+			{
+				aprsBeaconingUpdateWait(wait);
+			}
 			ticksTimerStart(&aprsBcnData.checkTimer, rearmTimerMilliseconds); // 1s timer
 		}
 	}

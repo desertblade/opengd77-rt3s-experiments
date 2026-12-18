@@ -154,6 +154,14 @@ bool settingsLoadSettings(bool reset)
 		settingsDirty = true;
 	}
 
+#if defined(HAS_GLOBAL_SQUELCH)
+	// Fork: global squelch, 0 (off) or 1..21
+	if (nonVolatileSettings.globalSquelch > CODEPLUG_MAX_VARIABLE_SQUELCH)
+	{
+		nonVolatileSettings.globalSquelch = 0U;
+	}
+#endif
+
 	// Force Hotspot mode to off for existing RD-5R users.
 #if defined(PLATFORM_RD5R)
 	nonVolatileSettings.hotspotType = HOTSPOT_TYPE_OFF;
@@ -444,12 +452,13 @@ bool settingsRestoreDefaultSettings(void)
 
 	nonVolatileSettings.lastTalkerOnScreenTimer = 0U;
 
-#if defined(PLATFORM_RD5R)
-	nonVolatileSettings.currentChannelIndexInZone = 0;
-	nonVolatileSettings.currentChannelIndexInAllZone = 1;
-#else // These two has to be used on any platform but RD5R and MD-9600
+#if defined(HAS_GLOBAL_SQUELCH)
+	nonVolatileSettings.globalSquelch = 0U; // Fork: squelch per channel
 	nonVolatileSettings.UNUSED_1 = 0;
 	nonVolatileSettings.UNUSED_2 = 0;
+#else
+	nonVolatileSettings.currentChannelIndexInZone = 0;
+	nonVolatileSettings.currentChannelIndexInAllZone = 1;
 #endif
 
 #if !defined(PLATFORM_GD77S)

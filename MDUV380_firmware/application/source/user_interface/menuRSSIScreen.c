@@ -611,7 +611,7 @@ static void updateScreen(bool forceRedraw, bool isFirstRun)
 // Fork: UP / DOWN set the FM squelch here, as in the channel / VFO screens (same notification bar)
 static int currentSquelch(void)
 {
-	return ((currentChannelData->sql == 0) ? nonVolatileSettings.squelchDefaults[currentRadioDevice->trxCurrentBand[TRX_RX_FREQ_BAND]] : currentChannelData->sql);
+	return trxGetAnalogSquelchLevel(currentRadioDevice->trxCurrentBand[TRX_RX_FREQ_BAND]);
 }
 
 static void adjustSquelch(int dir)
@@ -621,7 +621,7 @@ static void adjustSquelch(int dir)
 		return;
 	}
 
-	currentChannelData->sql = (uint8_t)CLAMP((currentSquelch() + dir), CODEPLUG_MIN_VARIABLE_SQUELCH, CODEPLUG_MAX_VARIABLE_SQUELCH);
+	trxStepAnalogSquelch(dir); // Fork: the global squelch when it is on
 	announceItem(PROMPT_SQUENCE_SQUELCH, PROMPT_THRESHOLD_3);
 	uiNotificationShow(NOTIFICATION_TYPE_SQUELCH, NOTIFICATION_ID_SQUELCH, 1000, NULL, false);
 	updateScreen(true, false);

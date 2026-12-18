@@ -224,11 +224,7 @@ void uiNotificationRefresh(void)
 				else
 #endif
 				{
-					uint8_t sql = currentChannelData->sql;
-					if (sql == 0)
-					{
-						sql = nonVolatileSettings.squelchDefaults[currentRadioDevice->trxCurrentBand[TRX_RX_FREQ_BAND]];
-					}
+					uint8_t sql = trxGetAnalogSquelchLevel(currentRadioDevice->trxCurrentBand[TRX_RX_FREQ_BAND]); // Fork: or the global squelch
 					sql = CLAMP(sql, CODEPLUG_MIN_VARIABLE_SQUELCH, CODEPLUG_MAX_VARIABLE_SQUELCH);
 
 					slope = 1.0 * (totalBarLength) / (CODEPLUG_MAX_VARIABLE_SQUELCH - CODEPLUG_MIN_VARIABLE_SQUELCH);
