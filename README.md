@@ -608,7 +608,7 @@ unread messages.
 
 **Main menu → Radio Setup** contains **Identity**, **Channel Setup**, and
 **Quickkeys**. **Channel Setup** has **Add Channel**, **Edit Channel**, and
-**Delete Channel**. Add offers APRS, FM, and DMR. FM/DMR channels start from
+**Delete Channel**. Add offers FM and DMR. New channels start from
 the current VFO and open an edit form for the name, RX/TX frequencies, and mode
 before saving. Edit offers the active channel/VFO or **List Channels**, which
 lists every codeplug channel. Choosing a channel from that list switches to
@@ -619,40 +619,13 @@ the selected channel's name, number, and RX frequency. Deletion removes the
 channel from its zones, PACE slots, and related skeds; the last remaining
 channel cannot be deleted. APRS profiles are retained because they can be
 shared by other channels.
-APRS presets are grouped under frequency headings, matching the CPS region list;
-choose a region or **Custom frequency**.
-Custom entry uses eight digits in MHz × 100000; RX and TX are set to the same
-frequency. The wizard creates an APRS profile with `WIDE1-1,WIDE2-1`, carries
-over the active profile's SSID when available, and lets you adjust the SSID
-before saving. It keeps the current APRS beacon mode unchanged. The profile
-can be shared by multiple channels.
-If the current zone is full, switch to **All Channels** before creating.
-Always verify local frequency rules before transmitting.
 
-**Identity** edits the radio callsign, DMR ID, and active APRS profile's SSID.
-The callsign accepts up to 8 letters or digits (APRS uses the first 6). DMR ID
-changes require confirmation because they affect DMR transmission; entering
-`0` clears the ID. APRS SSID changes apply to the profile shared by channels
-using it.
-
-| CPS region | Frequency |
-|---|---:|
-| North America | 144.390 MHz |
-| Colombia | 144.390 MHz |
-| Chile | 144.390 MHz |
-| Indonesia | 144.390 MHz |
-| Malaysia | 144.390 MHz |
-| Thailand | 144.390 MHz |
-| Europe | 144.800 MHz |
-| South Africa | 144.800 MHz |
-| Russia | 144.800 MHz |
-| Australia | 145.175 MHz |
-| New Zealand | 144.575 MHz |
-| Japan | 144.660 MHz |
-| China | 144.640 MHz |
-| Brazil | 145.570 MHz |
-| Argentina | 144.930 MHz |
-| Uruguay | 144.930 MHz |
+**Identity** edits the radio callsign and DMR ID. The callsign accepts up to 8
+letters or digits (APRS uses the first 6). DMR ID changes require confirmation
+because they affect DMR transmission; entering `0` clears the ID.
+APRS profile assignment remains in Channel Details, and existing beacon
+settings remain under **Options → APRS**; further APRS profile setup is deferred
+to that section.
 
 The DTMF (Goertzel, twist / energy checks), CW (repeater IDs, with WPM and
 tone) and STQC selcall decoders have their own screen, *main menu → Decoders*.

@@ -10,7 +10,6 @@
 #include "user_interface/menuSystem.h"
 #include "user_interface/uiTextEdit.h"
 #include "user_interface/uiUtilities.h"
-#include "functions/aprs.h"
 #include "functions/codeplug.h"
 #include "functions/sound.h"
 #include "functions/trx.h"
@@ -27,16 +26,13 @@ typedef enum
 	IDENTITY_EDIT_NONE = 0,
 	IDENTITY_EDIT_CALLSIGN,
 	IDENTITY_EDIT_DMR_ID,
-	IDENTITY_CONFIRM_DMR_ID,
-	IDENTITY_EDIT_SSID
+	IDENTITY_CONFIRM_DMR_ID
 } identityEditMode_t;
 
 static char callsign[IDENTITY_CALLSIGN_MAX + 1U];
 static char callsignEdit[IDENTITY_CALLSIGN_MAX + 1U];
 static char dmrIdDigits[IDENTITY_DMR_ID_MAX + 1U];
 static uint32_t pendingDmrId;
-static uint8_t ssidValue;
-static bool hasAprsProfile;
 static identityEditMode_t editMode;
 static menuStatus_t menuIdentityExitCode = MENU_STATUS_SUCCESS;
 
@@ -48,7 +44,6 @@ static void drawKeyBar(const char *text);
 static bool callsignIsValid(const char *text);
 static void startCallsignEdit(void);
 static void startDmrIdEdit(void);
-static void startSsidEdit(void);
 static void exitCallback(void *data);
 
 menuStatus_t menuIdentityEditor(uiEvent_t *ev, bool isFirstRun)
@@ -57,7 +52,7 @@ menuStatus_t menuIdentityEditor(uiEvent_t *ev, bool isFirstRun)
 	{
 		char storedCallsign[IDENTITY_CALLSIGN_MAX + 1U];
 
-		menuDataGlobal.numItems = 3;
+		menuDataGlobal.numItems = 2;
 		menuDataGlobal.currentItemIndex = 0;
 		editMode = IDENTITY_EDIT_NONE;
 		dmrIdDigits[0] = 0;
@@ -78,11 +73,6 @@ menuStatus_t menuIdentityEditor(uiEvent_t *ev, bool isFirstRun)
 		}
 		memcpy(callsign, storedCallsign, sizeof(callsign));
 		callsign[IDENTITY_CALLSIGN_MAX] = 0;
-		hasAprsProfile = aprsGetOwnSSID(&ssidValue);
-		if ((hasAprsProfile == false) || (ssidValue > 15U))
-		{
-			ssidValue = 0;
-		}
 
 		menuSystemRegisterExitCallback(exitCallback, NULL);
 		updateScreen(true);
@@ -99,22 +89,13 @@ menuStatus_t menuIdentityEditor(uiEvent_t *ev, bool isFirstRun)
 
 static void updateScreen(bool isFirstRun)
 {
-	const char *labels[] = { "Callsign", "DMR ID", "APRS SSID" };
-	char values[3][SCREEN_LINE_BUFFER_SIZE];
+	const char *labels[] = { "Callsign", "DMR ID" };
+	char values[2][SCREEN_LINE_BUFFER_SIZE];
 	char line[SCREEN_LINE_BUFFER_SIZE];
 
-	menuDataGlobal.numItems = 3;
+	menuDataGlobal.numItems = 2;
 	snprintf(values[0], sizeof(values[0]), "%s", (callsign[0] ? callsign : "NOT SET"));
 	snprintf(values[1], sizeof(values[1]), "%lu", (unsigned long)uiDataGlobal.userDMRId);
-	hasAprsProfile = aprsGetOwnSSID(&ssidValue);
-	if (hasAprsProfile && (ssidValue <= 15U))
-	{
-		snprintf(values[2], sizeof(values[2]), "%u", (unsigned)ssidValue);
-	}
-	else
-	{
-		snprintf(values[2], sizeof(values[2]), "%s", (hasAprsProfile ? "INVALID" : "N/A"));
-	}
 
 	displayClearBuf();
 	menuDisplayTitle("Identity");
@@ -227,39 +208,6 @@ static void handleEvent(uiEvent_t *ev)
 		}
 		return;
 	}
-	if (editMode == IDENTITY_EDIT_SSID)
-	{
-		if (KEYCHECK_SHORTUP(ev->keys, KEY_RIGHT) || KEYCHECK_SHORTUP(ev->keys, KEY_UP))
-		{
-			ssidValue = (uint8_t)((ssidValue + 1U) & 0x0FU);
-			updateEditScreen();
-		}
-		else if (KEYCHECK_SHORTUP(ev->keys, KEY_LEFT) || KEYCHECK_SHORTUP(ev->keys, KEY_DOWN))
-		{
-			ssidValue = (uint8_t)((ssidValue + 15U) & 0x0FU);
-			updateEditScreen();
-		}
-		else if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN))
-		{
-			if (aprsSetOwnSSID(ssidValue))
-			{
-				editMode = IDENTITY_EDIT_NONE;
-				soundSetMelody(MELODY_ACK_BEEP);
-				updateScreen(false);
-			}
-			else
-			{
-				soundSetMelody(MELODY_ERROR_BEEP);
-			}
-		}
-		else if (KEYCHECK_SHORTUP(ev->keys, KEY_RED))
-		{
-			editMode = IDENTITY_EDIT_NONE;
-			updateScreen(false);
-		}
-		return;
-	}
-
 	if (ev->events & KEY_EVENT)
 	{
 		if (KEYCHECK_PRESS(ev->keys, KEY_DOWN))
@@ -278,13 +226,9 @@ static void handleEvent(uiEvent_t *ev)
 			{
 				startCallsignEdit();
 			}
-			else if (menuDataGlobal.currentItemIndex == 1)
-			{
-				startDmrIdEdit();
-			}
 			else
 			{
-				startSsidEdit();
+				startDmrIdEdit();
 			}
 		}
 		else if (KEYCHECK_SHORTUP(ev->keys, KEY_RED))
@@ -307,21 +251,6 @@ static void startDmrIdEdit(void)
 	dmrIdDigits[0] = 0;
 	keypadAlphaEnable = false;
 	editMode = IDENTITY_EDIT_DMR_ID;
-	updateEditScreen();
-}
-
-static void startSsidEdit(void)
-{
-	uint8_t currentSSID;
-
-	if (aprsGetOwnSSID(&currentSSID) == false)
-	{
-		soundSetMelody(MELODY_ERROR_BEEP);
-		return;
-	}
-
-	ssidValue = ((currentSSID <= 15U) ? currentSSID : 0U);
-	editMode = IDENTITY_EDIT_SSID;
 	updateEditScreen();
 }
 
@@ -386,15 +315,6 @@ static void updateEditScreen(void)
 		snprintf(value, sizeof(value), "Current: %lu", (unsigned long)uiDataGlobal.userDMRId);
 		displayPrintCentered(88, value, FONT_SIZE_1);
 		drawKeyBar("DIGITS  # DEL  * CLEAR  RED BACK");
-	}
-	else if (editMode == IDENTITY_EDIT_SSID)
-	{
-		menuDisplayTitle("APRS SSID");
-		displayPrintCentered(31, "Shared APRS profile", FONT_SIZE_1);
-		snprintf(value, sizeof(value), "-%u", (unsigned)ssidValue);
-		displayPrintCentered(53, value, FONT_SIZE_3);
-		displayPrintCentered(84, "LEFT/RIGHT CHANGE", FONT_SIZE_1);
-		drawKeyBar("GREEN SAVE  RED CANCEL");
 	}
 	else
 	{
