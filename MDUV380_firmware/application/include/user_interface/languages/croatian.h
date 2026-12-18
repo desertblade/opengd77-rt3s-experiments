@@ -339,6 +339,7 @@ const stringsTable_t croatianLanguage =
 .aprs_comment			= "Comment", // MaxLen: 16 (with ':' + text) - APRS options: beacon comment
 .aprs_replies			= "Replies", // MaxLen: 16 (with ':' + 2 digits) - APRS options: canned message texts
 .aprs_global			= "Global", // MaxLen: 16
+.radio_guide			= "Radio vodic",
 .global_squelch			= "Zajedn. SQL",
 };
 /********************************************************************

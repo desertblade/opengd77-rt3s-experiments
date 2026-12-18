@@ -141,6 +141,9 @@ static uiIcon_t menuIcon(int menuNum)
 #endif
 		case MENU_RESET_CUSTOM_DATA:  return UI_ICON_RESET;
 		case MENU_QUICKKEYS:          return UI_ICON_QUICKKEYS;
+#if defined(PLATFORM_MDUV380)
+		case MENU_SHORTCUT_HELP:      return UI_ICON_INFO;
+#endif
 		default:                      return UI_ICON_DEFAULT;
 	}
 }
@@ -341,7 +344,14 @@ static void handleEvent(uiEvent_t *ev)
 	{
 		if (menuDataGlobal.currentMenuList[menuDataGlobal.currentItemIndex].menuNum != -1)
 		{
-			menuSystemPushNewMenu(menuDataGlobal.currentMenuList[menuDataGlobal.currentItemIndex].menuNum);
+			int selectedMenu = menuDataGlobal.currentMenuList[menuDataGlobal.currentItemIndex].menuNum;
+#if defined(PLATFORM_MDUV380)
+			if (selectedMenu == MENU_SHORTCUT_HELP)
+			{
+				menuShortcutHelpSetContext(RADIO_GUIDE_CONTEXT_INDEX);
+			}
+#endif
+			menuSystemPushNewMenu(selectedMenu);
 		}
 		return;
 	}

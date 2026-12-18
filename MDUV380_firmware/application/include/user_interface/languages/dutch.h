@@ -339,6 +339,7 @@ const stringsTable_t dutchLanguage =
 .aprs_comment			= "Comment", // MaxLen: 16 (with ':' + text) - APRS options: beacon comment
 .aprs_replies			= "Replies", // MaxLen: 16 (with ':' + 2 digits) - APRS options: canned message texts
 .aprs_global			= "Global", // MaxLen: 16
+.radio_guide			= "Radiohulp",
 .global_squelch			= "Globale SQL",
 };
 /********************************************************************
