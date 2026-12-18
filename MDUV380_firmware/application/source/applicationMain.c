@@ -1431,6 +1431,17 @@ void applicationMainTask(void)
 					keypadLocked = PTTLocked = true;
 					ticksTimerReset(&autolockTimer);
 					uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 1000, currentLanguage->auto_lock, true);
+					if (voicePromptsChannelBusy())
+					{
+						// Fork: a prompt now would mute the call (FM / DMR): spelled once it is over
+						voicePromptsSayStringLater(currentLanguage->auto_lock, false);
+					}
+					else if (voicePromptsIsPlaying() == false) // Fork: as the notification, spelled when not recorded
+					{
+						voicePromptsInit();
+						voicePromptsAppendLanguageString(currentLanguage->auto_lock);
+						voicePromptsPlay();
+					}
 				}
 			}
 		}

@@ -2570,6 +2570,20 @@ static bool waypointEditParse(const char *str, double limit, double *out)
 	return true;
 }
 
+// Fork: voice prompts, the field and what is typed in it (spelled)
+static void waypointEditSayField(bool error)
+{
+	voicePromptsInit();
+	if (error)
+	{
+		voicePromptsAppendLanguageString(currentLanguage->error);
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+	}
+	voicePromptsAppendLanguageString((waypointEditFieldIndex == 0) ? currentLanguage->latitude_short : currentLanguage->longitude_short);
+	voicePromptsAppendString(waypointEditFields[waypointEditFieldIndex]);
+	voicePromptsPlay();
+}
+
 // GREEN with two valid fields: GPS_WP_EDIT_DONE and the position in lat / lon (the editor is closed).
 gpsWaypointEdit_t gpsWaypointEditHandleEvent(uiEvent_t *ev, double *latOut, double *lonOut)
 {
@@ -2587,6 +2601,7 @@ gpsWaypointEdit_t gpsWaypointEditHandleEvent(uiEvent_t *ev, double *latOut, doub
 		{
 			field[len] = (char)ev->keys.key;
 			field[len + 1] = 0;
+			announceChar((char)ev->keys.key);
 			return GPS_WP_EDIT_REDRAW;
 		}
 		soundSetMelody(MELODY_NACK_BEEP);
@@ -2597,6 +2612,7 @@ gpsWaypointEdit_t gpsWaypointEditHandleEvent(uiEvent_t *ev, double *latOut, doub
 		{
 			field[len] = '.';
 			field[len + 1] = 0;
+			announceChar('.');
 			return GPS_WP_EDIT_REDRAW;
 		}
 		soundSetMelody(MELODY_NACK_BEEP);
@@ -2612,11 +2628,13 @@ gpsWaypointEdit_t gpsWaypointEditHandleEvent(uiEvent_t *ev, double *latOut, doub
 			memmove((field + 1), field, (len + 1));
 			field[0] = '-';
 		}
+		waypointEditSayField(false);
 		return GPS_WP_EDIT_REDRAW;
 	}
 	else if (KEYCHECK_SHORTUP(ev->keys, KEY_UP) || KEYCHECK_SHORTUP(ev->keys, KEY_DOWN))
 	{
 		waypointEditFieldIndex ^= 1;
+		waypointEditSayField(false);
 		return GPS_WP_EDIT_REDRAW;
 	}
 	else if (KEYCHECK_SHORTUP(ev->keys, KEY_RED))
@@ -2630,6 +2648,7 @@ gpsWaypointEdit_t gpsWaypointEditHandleEvent(uiEvent_t *ev, double *latOut, doub
 			waypointEditActive = false; // RED on an empty field leaves the editor
 			return GPS_WP_EDIT_CANCEL;
 		}
+		waypointEditSayField(false);
 		return GPS_WP_EDIT_REDRAW;
 	}
 	else if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN))
@@ -2640,6 +2659,7 @@ gpsWaypointEdit_t gpsWaypointEditHandleEvent(uiEvent_t *ev, double *latOut, doub
 		{
 			waypointEditFieldIndex = 0;
 			soundSetMelody(MELODY_NACK_BEEP);
+			waypointEditSayField(true);
 			return GPS_WP_EDIT_REDRAW;
 		}
 
@@ -2647,6 +2667,7 @@ gpsWaypointEdit_t gpsWaypointEditHandleEvent(uiEvent_t *ev, double *latOut, doub
 		{
 			waypointEditFieldIndex = 1; // jump to the longitude field (also the normal flow after typing lat)
 			soundSetMelody(((waypointEditFields[1][0] == 0) ? MELODY_ACK_BEEP : MELODY_NACK_BEEP));
+			waypointEditSayField(waypointEditFields[1][0] != 0);
 			return GPS_WP_EDIT_REDRAW;
 		}
 

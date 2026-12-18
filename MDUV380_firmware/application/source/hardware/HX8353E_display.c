@@ -1532,8 +1532,8 @@ void themeInitToDefaultValues(DayTime_t daytime, bool invert)
 }
 
 #if defined(HAS_EMCOM_UI)
-// Fork: a stored theme that is just the classic black / white default (e.g. written when the
-// custom data area was formatted) must not hide the EMCOM colours. A customised one still wins.
+// A stored Classic default (for example, from a formatted custom data area)
+// should not hide EMCOM colours. A customized saved theme still takes priority.
 static bool themeIsClassicDefault(const uint16_t *items, bool invert)
 {
 	uint16_t fg = PLATFORM_COLOUR_FORMAT_SWAP_BYTES(RGB888_TO_PLATFORM_COLOUR_FORMAT((invert ? 0xFFFFFFU : 0x000000U)));
@@ -1557,7 +1557,8 @@ void themeInit(bool SPIFlashAvailable)
 
 		if (codeplugGetOpenGD77CustomData(CODEPLUG_CUSTOM_DATA_TYPE_THEME_DAY, (uint8_t *) &themingTmp)
 #if defined(HAS_EMCOM_UI)
-				&& ((emcomStyleEnabled() == false) || (themeIsClassicDefault(themingTmp, false) == false))
+				&& ((emcomStyleEnabled() == false) ||
+					((settingsIsOptionBitSet(BIT_UI_EMCOM_BUILTIN_PALETTE) == false) && (themeIsClassicDefault(themingTmp, false) == false)))
 #endif
 				)
 		{
@@ -1569,7 +1570,8 @@ void themeInit(bool SPIFlashAvailable)
 
 		if (codeplugGetOpenGD77CustomData(CODEPLUG_CUSTOM_DATA_TYPE_THEME_NIGHT, (uint8_t *) &themingTmp)
 #if defined(HAS_EMCOM_UI)
-				&& ((emcomStyleEnabled() == false) || (themeIsClassicDefault(themingTmp, true) == false))
+				&& ((emcomStyleEnabled() == false) ||
+					((settingsIsOptionBitSet(BIT_UI_EMCOM_BUILTIN_PALETTE) == false) && (themeIsClassicDefault(themingTmp, true) == false)))
 #endif
 				)
 		{

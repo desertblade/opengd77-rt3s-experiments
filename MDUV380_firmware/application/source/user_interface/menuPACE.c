@@ -400,6 +400,64 @@ static void storeCurrent(void)
 	soundSetMelody(MELODY_ACK_BEEP);
 }
 
+// --- Voice prompts: the selected slot, spelled where there is no recording
+static void announce(bool header)
+{
+	paceSlot_t slot;
+	bool used = fieldPaceGet(selectedSlot, &slot);
+
+	voicePromptsInit();
+	if (header)
+	{
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+		voicePromptsAppendLanguageString(currentLanguage->pace);
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+	}
+
+	if (confirmClear)
+	{
+		char buf[12];
+
+		snprintf(buf, sizeof(buf), "CLEAR %c", paceLetters[selectedSlot]);
+		voicePromptsAppendString(buf);
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+		voicePromptsAppendLanguageString(currentLanguage->please_confirm);
+		return;
+	}
+
+	voicePromptsAppendString(paceNames[selectedSlot]);
+	voicePromptsAppendPrompt(PROMPT_SILENCE);
+	if (used && codeplugAllChannelsIndexIsInUse(slot.channelNumber))
+	{
+		CodeplugChannel_t ch;
+		char buf[17];
+
+		codeplugChannelGetDataForIndex(slot.channelNumber, &ch);
+		codeplugUtilConvertBufToString(ch.name, buf, 16);
+		voicePromptsAppendString(buf);
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+		formatFreq(ch.rxFreq, buf, sizeof(buf));
+		voicePromptsAppendString(buf);
+		voicePromptsAppendPrompt(PROMPT_MEGAHERTZ);
+		voicePromptsAppendPrompt((ch.chMode == RADIO_MODE_DIGITAL) ? PROMPT_DMR : PROMPT_FM);
+		if (slotIsCurrent(&slot))
+		{
+			voicePromptsAppendLanguageString(currentLanguage->on);
+		}
+	}
+	else
+	{
+		voicePromptsAppendString(used ? "CHANNEL DELETED" : "EMPTY");
+	}
+}
+
+static void announceError(void)
+{
+	voicePromptsInit();
+	voicePromptsAppendLanguageString(currentLanguage->error);
+	voicePromptsPlay();
+}
+
 menuStatus_t menuPACE(uiEvent_t *ev, bool isFirstRun)
 {
 	if (isFirstRun)
@@ -407,11 +465,18 @@ menuStatus_t menuPACE(uiEvent_t *ev, bool isFirstRun)
 		menuDataGlobal.numItems = 0;
 		confirmClear = false;
 		updateScreen();
+		announce(true);
+		promptsPlayNotAfterTx();
 		return MENU_STATUS_SUCCESS;
 	}
 
 	if (ev->hasEvent)
 	{
+		if ((ev->events & BUTTON_EVENT) && repeatVoicePromptOnSK1(ev))
+		{
+			return MENU_STATUS_SUCCESS;
+		}
+
 		if ((ev->events & FUNCTION_EVENT) && (ev->function == FUNC_REDRAW))
 		{
 			updateScreen();
@@ -430,6 +495,8 @@ menuStatus_t menuPACE(uiEvent_t *ev, bool isFirstRun)
 					}
 					confirmClear = false;
 					updateScreen();
+					announce(false);
+					voicePromptsPlay();
 				}
 			}
 			else if (KEYCHECK_SHORTUP(ev->keys, KEY_RED))
@@ -446,6 +513,7 @@ menuStatus_t menuPACE(uiEvent_t *ev, bool isFirstRun)
 				if (activateSlot(selectedSlot) == false)
 				{
 					soundSetMelody(MELODY_ERROR_BEEP);
+					announceError();
 				}
 				return MENU_STATUS_SUCCESS;
 			}
@@ -456,6 +524,8 @@ menuStatus_t menuPACE(uiEvent_t *ev, bool isFirstRun)
 				{
 					soundSetMelody(MELODY_ERROR_BEEP);
 					updateScreen();
+					announce(false); // the slot (EMPTY / CHANNEL DELETED) after the error beep
+					voicePromptsPlay();
 				}
 				return MENU_STATUS_SUCCESS;
 			}
@@ -463,6 +533,15 @@ menuStatus_t menuPACE(uiEvent_t *ev, bool isFirstRun)
 			{
 				storeCurrent();
 				updateScreen();
+				if (onChannelScreen())
+				{
+					announce(false);
+					voicePromptsPlay();
+				}
+				else
+				{
+					announceError();
+				}
 			}
 			else if (KEYCHECK_SHORTUP(ev->keys, KEY_HASH))
 			{
@@ -482,16 +561,22 @@ menuStatus_t menuPACE(uiEvent_t *ev, bool isFirstRun)
 					soundSetMelody(MELODY_ERROR_BEEP); // already empty
 				}
 				updateScreen();
+				announce(false);
+				voicePromptsPlay();
 			}
 			else if (KEYCHECK_PRESS(ev->keys, KEY_DOWN))
 			{
 				selectedSlot = ((selectedSlot + 1) % PACE_SLOTS);
 				updateScreen();
+				announce(false);
+				voicePromptsPlay();
 			}
 			else if (KEYCHECK_PRESS(ev->keys, KEY_UP))
 			{
 				selectedSlot = ((selectedSlot + PACE_SLOTS - 1) % PACE_SLOTS);
 				updateScreen();
+				announce(false);
+				voicePromptsPlay();
 			}
 		}
 	}

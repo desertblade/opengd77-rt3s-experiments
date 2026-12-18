@@ -471,6 +471,178 @@ static void updateScreen(void)
 	displayRender();
 }
 
+// --- Voice prompts: UP / DOWN step through the lines of the screen, spelled where there is no recording
+typedef enum
+{
+	VOICE_LINE_MGRS = 0,
+	VOICE_LINE_UTM,
+	VOICE_LINE_DEGREES,
+	VOICE_LINE_LOCATOR,
+	VOICE_LINE_FIX,
+	VOICE_LINE_SUN,
+	VOICE_LINE_WAYPOINT,
+	VOICE_LINE_MAX
+} voiceLine_t;
+
+static uint8_t voiceLine = VOICE_LINE_MGRS;
+
+static void announceLine(posSource_t src, double lat, double lon)
+{
+	char buf[SCREEN_LINE_BUFFER_SIZE + 12];
+
+	switch (voiceLine)
+	{
+		case VOICE_LINE_MGRS:
+			voicePromptsAppendString("MGRS");
+			voicePromptsAppendPrompt(PROMPT_SILENCE);
+			voicePromptsAppendString(fieldNavToMgrs(lat, lon, buf, sizeof(buf)) ? buf : "UPS");
+			break;
+
+		case VOICE_LINE_UTM:
+			{
+				fieldUtm_t utm;
+
+				if (fieldNavToUtm(lat, lon, &utm))
+				{
+					snprintf(buf, sizeof(buf), "UTM %d%c %06uE %07uN", utm.zone, utm.band, (unsigned)utm.easting, (unsigned)utm.northing);
+				}
+				else
+				{
+					snprintf(buf, sizeof(buf), "UTM");
+				}
+				voicePromptsAppendString(buf);
+			}
+			break;
+
+		case VOICE_LINE_DEGREES:
+			{
+				uint32_t la = (uint32_t)((fabs(lat) * 100000.0) + 0.5);
+				uint32_t lo = (uint32_t)((fabs(lon) * 100000.0) + 0.5);
+
+				voicePromptsAppendLanguageString(currentLanguage->latitude_short);
+				snprintf(buf, sizeof(buf), "%u.%05u %c", (unsigned)(la / 100000U), (unsigned)(la % 100000U), ((lat >= 0.0) ? 'N' : 'S'));
+				voicePromptsAppendString(buf);
+				voicePromptsAppendPrompt(PROMPT_SILENCE);
+				voicePromptsAppendLanguageString(currentLanguage->longitude_short);
+				snprintf(buf, sizeof(buf), "%u.%05u %c", (unsigned)(lo / 100000U), (unsigned)(lo % 100000U), ((lon >= 0.0) ? 'E' : 'W'));
+				voicePromptsAppendString(buf);
+			}
+			break;
+
+		case VOICE_LINE_LOCATOR:
+			{
+				char loc[12] = { 0 };
+
+				coordsToMaidenhead((uint8_t *)loc, lat, lon);
+				loc[6] = 0;
+				voicePromptsAppendString("LOC");
+				voicePromptsAppendPrompt(PROMPT_SILENCE);
+				voicePromptsAppendString(loc);
+#if defined(HAS_GPS)
+				if ((src == SRC_GPS) && (gpsData.Status & GPS_STATUS_HAS_HEIGHT))
+				{
+					voicePromptsAppendPrompt(PROMPT_SILENCE);
+					voicePromptsAppendLanguageString(currentLanguage->altitude);
+					voicePromptsAppendInteger((int32_t)gpsData.HeightInM);
+					voicePromptsAppendString("M");
+				}
+#endif
+			}
+			break;
+
+		case VOICE_LINE_FIX:
+#if defined(HAS_GPS)
+			if (src == SRC_GPS)
+			{
+				voicePromptsAppendString("FIX");
+				voicePromptsAppendString((gpsData.Status & GPS_STATUS_3D_FIX) ? "3D" : "2D");
+				voicePromptsAppendPrompt(PROMPT_SILENCE);
+				voicePromptsAppendLanguageString(currentLanguage->satellite_short);
+				voicePromptsAppendInteger((int32_t)(gpsData.SatsInViewGP + gpsData.SatsInViewBD));
+				if (gpsData.Status & GPS_STATUS_HAS_HDOP)
+				{
+					snprintf(buf, sizeof(buf), "HDOP %u.%u", (unsigned)(gpsData.AccuracyInCm / 100U), (unsigned)((gpsData.AccuracyInCm % 100U) / 10U));
+					voicePromptsAppendPrompt(PROMPT_SILENCE);
+					voicePromptsAppendString(buf);
+				}
+			}
+			else
+#endif
+			{
+				voicePromptsAppendString("FIX");
+				voicePromptsAppendLanguageString(currentLanguage->none);
+				voicePromptsAppendLanguageString(currentLanguage->manual);
+			}
+			break;
+
+		case VOICE_LINE_SUN:
+			sunLine(lat, lon, buf, sizeof(buf));
+			voicePromptsAppendString(buf);
+			break;
+
+		default:
+			{
+				double wLat, wLon;
+
+				voicePromptsAppendString("WPT");
+#if defined(HAS_GPS)
+				if (gpsWaypointGet(&wLat, &wLon))
+				{
+					double brg = courseTo(lat, lon, wLat, wLon);
+
+					voicePromptsAppendDistanceKm(distanceBetweenTwoCoords(lat, lon, wLat, wLon, true));
+					voicePromptsAppendInteger((int32_t)((int)(brg + 0.5) % 360));
+					voicePromptsAppendPrompt(PROMPT_DEGREES);
+					voicePromptsAppendString(fieldNavCompass(brg));
+				}
+				else
+#else
+				UNUSED_PARAMETER(wLat);
+				UNUSED_PARAMETER(wLon);
+#endif
+				{
+					voicePromptsAppendLanguageString(currentLanguage->none);
+				}
+			}
+			break;
+	}
+}
+
+static void announce(bool header)
+{
+	double lat = 0.0, lon = 0.0;
+	posSource_t src = getPosition(&lat, &lon);
+
+	voicePromptsInit();
+	if (header)
+	{
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+		voicePromptsAppendLanguageString(currentLanguage->position);
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+		if (src != SRC_NONE)
+		{
+			if (src == SRC_GPS)
+			{
+				voicePromptsAppendLanguageString(currentLanguage->gps);
+			}
+			else
+			{
+				voicePromptsAppendLanguageString(currentLanguage->manual);
+			}
+			voicePromptsAppendPrompt(PROMPT_SILENCE);
+		}
+	}
+
+	if (src == SRC_NONE)
+	{
+		voicePromptsAppendString("NO POSITION");
+	}
+	else
+	{
+		announceLine(src, lat, lon);
+	}
+}
+
 menuStatus_t menuPosition(uiEvent_t *ev, bool isFirstRun)
 {
 	static uint32_t lastDraw = 0U;
@@ -479,12 +651,31 @@ menuStatus_t menuPosition(uiEvent_t *ev, bool isFirstRun)
 	{
 		menuDataGlobal.numItems = 0;
 		lastDraw = ticksGetMillis();
+		voiceLine = VOICE_LINE_MGRS;
 		updateScreen();
+		announce(true);
+		promptsPlayNotAfterTx();
 		return MENU_STATUS_SUCCESS;
 	}
 
 	if (ev->hasEvent)
 	{
+		if ((ev->events & BUTTON_EVENT) && BUTTONCHECK_SHORTUP(ev, BUTTON_SK1) && (BUTTONCHECK_DOWN(ev, BUTTON_SK2) == 0) && (ev->keys.key == 0) &&
+				(nonVolatileSettings.audioPromptMode >= AUDIO_PROMPT_MODE_VOICE_THRESHOLD))
+		{
+			// SK1: the current line again, with the current values (the position moves)
+			if (voicePromptsIsPlaying())
+			{
+				voicePromptsTerminate();
+			}
+			else
+			{
+				announce(false);
+				voicePromptsPlay();
+			}
+			return MENU_STATUS_SUCCESS;
+		}
+
 		if ((ev->events & FUNCTION_EVENT) && (ev->function == FUNC_REDRAW))
 		{
 			updateScreen();
@@ -500,21 +691,38 @@ menuStatus_t menuPosition(uiEvent_t *ev, bool isFirstRun)
 			{
 				saveQuickkeyMenuIndex(ev->keys.key, menuSystemGetCurrentMenuNumber(), 0, 0);
 			}
+			else if (KEYCHECK_PRESS(ev->keys, KEY_DOWN) || KEYCHECK_PRESS(ev->keys, KEY_UP))
+			{
+				if (KEYCHECK_PRESS(ev->keys, KEY_DOWN))
+				{
+					voiceLine = (((voiceLine + 1) < VOICE_LINE_MAX) ? (voiceLine + 1) : 0);
+				}
+				else
+				{
+					voiceLine = ((voiceLine > 0) ? (voiceLine - 1) : (VOICE_LINE_MAX - 1));
+				}
+				announce(false);
+				voicePromptsPlay();
+			}
 			else if (KEYCHECK_SHORTUP(ev->keys, KEY_STAR))
 			{
 				double lat, lon;
 
+				voicePromptsInit();
 				if (getPosition(&lat, &lon) != SRC_NONE)
 				{
 #if defined(HAS_GPS)
 					gpsWaypointSet(lat, lon);
 #endif
 					soundSetMelody(MELODY_ACK_BEEP);
+					voicePromptsAppendString("WPT SET");
 				}
 				else
 				{
 					soundSetMelody(MELODY_ERROR_BEEP);
+					voicePromptsAppendLanguageString(currentLanguage->error);
 				}
+				voicePromptsPlay();
 				updateScreen();
 			}
 		}

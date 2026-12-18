@@ -16,6 +16,7 @@
 #include "functions/sound.h"
 #include "interfaces/i2s.h"
 #include "functions/aprsRx.h"
+#include "functions/aprs.h"
 #include "functions/ticks.h"
 #include "functions/aprsText.h"
 #include "functions/fieldData.h"
@@ -92,6 +93,7 @@ static void aprsMonUpdate(uint32_t now);
 static void aprsMonDraw(void);
 static void aprsMonFooter(const char *text, const char *chip, themeItem_t chipColour);
 static bool aprsMonHandleEvent(uiEvent_t *ev);
+static void aprsMonBuildPrompt(bool header);
 
 static void aprsMonSetEnabled(bool enable)
 {
@@ -1253,6 +1255,17 @@ static void aprsMonEditHandleEvent(uiEvent_t *ev)
 	}
 
 	aprsMonDraw();
+	if (res != TEXT_EDIT_CHANGED) // typed chars are said by the editor
+	{
+		voicePromptsInit();
+		if (aprsMonEditStage != APRS_MON_EDIT_NONE) // not accepted, still editing
+		{
+			voicePromptsAppendLanguageString(currentLanguage->error);
+			voicePromptsAppendPrompt(PROMPT_SILENCE);
+		}
+		aprsMonBuildPrompt(true);
+		voicePromptsPlay();
+	}
 }
 
 static void aprsMonSetView(aprsMonView_t view)
@@ -1351,13 +1364,27 @@ static void aprsMonDraw(void)
 	displayThemeApply(THEME_ITEM_FG_RX_FREQ, THEME_ITEM_BG_HEADER_TEXT);
 	displayPrintCore(freqX, sy, line, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
 
-	snprintf(line, sizeof(line), "OK%u E%u", (unsigned)st.framesOk, (unsigned)st.crcErrors);
-	if ((x + (int16_t)(strlen(line) * 6)) > (freqX - 4))
+	aprsBeaconWait_t bcnWait = aprsBeaconingWaitReason();
+	if (bcnWait != APRS_BEACON_WAIT_NONE)
 	{
-		snprintf(line, sizeof(line), "%u/%u", (unsigned)st.framesOk, (unsigned)st.crcErrors); // big counts
+		// Fork: an automatic beacon is held, say why instead of the frame counts
+		snprintf(line, sizeof(line), "BCN %s", aprsBeaconingWaitText(bcnWait));
+		if ((x + (int16_t)((strlen(line) * 6) + 4)) > (freqX - 2))
+		{
+			snprintf(line, sizeof(line), "%s", aprsBeaconingWaitText(bcnWait));
+		}
+		aprsMonChip(x, sy, line, THEME_ITEM_FG_RSSI_BAR_S9P);
 	}
-	displayThemeApply(THEME_ITEM_FG_HEADER_TEXT, THEME_ITEM_BG_HEADER_TEXT);
-	displayPrintCore(x, sy, line, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+	else
+	{
+		snprintf(line, sizeof(line), "OK%u E%u", (unsigned)st.framesOk, (unsigned)st.crcErrors);
+		if ((x + (int16_t)(strlen(line) * 6)) > (freqX - 4))
+		{
+			snprintf(line, sizeof(line), "%u/%u", (unsigned)st.framesOk, (unsigned)st.crcErrors); // big counts
+		}
+		displayThemeApply(THEME_ITEM_FG_HEADER_TEXT, THEME_ITEM_BG_HEADER_TEXT);
+		displayPrintCore(x, sy, line, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+	}
 
 	displayThemeApply(THEME_ITEM_FG_DECORATION, THEME_ITEM_BG);
 	displayDrawFastHLine(0, (APRS_MON_LIST_Y - 2), DISPLAY_SIZE_X, true);
@@ -1435,8 +1462,221 @@ static void aprsMonDraw(void)
 }
 
 // Returns true when the event was consumed by the monitor
+// --- Voice prompts: what the screen shows, spelled where there is no recording ----------
+static void aprsMonSayMessage(const aprsRxMsgEntry_t *m)
+{
+	static const char *status[] = { "", "", "WAIT", "ACK", "REJ", "NO ACK", "NOT SENT" };
+
+	if (m->kind == APRS_MSG_IN_BULLETIN)
+	{
+		voicePromptsAppendString("BLN");
+	}
+	else
+	{
+		voicePromptsAppendPrompt((m->kind >= APRS_MSG_OUT_PENDING) ? PROMPT_TRANSMIT : PROMPT_RECEIVE);
+	}
+	voicePromptsAppendString(m->peer);
+	voicePromptsAppendPrompt(PROMPT_SILENCE);
+	if (m->kind < (sizeof(status) / sizeof(status[0])))
+	{
+		voicePromptsAppendString(status[m->kind]);
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+	}
+	voicePromptsAppendString(m->text);
+}
+
+static void aprsMonSayStation(const aprsRxStation_t *st, uint32_t now)
+{
+	double myLat, myLon;
+
+	voicePromptsAppendString(st->name);
+	voicePromptsAppendPrompt(PROMPT_SILENCE);
+	if (st->hasPos && aprsRxOwnPosition(&myLat, &myLon))
+	{
+		voicePromptsAppendDistanceKm(aprsRxDistanceKm(myLat, myLon, st->lat, st->lon));
+		voicePromptsAppendInteger((int32_t)((unsigned)(aprsRxBearingDeg(myLat, myLon, st->lat, st->lon) + 0.5) % 360U));
+		voicePromptsAppendPrompt(PROMPT_DEGREES);
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+	}
+	if (st->speedKmh >= 0)
+	{
+		voicePromptsAppendInteger(st->speedKmh);
+		voicePromptsAppendPrompt(PROMPT_KMPH);
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+	}
+	voicePromptsAppendAge((now - st->lastMs) / 1000U);
+}
+
+// Appends the prompt of the current state; 'header': with the view name (entry, view change)
+static void aprsMonBuildPrompt(bool header)
+{
+	static const char *views[] = { "FRAMES", "STATIONS", "RADAR", "MESSAGES" };
+	uint32_t now = ticksGetMillis();
+
+	if (aprsMonEditStage != APRS_MON_EDIT_NONE)
+	{
+		if (aprsMonEditStage == APRS_MON_EDIT_TO)
+		{
+			voicePromptsAppendString("TO");
+			voicePromptsAppendPrompt(PROMPT_SILENCE);
+			voicePromptsAppendString(aprsMonReplyTo);
+		}
+		else
+		{
+			voicePromptsAppendString("TEXT");
+			voicePromptsAppendPrompt(PROMPT_SILENCE);
+			voicePromptsAppendString(aprsMonText); // a canned reply opened with RIGHT, as in DMR SMS
+		}
+		return;
+	}
+
+	if (aprsMonReplyActive)
+	{
+		if (header)
+		{
+			voicePromptsAppendString("TO");
+			voicePromptsAppendPrompt(PROMPT_SILENCE);
+			voicePromptsAppendString(aprsMonReplyTo);
+			voicePromptsAppendPrompt(PROMPT_SILENCE);
+		}
+		if (aprsMonReplyIndex == 0)
+		{
+			voicePromptsAppendString("TYPE MESSAGE");
+		}
+		else
+		{
+			char text[APRS_TEXT_MSG_MAX + 1];
+
+			fieldAprsReplyGet((int)(aprsMonReplyIndex - 1), text);
+			voicePromptsAppendString(text);
+		}
+		return;
+	}
+
+#if defined(APRS_MON_READ_VIEW)
+	if (aprsMonReadView && (aprsMonView == APRS_MON_VIEW_MESSAGES))
+	{
+		const aprsRxMsgEntry_t *m = aprsRxMessageGet(aprsMonMsgSelected);
+
+		if (m)
+		{
+			aprsMonSayMessage(m);
+			voicePromptsAppendPrompt(PROMPT_SILENCE);
+			voicePromptsAppendAge((now - m->timeMs) / 1000U);
+		}
+		return;
+	}
+#endif
+
+	if (aprsMonRawView)
+	{
+		uint32_t textLen = aprsRxFormatTnc2(&aprsMonRawFrame, aprsMonText, sizeof(aprsMonText));
+		uint32_t offset = (aprsMonRawScroll * APRS_MON_CHARS);
+
+		if (header)
+		{
+			voicePromptsAppendString("RAW");
+			voicePromptsAppendPrompt(PROMPT_SILENCE);
+		}
+		if (offset < textLen)
+		{
+			voicePromptsAppendString(&aprsMonText[offset]); // from the top line on, as long as it fits
+		}
+		else
+		{
+			voicePromptsAppendString("HEX");
+		}
+		return;
+	}
+
+	if (header)
+	{
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+		voicePromptsAppendLanguageString(currentLanguage->APRS);
+		voicePromptsAppendString(views[aprsMonView]);
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+	}
+
+	switch (aprsMonView)
+	{
+		case APRS_MON_VIEW_FRAMES:
+		{
+			const aprsRxFrame_t *f = aprsRxHistoryGet(aprsMonSelected);
+			aprsRxParsed_t p;
+
+			if (f == NULL)
+			{
+				voicePromptsAppendLanguageString(currentLanguage->list_empty);
+			}
+			else if (aprsRxParse(f, &p))
+			{
+				char text[APRS_MON_CHARS * 2 + 1];
+				uint32_t n = 0;
+
+				for (uint16_t i = 0; (i < p.infoLen) && (n < (sizeof(text) - 1)); i++)
+				{
+					char c = (char)p.info[i];
+					text[n++] = (((c >= 0x20) && (c <= 0x7E)) ? c : ' ');
+				}
+				text[n] = 0;
+
+				voicePromptsAppendString(p.src);
+				voicePromptsAppendPrompt(PROMPT_SILENCE);
+				voicePromptsAppendAge((now - f->timeMs) / 1000U);
+				voicePromptsAppendPrompt(PROMPT_SILENCE);
+				voicePromptsAppendString(text);
+			}
+			else
+			{
+				voicePromptsAppendLanguageString(currentLanguage->error);
+			}
+		}
+		break;
+
+		case APRS_MON_VIEW_STATIONS:
+		case APRS_MON_VIEW_RADAR:
+		{
+			const aprsRxStation_t *st = aprsRxStationGet(aprsMonStationIndex());
+
+			if (st == NULL)
+			{
+				voicePromptsAppendLanguageString(currentLanguage->list_empty);
+			}
+			else
+			{
+				aprsMonSayStation(st, now);
+			}
+		}
+		break;
+
+		default:
+		{
+			const aprsRxMsgEntry_t *m = aprsRxMessageGet(aprsMonMsgSelected);
+
+			if (m == NULL)
+			{
+				voicePromptsAppendLanguageString(currentLanguage->list_empty);
+			}
+			else
+			{
+				aprsMonSayMessage(m);
+			}
+		}
+		break;
+	}
+}
+
+static void aprsMonAnnounce(bool header)
+{
+	voicePromptsInit();
+	aprsMonBuildPrompt(header);
+	voicePromptsPlay();
+}
+
 static bool aprsMonHandleEvent(uiEvent_t *ev)
 {
+	bool header = false; // the view / dialog changed: say its name
+
 	if ((ev->events & KEY_EVENT) == 0)
 	{
 		return false;
@@ -1494,12 +1734,14 @@ static bool aprsMonHandleEvent(uiEvent_t *ev)
 		else if (KEYCHECK_SHORTUP(ev->keys, KEY_RED))
 		{
 			aprsMonReplyActive = false;
+			header = true;
 		}
 		else
 		{
 			return true; // modal
 		}
 		aprsMonDraw();
+		aprsMonAnnounce(header);
 		return true;
 	}
 
@@ -1512,6 +1754,7 @@ static bool aprsMonHandleEvent(uiEvent_t *ev)
 		{
 			aprsMonReadView = false;
 			aprsMonDraw();
+			aprsMonAnnounce(true);
 			return true;
 		}
 		if (KEYCHECK_PRESS(ev->keys, KEY_UP) || KEYCHECK_PRESS(ev->keys, KEY_DOWN))
@@ -1533,6 +1776,7 @@ static bool aprsMonHandleEvent(uiEvent_t *ev)
 				aprsMsgRemember(m);
 			}
 			aprsMonDraw();
+			aprsMonAnnounce(false);
 			return true;
 		}
 		if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN) && (m != NULL) && (m->kind == APRS_MSG_IN_BULLETIN))
@@ -1548,6 +1792,7 @@ static bool aprsMonHandleEvent(uiEvent_t *ev)
 		aprsMonReadView = true;
 		aprsMsgRemember(m);
 		aprsMonDraw();
+		aprsMonAnnounce(false);
 		return true;
 	}
 #endif
@@ -1581,6 +1826,7 @@ static bool aprsMonHandleEvent(uiEvent_t *ev)
 		aprsMonReplyActive = true;
 		aprsMonReplyIndex = 0;
 		aprsMonDraw();
+		aprsMonAnnounce(true);
 		return true;
 	}
 
@@ -1592,6 +1838,7 @@ static bool aprsMonHandleEvent(uiEvent_t *ev)
 		aprsMonReplyIndex = 0;
 		aprsMonEditStart(APRS_MON_EDIT_TO, NULL);
 		aprsMonDraw();
+		aprsMonAnnounce(true);
 		return true;
 	}
 
@@ -1625,6 +1872,9 @@ static bool aprsMonHandleEvent(uiEvent_t *ev)
 				soundSetMelody(MELODY_ERROR_BEEP);
 			}
 			uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 2000U, buf, false);
+			aprsMonDraw();
+			voicePromptsSayString(buf);
+			return true;
 		}
 		else
 		{
@@ -1635,9 +1885,11 @@ static bool aprsMonHandleEvent(uiEvent_t *ev)
 	else if (KEYCHECK_SHORTUP(ev->keys, KEY_HASH))
 	{
 		aprsMonSetView((aprsMonView + 1) % APRS_MON_VIEW_MAX);
+		header = true;
 	}
 	else if (KEYCHECK_SHORTUP(ev->keys, KEY_STAR))
 	{
+		header = true;
 		if (aprsMonRawView)
 		{
 			aprsMonRawView = false;
@@ -1661,6 +1913,9 @@ static bool aprsMonHandleEvent(uiEvent_t *ev)
 				snprintf(buf, sizeof(buf), "Waypoint: %s", st->name);
 				uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 1500U, buf, false);
 				soundSetMelody(MELODY_ACK_BEEP);
+				aprsMonDraw();
+				voicePromptsSayString(buf);
+				return true;
 			}
 		}
 #endif
@@ -1734,6 +1989,7 @@ static bool aprsMonHandleEvent(uiEvent_t *ev)
 	else if (KEYCHECK_SHORTUP(ev->keys, KEY_RED) && aprsMonRawView)
 	{
 		aprsMonRawView = false; // RED leaves the raw view first
+		header = true;
 	}
 	else
 	{
@@ -1741,6 +1997,7 @@ static bool aprsMonHandleEvent(uiEvent_t *ev)
 	}
 
 	aprsMonDraw();
+	aprsMonAnnounce(header);
 	return true;
 }
 
@@ -1759,11 +2016,19 @@ menuStatus_t menuAPRSRx(uiEvent_t *ev, bool isFirstRun)
 		menuSystemRegisterExitCallback(aprsMonExitCallback, NULL);
 		aprsMonSetEnabled(true);
 		aprsMonDraw();
+		voicePromptsInit();
+		aprsMonBuildPrompt(true);
+		promptsPlayNotAfterTx();
 		return MENU_STATUS_SUCCESS;
 	}
 
 	if (ev->hasEvent)
 	{
+		if ((ev->events & BUTTON_EVENT) && repeatVoicePromptOnSK1(ev))
+		{
+			return MENU_STATUS_SUCCESS;
+		}
+
 		if ((ev->events & FUNCTION_EVENT) && (ev->function == FUNC_REDRAW))
 		{
 			aprsMonDraw();

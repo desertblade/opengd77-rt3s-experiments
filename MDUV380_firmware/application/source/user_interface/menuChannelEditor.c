@@ -28,7 +28,6 @@ typedef enum
 static aprsSetupState_t setupState;
 static aprsSetupState_t errorReturnState;
 static const char *setupError;
-static uint16_t channelIndices[CODEPLUG_CHANNELS_MAX];
 static int channelListCount;
 static int deleteChannelIndex;
 static bool managerInitialized;
@@ -39,6 +38,7 @@ static void handleEvent(uiEvent_t *ev);
 static void drawKeyBar(const char *text);
 static void formatFrequency(uint32_t frequency, char *out, size_t size);
 static void buildChannelList(void);
+static int channelIndexAt(int position);
 static void editSelectedChannel(void);
 static void confirmDeleteSelectedChannel(void);
 static void deleteSelectedChannel(void);
@@ -144,14 +144,19 @@ static void updateScreen(bool isFirstRun)
 				CodeplugChannel_t channel;
 				char name[17];
 				char line[SCREEN_LINE_BUFFER_SIZE];
-				codeplugChannelGetDataForIndex(channelIndices[item], &channel);
+				int channelIndex = channelIndexAt(item);
+				if (channelIndex < 0)
+				{
+					continue;
+				}
+				codeplugChannelGetDataForIndex(channelIndex, &channel);
 				codeplugUtilConvertBufToString(channel.name, name, sizeof(channel.name));
 				if (name[0] == 0)
 				{
-					snprintf(name, sizeof(name), "Channel %u", (unsigned)channelIndices[item]);
+					snprintf(name, sizeof(name), "Channel %u", (unsigned)channelIndex);
 				}
 				snprintf(line, sizeof(line), "%04u %-10.10s %u.%03u",
-						(unsigned)channelIndices[item], name,
+						(unsigned)channelIndex, name,
 						(unsigned)(channel.rxFreq / 100000U),
 						(unsigned)((channel.rxFreq % 100000U) / 100U));
 				menuDisplayEntry(i, item, line, 0, THEME_ITEM_FG_MENU_ITEM, THEME_ITEM_FG_OPTIONS_VALUE, THEME_ITEM_BG);
@@ -424,9 +429,26 @@ static void buildChannelList(void)
 	{
 		if (codeplugAllChannelsIndexIsInUse(index))
 		{
-			channelIndices[channelListCount++] = (uint16_t)index;
+			channelListCount++;
 		}
 	}
+}
+
+static int channelIndexAt(int position)
+{
+	if ((position < 0) || (position >= channelListCount))
+	{
+		return -1;
+	}
+
+	for (int index = CODEPLUG_CHANNELS_MIN; index <= CODEPLUG_CHANNELS_MAX; index++)
+	{
+		if (codeplugAllChannelsIndexIsInUse(index) && (position-- == 0))
+		{
+			return index;
+		}
+	}
+	return -1;
 }
 
 static void editSelectedChannel(void)
@@ -440,7 +462,11 @@ static void editSelectedChannel(void)
 		return;
 	}
 
-	int channelIndex = channelIndices[menuDataGlobal.currentItemIndex];
+	int channelIndex = channelIndexAt(menuDataGlobal.currentItemIndex);
+	if (channelIndex < 0)
+	{
+		return;
+	}
 	// The virtual All Channels zone contains every codeplug channel. Select
 	// the requested entry there before using the standard Channel Details menu.
 	settingsSet(nonVolatileSettings.currentZone, (int16_t)(codeplugZonesGetCount() - 1));
@@ -463,7 +489,11 @@ static void confirmDeleteSelectedChannel(void)
 		return;
 	}
 
-	deleteChannelIndex = channelIndices[menuDataGlobal.currentItemIndex];
+	deleteChannelIndex = channelIndexAt(menuDataGlobal.currentItemIndex);
+	if (deleteChannelIndex < 0)
+	{
+		return;
+	}
 	setupError = NULL;
 	setupState = APRS_SETUP_DELETE_CONFIRM;
 	menuDataGlobal.numItems = 0;
@@ -505,7 +535,7 @@ static void deleteSelectedChannel(void)
 	if (deletedActiveChannel && (channelListCount > 0))
 	{
 		settingsSet(nonVolatileSettings.currentZone, (int16_t)(codeplugZonesGetCount() - 1));
-		codeplugSetLastUsedChannelInZone(-1, (int16_t)channelIndices[0]);
+		codeplugSetLastUsedChannelInZone(-1, (int16_t)channelIndexAt(0));
 		settingsSaveIfNeeded(true);
 		// The channel-mode root can reuse its in-memory channel on first-run.
 		// Invalidate it so the next-channel selection is loaded from the codeplug.
