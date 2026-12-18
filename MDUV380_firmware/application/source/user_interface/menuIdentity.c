@@ -86,7 +86,7 @@ menuStatus_t menuIdentityEditor(uiEvent_t *ev, bool isFirstRun)
 
 static void updateScreen(bool isFirstRun)
 {
-	const char *labels[] = { "Radio name", "DMR ID", "Save changes" };
+	const char *labels[] = { "Callsign", "DMR ID", "Save changes" };
 	char values[3][SCREEN_LINE_BUFFER_SIZE];
 	char line[SCREEN_LINE_BUFFER_SIZE];
 
@@ -151,7 +151,7 @@ static void handleEvent(uiEvent_t *ev)
 		textEditResult_t result = uiTextEditHandleEvent(ev);
 		if (result == TEXT_EDIT_CHANGED)
 		{
-			uiTextEditDraw("Radio name", "APRS uses first 6");
+			uiTextEditDraw("Callsign", "APRS uses first 6");
 		}
 		else if (result == TEXT_EDIT_DONE)
 		{
@@ -249,7 +249,7 @@ static void startCallsignEdit(void)
 	memcpy(callsignEdit, callsign, sizeof(callsignEdit));
 	editMode = IDENTITY_EDIT_CALLSIGN;
 	uiTextEditStartRadioName(callsignEdit, IDENTITY_CALLSIGN_MAX);
-	uiTextEditDraw("Radio name", "APRS uses first 6");
+	uiTextEditDraw("Callsign", "APRS uses first 6");
 }
 
 static void startDmrIdEdit(void)

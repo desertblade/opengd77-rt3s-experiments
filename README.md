@@ -630,7 +630,7 @@ the zone, and **GREEN** toggles membership. Changes are written to the codeplug
 immediately. The virtual **All Channels** zone is maintained automatically
 and cannot be edited.
 
-**Identity** edits the radio name and DMR ID. The name accepts up to 8
+**Identity** edits the callsign and DMR ID. The callsign accepts up to 8
 characters, including suffixes such as `SP7TQ/P`. APRS uses the first 6.
 DMR IDs must be between 1 and 16777215. Confirm the ID change, then select
 **Save changes** to write both edited fields together. The manual DMR ID
