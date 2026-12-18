@@ -107,10 +107,27 @@ jobs:
   language-packs:
     name: Validate and package language packs
     runs-on: ubuntu-latest
+    outputs:
+      table_version: ${{ steps.table_version.outputs.value }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+
+      - name: Read language table version
+        id: table_version
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import re
+          from pathlib import Path
+
+          header = Path("MDUV380_firmware/application/include/user_interface/languages/uiLanguage.h").read_text()
+          match = re.search(r"^#define LANGUAGE_TAG_VERSION\s+\{([^}]+)\}", header, re.MULTILINE)
+          if not match:
+              raise SystemExit("Language table version not found")
+          version = bytes(int(value.strip(), 16) for value in match.group(1).split(","))
+          print(f"value=0x{int.from_bytes(version, 'big'):02X}")
+          PY
 
       - name: Validate all language tables
         run: make -C MDUV380_firmware/application/include/user_interface/languages/src check
@@ -181,9 +198,10 @@ jobs:
             ### Language packs
 
             Install the `.gla` files from `OpenGD77_Languages.zip` with this
-            firmware. This release uses language table version `0x0A`; packs
-            from older table versions are rejected and the radio selects
-            English. After installing a matching pack, select it again under
+            firmware. This release uses language table version
+            `${{ needs.language-packs.outputs.table_version }}`. Packs from other
+            table versions are rejected and the radio selects English.
+            After installing a matching pack, select it again under
             **Options → Language**.
 
             Verify downloads against `SHA256SUMS`.
