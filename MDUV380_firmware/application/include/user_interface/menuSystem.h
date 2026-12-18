@@ -563,6 +563,7 @@ menuStatus_t menuDisplayOptions(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuSoundOptions(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuCredits(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuChannelDetails(uiEvent_t *event, bool isFirstRun);
+bool menuChannelDetailsPrepareNewChannel(uint8_t mode);
 menuStatus_t menuHotspotMode(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuLockScreen(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuContactList(uiEvent_t *event, bool isFirstRun);

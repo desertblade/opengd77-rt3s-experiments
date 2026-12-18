@@ -608,17 +608,16 @@ unread messages.
 
 **Main menu → Radio Setup** contains **Identity**, **Channel Setup**, and
 **Quickkeys**. **Channel Setup** has **Add Channel**, **Edit Channel**, and
-**Delete Channel**. Add opens the new-channel form using the current VFO
-frequencies; choose FM or DMR in the **Mode** row before creating. The **Offset**
-row keeps TX fixed and derives RX using simplex or either direction of the
-standard VHF (600 kHz), 220 MHz (1.6 MHz), or UHF (5 MHz) offset, selected from
-the TX band (`TX +` means TX is higher than RX). Verify the offset direction
-against the local band plan. The knob adjusts the selected frequency, offset,
-or mode. Edit offers the active
-channel/VFO or **List Channels**, which
-lists every codeplug channel. Choosing a channel from that list switches to
-**All Channels**, selects it, and opens Channel Details. Hold **SK2 + GREEN**
-there to save edits to the codeplug.
+**Delete Channel**. Add opens Channel Details with a draft based on the current
+VFO, so adding and editing use the same layout and controls. Choose FM or DMR
+in the **Mode** row. The knob adjusts RX/TX frequency and mode; LEFT/RIGHT on a
+frequency row selects a shift from TX while keeping TX fixed. Verify shift
+direction against the local band plan. Press **GREEN** to create the new
+channel. In Channel Details, **GREEN** applies changes and exits; hold
+**SK2 + GREEN** to write edits to an existing channel in the codeplug. Edit
+offers the active channel/VFO or **List Channels**,
+which lists every codeplug channel. Choosing one from the list switches to
+**All Channels**, selects it, and opens Channel Details.
 Delete lists the codeplug channels and asks for a second confirmation showing
 the selected channel's name, number, and RX frequency. Deletion removes the
 channel from its zones, PACE slots, and related skeds; the last remaining

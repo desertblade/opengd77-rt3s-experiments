@@ -46,10 +46,16 @@ static void handleEvent(uiEvent_t *ev);
 static void cssDecrementFromEvent(uiEvent_t *ev, uint16_t *tone, uint8_t *index, CodeplugCSSTypes_t *type);
 static void cssIncrementFromEvent(uiEvent_t *ev, uint16_t *tone, uint8_t *index, CodeplugCSSTypes_t *type);
 static bool saveChanges(uiEvent_t *ev);
+static const char *saveNewChannelDraft(void);
+static bool calculateShiftedRxFrequency(uint32_t txFrequency, uint32_t *rxFrequency);
+static bool stepChannelDetailsFrequency(int direction);
+static void stepChannelDetailsMode(int direction);
 static void resetChannelData(void);
 static void applyShiftOffset(bool increase);
 static void exitCallback(void *data);
 static void readAprsConfig(void);
+static bool channelDetailsIsVFO(void);
+static void drawKeyBar(const char *text);
 
 
 static uint8_t RxCSSIndex = 0;
@@ -72,6 +78,7 @@ static CodeplugAPRSConfig_t aprsConfig;
 static bool hasAprsConfig = false;
 static char aprsConfigName[9U] = { 0 };
 static bool rootMenuIsVFO = false;
+static bool newChannelDraftActive = false;
 
 static menuStatus_t menuChannelDetailsExitCode = MENU_STATUS_SUCCESS;
 
@@ -116,6 +123,73 @@ enum
 	NUM_CH_DETAILS_ITEMS
 };// The last item in the list is used so that we automatically get a total number of items in the list
 
+bool menuChannelDetailsPrepareNewChannel(uint8_t mode)
+{
+	CodeplugChannel_t draft = settingsVFOChannel[nonVolatileSettings.currentVFONumber];
+	char defaultName[9];
+
+	newChannelDraftActive = false;
+	if ((draft.rxFreq == 0U) || (trxGetBandFromFrequency(draft.rxFreq) == FREQUENCY_OUT_OF_BAND))
+	{
+		return false;
+	}
+	if ((draft.txFreq == 0U) || (trxGetBandFromFrequency(draft.txFreq) == FREQUENCY_OUT_OF_BAND))
+	{
+		draft.txFreq = draft.rxFreq;
+	}
+
+	mode = ((mode == RADIO_MODE_DIGITAL) ? RADIO_MODE_DIGITAL : RADIO_MODE_ANALOG);
+	draft.chMode = mode;
+	draft.aprsConfigIndex = 0U;
+	draft.NOT_IN_CODEPLUG_flag = 0U;
+	draft.NOT_IN_CODEPLUG_CALCULATED_DISTANCE_X10 = -1;
+	if (mode == RADIO_MODE_DIGITAL)
+	{
+		draft.rxTone = 0U;
+		draft.txTone = 0U;
+	}
+
+	snprintf(defaultName, sizeof(defaultName), "%s", (mode == RADIO_MODE_ANALOG) ? "New FM" : "New DMR");
+	codeplugUtilConvertStringToBuf(defaultName, draft.name, sizeof(draft.name));
+	tmpChannel = draft;
+	newChannelDraftActive = true;
+	return true;
+}
+
+static bool channelDetailsIsVFO(void)
+{
+	return ((newChannelDraftActive == false) &&
+			(uiDataGlobal.currentSelectedChannelNumber == CH_DETAILS_VFO_CHANNEL));
+}
+
+static const char *saveNewChannelDraft(void)
+{
+	CodeplugChannel_t channel = tmpChannel;
+
+	if (currentZone.NOT_IN_CODEPLUGDATA_indexNumber == 0xDEADBEEF)
+	{
+		uiChannelInitializeCurrentZone();
+	}
+
+	if (settingsIsOptionBitSet(BIT_CHANNELS_ARE_READ_ONLY))
+	{
+		return "Channels are read-only";
+	}
+	if ((!CODEPLUG_ZONE_IS_ALLCHANNELS(currentZone)) &&
+			(currentZone.NOT_IN_CODEPLUGDATA_numChannelsInZone >= codeplugChannelsPerZone))
+	{
+		return "Current zone is full";
+	}
+
+	codeplugUtilConvertStringToBuf(channelName, channel.name, sizeof(channel.name));
+	if (codeplugChannelCreateInCurrentZone(&channel) == false)
+	{
+		return "Could not create channel";
+	}
+
+	return NULL;
+}
+
 menuStatus_t menuChannelDetails(uiEvent_t *ev, bool isFirstRun)
 {
 	if (isFirstRun)
@@ -123,17 +197,21 @@ menuStatus_t menuChannelDetails(uiEvent_t *ev, bool isFirstRun)
 		menuDataGlobal.menuOptionsSetQuickkey = 0;
 		menuDataGlobal.menuOptionsTimeout = 0;
 		menuDataGlobal.numItems = NUM_CH_DETAILS_ITEMS;
+		if (newChannelDraftActive)
+		{
+			menuDataGlobal.currentItemIndex = CH_DETAILS_NAME;
+		}
 		uiDataGlobal.FreqEnter.index = 0;
 		nameInError = false;
 		shiftOffsetIndex = 0;
-		rootMenuIsVFO = (menuSystemGetRootMenuNumber() == UI_VFO_MODE);
+		rootMenuIsVFO = ((newChannelDraftActive == false) &&
+				(menuSystemGetRootMenuNumber() == UI_VFO_MODE));
 
-		if (memcmp(tmpChannel.name, CHANNEL_UNSET, 5) == 0) // Check if the channel was already loaded (TX Screen was triggered within this menu)
+		if ((newChannelDraftActive == false) && (memcmp(tmpChannel.name, CHANNEL_UNSET, 5) == 0)) // Check if the channel was already loaded (TX Screen was triggered within this menu)
 		{
 			memcpy(&tmpChannel, currentChannelData, CHANNEL_DATA_STRUCT_SIZE);
-
-			readAprsConfig();
 		}
+		readAprsConfig();
 
 		freqEnterReset();
 
@@ -146,7 +224,7 @@ menuStatus_t menuChannelDetails(uiEvent_t *ev, bool isFirstRun)
 		codeplugUtilConvertBufToString(tmpChannel.name, channelName, 16);
 		namePos = strlen(channelName);
 
-		if ((uiDataGlobal.currentSelectedChannelNumber == CH_DETAILS_VFO_CHANNEL) && (namePos == 0)) // In VFO, and VFO has no name in the codeplug
+		if (channelDetailsIsVFO() && (namePos == 0)) // In VFO, and VFO has no name in the codeplug
 		{
 			snprintf(channelName, SCREEN_LINE_BUFFER_SIZE, "VFO %s", (nonVolatileSettings.currentVFONumber == 0 ? "A" : "B"));
 			namePos = 5;
@@ -181,7 +259,7 @@ menuStatus_t menuChannelDetails(uiEvent_t *ev, bool isFirstRun)
 
 static void updateCursor(bool moved)
 {
-	if (uiDataGlobal.currentSelectedChannelNumber != CH_DETAILS_VFO_CHANNEL)
+	if (channelDetailsIsVFO() == false)
 	{
 		displayThemeApply(THEME_ITEM_BG, THEME_ITEM_BG_MENU_ITEM_SELECTED);
 
@@ -335,7 +413,8 @@ static void updateScreen(bool isFirstRun, bool allowedToSpeakUpdate)
 	{
 		keypadAlphaEnable = (menuDataGlobal.currentItemIndex == CH_DETAILS_NAME);
 
-		for (int i = MENU_START_ITERATION_VALUE; i <= MENU_END_ITERATION_VALUE; i++)
+		// Reserve the bottom menu row for the key bar.
+		for (int i = MENU_START_ITERATION_VALUE; i < MENU_END_ITERATION_VALUE; i++)
 		{
 			if ((settingOption == false) || (i == 0))
 			{
@@ -598,7 +677,7 @@ static void updateScreen(bool isFirstRun, bool allowedToSpeakUpdate)
 						break;
 					case CH_DETAILS_POWER:
 						leftSide = currentLanguage->channel_power;
-						if (uiDataGlobal.currentSelectedChannelNumber == CH_DETAILS_VFO_CHANNEL)
+						if (channelDetailsIsVFO())
 						{
 							// Fork: the VFO always uses the master power, show it (LEFT / RIGHT change it)
 							snprintf(rightSideVar, SCREEN_LINE_BUFFER_SIZE, "%s %s%s", currentLanguage->from_master,
@@ -752,7 +831,7 @@ static void updateScreen(bool isFirstRun, bool allowedToSpeakUpdate)
 						voicePromptsAppendLanguageString(rightSideConst);
 					}
 					else if ((mNum == CH_DETAILS_POWER) &&
-							((tmpChannel.libreDMR_Power != 0) && (uiDataGlobal.currentSelectedChannelNumber != CH_DETAILS_VFO_CHANNEL)))
+							((tmpChannel.libreDMR_Power != 0) && (channelDetailsIsVFO() == false)))
 					{
 						char buf2[SCREEN_LINE_BUFFER_SIZE];
 						char *p;
@@ -840,22 +919,121 @@ static void updateScreen(bool isFirstRun, bool allowedToSpeakUpdate)
 		}
 	}
 
+	if (newChannelDraftActive)
+	{
+		drawKeyBar("GREEN CREATE  RED CANCEL");
+	}
+	else if (channelDetailsIsVFO())
+	{
+		drawKeyBar("GREEN APPLY  RED BACK");
+	}
+	else
+	{
+		drawKeyBar("GREEN APPLY  SK2+GRN SAVE");
+	}
+
 	displayRender();
 }
 
-static void updateFrequency(int frequency)
+static void drawKeyBar(const char *text)
+{
+	int16_t y = (DISPLAY_SIZE_Y - FONT_SIZE_1_HEIGHT - 1);
+
+	displayThemeApply(THEME_ITEM_BG_HEADER_TEXT, THEME_ITEM_BG);
+	displayFillRect(0, y, DISPLAY_SIZE_X, (FONT_SIZE_1_HEIGHT + 1), false);
+	displayThemeApply(THEME_ITEM_FG_HEADER_TEXT, THEME_ITEM_BG_HEADER_TEXT);
+	displayPrintCore(2, (y + 1), text, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+	displayThemeResetToDefault();
+}
+
+static bool updateFrequency(int frequency)
 {
 	switch (menuDataGlobal.currentItemIndex)
 	{
 		case CH_DETAILS_RXFREQ:
 			tmpChannel.rxFreq = frequency;
+			shiftOffsetIndex = 0;
 			break;
 		case CH_DETAILS_TXFREQ:
+		{
+			uint32_t oldTxFrequency = tmpChannel.txFreq;
+			uint32_t oldRxFrequency = tmpChannel.rxFreq;
 			tmpChannel.txFreq = frequency;
+			if ((shiftOffsetIndex != 0) &&
+					(calculateShiftedRxFrequency(tmpChannel.txFreq, &tmpChannel.rxFreq) == false))
+			{
+				tmpChannel.txFreq = oldTxFrequency;
+				tmpChannel.rxFreq = oldRxFrequency;
+				soundSetMelody(MELODY_ERROR_BEEP);
+				freqEnterReset();
+				return false;
+			}
 			break;
+		}
 	}
 
 	freqEnterReset();
+	return true;
+}
+
+static bool calculateShiftedRxFrequency(uint32_t txFrequency, uint32_t *rxFrequency)
+{
+	int8_t offset = (int8_t)(shiftOffsets[abs(shiftOffsetIndex)] * ((shiftOffsetIndex < 0) ? -1 : 1));
+	int64_t adjusted = ((int64_t)txFrequency - ((int64_t)offset * 10000));
+
+	if ((adjusted < 0) || (adjusted > UINT32_MAX) ||
+			(trxGetBandFromFrequency((uint32_t)adjusted) == FREQUENCY_OUT_OF_BAND))
+	{
+		return false;
+	}
+
+	*rxFrequency = (uint32_t)adjusted;
+	return true;
+}
+
+static bool stepChannelDetailsFrequency(int direction)
+{
+	uint32_t *frequency = ((menuDataGlobal.currentItemIndex == CH_DETAILS_RXFREQ) ?
+			&tmpChannel.rxFreq : &tmpChannel.txFreq);
+	uint32_t step = (uint32_t)VFO_FREQ_STEP_TABLE[VFO_FREQ_STEP_INDEX(tmpChannel.VFOflag5)];
+	int64_t adjusted = ((int64_t)*frequency + ((int64_t)step * direction));
+
+	if ((adjusted < 0) || (adjusted > UINT32_MAX) ||
+			(trxGetBandFromFrequency((uint32_t)adjusted) == FREQUENCY_OUT_OF_BAND))
+	{
+		return false;
+	}
+
+	uint32_t oldRxFrequency = tmpChannel.rxFreq;
+	uint32_t oldTxFrequency = tmpChannel.txFreq;
+	*frequency = (uint32_t)adjusted;
+
+	if (menuDataGlobal.currentItemIndex == CH_DETAILS_RXFREQ)
+	{
+		shiftOffsetIndex = 0;
+	}
+	else if ((shiftOffsetIndex != 0) &&
+			(calculateShiftedRxFrequency(tmpChannel.txFreq, &tmpChannel.rxFreq) == false))
+	{
+		tmpChannel.rxFreq = oldRxFrequency;
+		tmpChannel.txFreq = oldTxFrequency;
+		return false;
+	}
+
+	return true;
+}
+
+static void stepChannelDetailsMode(int direction)
+{
+	if ((direction > 0) && (tmpChannel.chMode == RADIO_MODE_ANALOG))
+	{
+		tmpChannel.chMode = RADIO_MODE_DIGITAL;
+		codeplugChannelSetFlag(&tmpChannel, CHANNEL_FLAG_BW_25K, 0U);
+	}
+	else if ((direction < 0) && (tmpChannel.chMode == RADIO_MODE_DIGITAL))
+	{
+		tmpChannel.chMode = RADIO_MODE_ANALOG;
+	}
 }
 
 static void handleEvent(uiEvent_t *ev)
@@ -1074,6 +1252,36 @@ static void handleEvent(uiEvent_t *ev)
 	// Not entering a frequency numeric digit
 	bool allowedToSpeakUpdate = true;
 
+	if ((menuDataGlobal.menuOptionsSetQuickkey == 0) && (menuDataGlobal.menuOptionsTimeout == 0) &&
+			(KEYCHECK_SHORTUP(ev->keys, KEY_ROTARY_INCREMENT) || KEYCHECK_SHORTUP(ev->keys, KEY_ROTARY_DECREMENT)))
+	{
+		int direction = (KEYCHECK_SHORTUP(ev->keys, KEY_ROTARY_INCREMENT) ? 1 : -1);
+		if ((menuDataGlobal.currentItemIndex == CH_DETAILS_RXFREQ) ||
+				(menuDataGlobal.currentItemIndex == CH_DETAILS_TXFREQ))
+		{
+			if (stepChannelDetailsFrequency(direction) == false)
+			{
+				soundSetMelody(MELODY_ERROR_BEEP);
+			}
+		}
+		else if (menuDataGlobal.currentItemIndex == CH_DETAILS_MODE)
+		{
+			stepChannelDetailsMode(direction);
+		}
+		else if (direction > 0)
+		{
+			menuSystemMenuIncrement(&menuDataGlobal.currentItemIndex, NUM_CH_DETAILS_ITEMS);
+		}
+		else
+		{
+			menuSystemMenuDecrement(&menuDataGlobal.currentItemIndex, NUM_CH_DETAILS_ITEMS);
+		}
+
+		updateScreen(false, true);
+		menuChannelDetailsExitCode |= MENU_STATUS_LIST_TYPE;
+		return;
+	}
+
 	if ((ev->events & KEY_EVENT) && (menuDataGlobal.menuOptionsSetQuickkey == 0) && (menuDataGlobal.menuOptionsTimeout == 0))
 	{
 		if (KEYCHECK_PRESS(ev->keys, KEY_DOWN))
@@ -1123,6 +1331,24 @@ static void handleEvent(uiEvent_t *ev)
 			}
 			else
 			{
+				if (newChannelDraftActive)
+				{
+					const char *error = saveNewChannelDraft();
+					if (error == NULL)
+					{
+						soundSetMelody(MELODY_ACK_BEEP);
+						uiChannelModeColdStart();
+						menuSystemPopAllAndDisplaySpecificRootMenu(UI_CHANNEL_MODE, true);
+					}
+					else
+					{
+						soundSetMelody(MELODY_ERROR_BEEP);
+						uiNotificationShowKind(UI_ALERT_ERROR, NOTIFICATION_TYPE_MESSAGE,
+								NOTIFICATION_ID_MESSAGE, 2500U, error, true);
+					}
+					return;
+				}
+
 				bool playVP = saveChanges(ev);
 
 				menuSystemPopAllAndDisplayRootMenu();
@@ -1175,7 +1401,7 @@ static void handleEvent(uiEvent_t *ev)
 			switch(menuDataGlobal.currentItemIndex)
 			{
 				case CH_DETAILS_NAME:
-					if (uiDataGlobal.currentSelectedChannelNumber != CH_DETAILS_VFO_CHANNEL)
+					if (channelDetailsIsVFO() == false)
 					{
 						moveCursorRightInString(channelName, &namePos, 16, BUTTONCHECK_DOWN(ev, BUTTON_SK2));
 						updateCursor(true);
@@ -1202,7 +1428,10 @@ static void handleEvent(uiEvent_t *ev)
 						if (tmpChannel.txColor < 15)
 						{
 							tmpChannel.txColor++;
-							trxSetDMRColourCode(tmpChannel.txColor);
+							if (newChannelDraftActive == false)
+							{
+								trxSetDMRColourCode(tmpChannel.txColor);
+							}
 						}
 					}
 					break;
@@ -1219,7 +1448,10 @@ static void handleEvent(uiEvent_t *ev)
 						bool voicePromptWasPlaying = voicePromptsIsPlaying();
 
 						cssIncrementFromEvent(ev, &tmpChannel.rxTone, &RxCSSIndex, &RxCSSType);
-						trxSetRxCSS(RADIO_DEVICE_PRIMARY, tmpChannel.rxTone);
+						if (newChannelDraftActive == false)
+						{
+							trxSetRxCSS(RADIO_DEVICE_PRIMARY, tmpChannel.rxTone);
+						}
 						announceCSSCode(tmpChannel.rxTone, RxCSSType,
 								(((voicePromptWasPlaying == false) && (nonVolatileSettings.audioPromptMode > AUDIO_PROMPT_MODE_VOICE_LEVEL_2)) ? DIRECTION_RECEIVE : DIRECTION_NONE),
 								(voicePromptWasPlaying == false), AUDIO_PROMPT_MODE_VOICE_LEVEL_1);
@@ -1320,7 +1552,7 @@ static void handleEvent(uiEvent_t *ev)
 					}
 					break;
 				case CH_DETAILS_POWER:
-					if (uiDataGlobal.currentSelectedChannelNumber == CH_DETAILS_VFO_CHANNEL)
+					if (channelDetailsIsVFO())
 					{
 						// Fork: VFO, change the master power at once (as SK2 + UP on the VFO screen)
 						if (nonVolatileSettings.txPowerLevel < (MAX_POWER_SETTING_NUM - 1))
@@ -1416,7 +1648,7 @@ static void handleEvent(uiEvent_t *ev)
 			switch(menuDataGlobal.currentItemIndex)
 			{
 				case CH_DETAILS_NAME:
-					if (uiDataGlobal.currentSelectedChannelNumber != CH_DETAILS_VFO_CHANNEL)
+					if (channelDetailsIsVFO() == false)
 					{
 						moveCursorLeftInString(channelName, &namePos, BUTTONCHECK_DOWN(ev, BUTTON_SK2));
 						updateCursor(true);
@@ -1444,7 +1676,10 @@ static void handleEvent(uiEvent_t *ev)
 						if (tmpChannel.txColor > 0)
 						{
 							tmpChannel.txColor--;
-							trxSetDMRColourCode(tmpChannel.txColor);
+							if (newChannelDraftActive == false)
+							{
+								trxSetDMRColourCode(tmpChannel.txColor);
+							}
 						}
 					}
 					break;
@@ -1461,7 +1696,10 @@ static void handleEvent(uiEvent_t *ev)
 						bool voicePromptWasPlaying = voicePromptsIsPlaying();
 
 						cssDecrementFromEvent(ev, &tmpChannel.rxTone, &RxCSSIndex, &RxCSSType);
-						trxSetRxCSS(RADIO_DEVICE_PRIMARY, tmpChannel.rxTone);
+						if (newChannelDraftActive == false)
+						{
+							trxSetRxCSS(RADIO_DEVICE_PRIMARY, tmpChannel.rxTone);
+						}
 						announceCSSCode(tmpChannel.rxTone, RxCSSType,
 								(((voicePromptWasPlaying == false) && (nonVolatileSettings.audioPromptMode > AUDIO_PROMPT_MODE_VOICE_LEVEL_2)) ? DIRECTION_RECEIVE : DIRECTION_NONE),
 								(voicePromptWasPlaying == false), AUDIO_PROMPT_MODE_VOICE_LEVEL_1);
@@ -1580,7 +1818,7 @@ static void handleEvent(uiEvent_t *ev)
 					}
 					break;
 				case CH_DETAILS_POWER:
-					if (uiDataGlobal.currentSelectedChannelNumber == CH_DETAILS_VFO_CHANNEL)
+					if (channelDetailsIsVFO())
 					{
 						// Fork: VFO, change the master power at once (as SK2 + DOWN on the VFO screen)
 						if (nonVolatileSettings.txPowerLevel > 0)
@@ -1645,7 +1883,7 @@ static void handleEvent(uiEvent_t *ev)
 
 			updateScreen(false, allowedToSpeakUpdate);
 		}
-		else if (!BUTTONCHECK_DOWN(ev, BUTTON_SK2) && (menuDataGlobal.currentItemIndex == CH_DETAILS_NAME) && (uiDataGlobal.currentSelectedChannelNumber != CH_DETAILS_VFO_CHANNEL))
+		else if (!BUTTONCHECK_DOWN(ev, BUTTON_SK2) && (menuDataGlobal.currentItemIndex == CH_DETAILS_NAME) && (channelDetailsIsVFO() == false))
 		{
 			// vk3kyy - Commented this out, as BUTTON_SK2 is now changed in the enclosing if, as this was needed so that QuicKeys worked (see also next comment below)
 			//if (!BUTTONCHECK_DOWN(ev, BUTTON_SK2))
@@ -1809,6 +2047,12 @@ static void cssDecrementFromEvent(uiEvent_t *ev, uint16_t *tone, uint8_t *index,
 
 static bool saveChanges(uiEvent_t *ev)
 {
+	if (newChannelDraftActive)
+	{
+		codeplugUtilConvertStringToBuf(channelName, (char *)&tmpChannel.name, 16);
+		return false;
+	}
+
 	bool ret = false;
 	bool roamingSortZone = (((nonVolatileSettings.roaming != ROAMING_OFF) &&
 			(rootMenuIsVFO == false) &&
@@ -1821,7 +2065,7 @@ static bool saveChanges(uiEvent_t *ev)
 							(tmpChannel.locationLon1 != currentChannelData->locationLon1) ||
 							(tmpChannel.locationLon2 != currentChannelData->locationLon2)));
 
-	if (uiDataGlobal.currentSelectedChannelNumber != CH_DETAILS_VFO_CHANNEL)
+	if (channelDetailsIsVFO() == false)
 	{
 		codeplugUtilConvertStringToBuf(channelName, (char *)&tmpChannel.name, 16);
 	}
@@ -1831,7 +2075,7 @@ static bool saveChanges(uiEvent_t *ev)
 	// uiDataGlobal.currentSelectedChannelNumber is -1 when in VFO mode
 	// But the VFO is stored in the nonVolatile settings, and not saved back to the codeplug
 	// Also don't store this back to the codeplug unless the Function key (Blue / SK2 ) is pressed at the same time.
-	if (!(ev->events & FUNCTION_EVENT) && ((uiDataGlobal.currentSelectedChannelNumber != CH_DETAILS_VFO_CHANNEL) && BUTTONCHECK_DOWN(ev, BUTTON_SK2)))
+	if (!(ev->events & FUNCTION_EVENT) && (channelDetailsIsVFO() == false) && BUTTONCHECK_DOWN(ev, BUTTON_SK2))
 	{
 		if (settingsIsOptionBitSet(BIT_CHANNELS_ARE_READ_ONLY))
 		{
@@ -1854,7 +2098,7 @@ static bool saveChanges(uiEvent_t *ev)
 		}
 	}
 
-	if ((uiDataGlobal.currentSelectedChannelNumber == CH_DETAILS_VFO_CHANNEL) || (currentChannelData->libreDMR_Power == 0))
+	if (channelDetailsIsVFO() || (currentChannelData->libreDMR_Power == 0))
 	{
 		trxSetPowerFromLevel(nonVolatileSettings.txPowerLevel);
 	}
@@ -1901,15 +2145,16 @@ static void applyShiftOffset(bool increase)
 
 		shiftOffsetIndex += (increase ? 1 : -1);
 
-		int8_t shitOffsetValue = (shiftOffsets[abs(shiftOffsetIndex)] * ((shiftOffsetIndex < 0) ? -1 : 1));
-		uint32_t txFreq = (tmpChannel.rxFreq + (shitOffsetValue * 10000));
+		int8_t shiftOffsetValue = (shiftOffsets[abs(shiftOffsetIndex)] * ((shiftOffsetIndex < 0) ? -1 : 1));
+		int64_t rxFrequency = ((int64_t)tmpChannel.txFreq - ((int64_t)shiftOffsetValue * 10000));
 
 		// Check Frequency validity
-		if (trxGetBandFromFrequency(txFreq) != FREQUENCY_OUT_OF_BAND)
+		if ((rxFrequency >= 0) && (rxFrequency <= UINT32_MAX) &&
+				(trxGetBandFromFrequency((uint32_t)rxFrequency) != FREQUENCY_OUT_OF_BAND))
 		{
 			char buf[SCREEN_LINE_BUFFER_SIZE];
 
-			tmpChannel.txFreq = txFreq;
+			tmpChannel.rxFreq = (uint32_t)rxFrequency;
 
 			snprintf(buf, SCREEN_LINE_BUFFER_SIZE, "%s%d.%d MHz", ((shiftOffsetIndex < 0) ? "-" : ""),
 					(shiftOffsets[abs(shiftOffsetIndex)] / 10),	(shiftOffsets[abs(shiftOffsetIndex)] - ((shiftOffsets[abs(shiftOffsetIndex)] / 10) * 10)));
@@ -1928,4 +2173,5 @@ static void exitCallback(void *data)
 {
 	freqEnterReset();
 	resetChannelData();
+	newChannelDraftActive = false;
 }

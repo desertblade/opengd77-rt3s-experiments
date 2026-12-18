@@ -449,6 +449,64 @@ void codeplugAllChannelsIndexSetUsed(int index)
 	}
 }
 
+bool codeplugChannelCreateInCurrentZone(const CodeplugChannel_t *channelBuf)
+{
+	int channelIndex = 0;
+
+	if (settingsIsOptionBitSet(BIT_CHANNELS_ARE_READ_ONLY) || (channelBuf == NULL) ||
+			(currentZone.NOT_IN_CODEPLUGDATA_indexNumber == 0xDEADBEEF) ||
+			((CODEPLUG_ZONE_IS_ALLCHANNELS(currentZone) == false) &&
+					(currentZone.NOT_IN_CODEPLUGDATA_numChannelsInZone >= codeplugChannelsPerZone)))
+	{
+		return false;
+	}
+
+	for (int index = CODEPLUG_CHANNELS_MIN; index <= CODEPLUG_CHANNELS_MAX; index++)
+	{
+		if (codeplugAllChannelsIndexIsInUse(index) == false)
+		{
+			channelIndex = index;
+			break;
+		}
+	}
+	if (channelIndex == 0)
+	{
+		return false;
+	}
+
+	CodeplugChannel_t channel = *channelBuf;
+	channel.NOT_IN_CODEPLUG_flag = 0U;
+	channel.NOT_IN_CODEPLUG_CALCULATED_DISTANCE_X10 = -1;
+	if (codeplugChannelSaveDataForIndex(channelIndex, &channel) == false)
+	{
+		return false;
+	}
+
+	codeplugAllChannelsIndexSetUsed(channelIndex);
+	if (CODEPLUG_ZONE_IS_ALLCHANNELS(currentZone))
+	{
+		settingsSet(nonVolatileSettings.currentZone, (int16_t)(codeplugZonesGetCount() - 1));
+		codeplugSetLastUsedChannelInZone(-1, (int16_t)channelIndex);
+		currentZone.NOT_IN_CODEPLUGDATA_numChannelsInZone++;
+		currentZone.NOT_IN_CODEPLUGDATA_highestIndex = SAFE_MAX(currentZone.NOT_IN_CODEPLUGDATA_highestIndex, channelIndex);
+	}
+	else if (codeplugZoneAddChannelToZoneAndSave(channelIndex, &currentZone))
+	{
+		codeplugSetLastUsedChannelInZone(currentZone.NOT_IN_CODEPLUGDATA_indexNumber,
+				(int16_t)(currentZone.NOT_IN_CODEPLUGDATA_numChannelsInZone - 1));
+	}
+	else
+	{
+		// The channel remains available in the virtual All Channels zone.
+		settingsSet(nonVolatileSettings.currentZone, (int16_t)(codeplugZonesGetCount() - 1));
+		codeplugSetLastUsedChannelInZone(-1, (int16_t)channelIndex);
+	}
+
+	codeplugSaveLastUsedChannelInZone();
+	settingsSaveIfNeeded(true);
+	return true;
+}
+
 static bool codeplugAllChannelsIndexSetUnused(int index)
 {
 	if ((index < CODEPLUG_CHANNELS_MIN) || (index > CODEPLUG_CHANNELS_MAX) ||
