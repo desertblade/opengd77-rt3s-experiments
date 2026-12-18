@@ -3,7 +3,8 @@
  *
  * Open it on an FM channel / VFO, or step through the presets with UP / DOWN
  * (the channel / VFO, ISS 145.800, 437.800, ISS 437.550; RX only, the channel itself is not
- * changed). Opened from a satellite (satellite screen, '9') it keeps the
+ * changed). 1-9 starts typing an own frequency (MHz.kHz, 6 digits, GREEN takes it, LEFT
+ * deletes, RED drops it); it joins the UP / DOWN presets until power off. Opened from a satellite (satellite screen, '9') it keeps the
  * Doppler retune of that satellite running.
  * The RX audio goes to the SSTV decoder (functions/sstvRx.c), the mode comes
  * from the VIS header and the picture (160 x 120) is drawn line by line under
@@ -62,6 +63,28 @@ static const struct
 	{ 43755000U, "ISS" },  // ISS SSTV on 70 cm (issue #46; '4' on the satellite screen with the Doppler retune)
 };
 #define SSTV_NUM_PRESETS  (sizeof(SSTV_PRESETS) / sizeof(SSTV_PRESETS[0]))
+#define SSTV_CUSTOM       SSTV_NUM_PRESETS // the typed frequency, after the fixed presets
+#define SSTV_ENTRY_DIGITS 6U               // MMM.kkk
+
+static uint32_t customFreq = 0U;           // typed frequency (10 Hz units), 0: none yet
+static bool entering = false;              // typing a frequency
+static char entry[SSTV_ENTRY_DIGITS + 1U];
+static uint8_t entryLen = 0U;
+
+static uint32_t presetFreq(uint8_t p)
+{
+	return ((p < SSTV_NUM_PRESETS) ? SSTV_PRESETS[p].freq : customFreq);
+}
+
+static const char *presetName(uint8_t p)
+{
+	return ((p < SSTV_NUM_PRESETS) ? SSTV_PRESETS[p].name : "SET");
+}
+
+static uint8_t presetCount(void)
+{
+	return (uint8_t)(SSTV_NUM_PRESETS + ((customFreq != 0U) ? 1U : 0U));
+}
 
 // IRQ context: the decoder writes the pixels straight into the screen buffer
 static void sstvPixel(uint16_t x, uint16_t row, uint8_t r, uint8_t g, uint8_t b)
@@ -111,13 +134,24 @@ static void freqText(char *buf, size_t size)
 	uint32_t mhz = (f / 100000U);
 	uint32_t frac = (f % 100000U);
 
-	if (doppler)
+	if (entering)
+	{
+		char d[SSTV_ENTRY_DIGITS + 1U];
+
+		for (uint8_t i = 0U; i < SSTV_ENTRY_DIGITS; i++)
+		{
+			d[i] = ((i < entryLen) ? entry[i] : '_');
+		}
+		d[SSTV_ENTRY_DIGITS] = 0;
+		snprintf(buf, size, "%.3s.%.3s MHz", d, &d[3]);
+	}
+	else if (doppler)
 	{
 		snprintf(buf, size, "%u.%04u %.8s DOP", (unsigned)mhz, (unsigned)(frac / 10U), menuSatelliteActiveName());
 	}
 	else
 	{
-		const char *name = SSTV_PRESETS[preset].name;
+		const char *name = presetName(preset);
 
 		snprintf(buf, size, "%u.%03u MHz%s%s", (unsigned)mhz, (unsigned)(frac / 100U), ((name != NULL) ? " " : ""), ((name != NULL) ? name : ""));
 	}
@@ -155,7 +189,7 @@ static void applyPreset(uint8_t newPreset)
 			presetChannel = menuSatelliteBorrowChannelData();
 			memcpy(presetChannel, currentChannelData, sizeof(CodeplugChannel_t));
 		}
-		presetChannel->rxFreq = SSTV_PRESETS[newPreset].freq;
+		presetChannel->rxFreq = presetFreq(newPreset);
 		presetChannel->txFreq = 0U; // RX only: a downlink is never transmitted on
 		presetChannel->chMode = RADIO_MODE_ANALOG;
 		presetChannel->rxTone = CODEPLUG_CSS_TONE_NONE;
@@ -168,6 +202,15 @@ static void applyPreset(uint8_t newPreset)
 		trxPostponeReadRSSIAndNoise(100);
 	}
 	preset = newPreset;
+}
+
+static const char *keyBarText(void)
+{
+	if (entering)
+	{
+		return "GREEN OK LEFT DEL RED BACK";
+	}
+	return (doppler ? "DOPPLER  0 CLEAR  RED EXIT" : "UP/DN 1-9 QRG 0 CLR RED EX");
 }
 
 #if defined(HAS_EMCOM_UI)
@@ -216,13 +259,13 @@ static void drawIdle(const sstvRxStatus_t *st, const aprsRxStatus_t *rx)
 	displayThemeApply(THEME_ITEM_FG_DECORATION, THEME_ITEM_BG_HEADER_TEXT);
 	displayPrintCore((DISPLAY_SIZE_X - 3 - (int16_t)(strlen(line) * 6)), (sy + 2), line, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
 
-	if (trxGetMode() != RADIO_MODE_ANALOG)
+	if ((trxGetMode() != RADIO_MODE_ANALOG) && (entering == false))
 	{
 		displayThemeApply(THEME_ITEM_FG_RSSI_BAR_S9P, THEME_ITEM_BG);
 		displayPrintCentered(44, "FM only", FONT_SIZE_3);
 		displayThemeApply(THEME_ITEM_FG_DEFAULT, THEME_ITEM_BG);
 		displayPrintCentered(66, "Switch to an FM channel", FONT_SIZE_1);
-		displayPrintCentered(76, "or UP/DOWN: FM preset", FONT_SIZE_1);
+		displayPrintCentered(76, "or UP/DN, 1-9: FM QRG", FONT_SIZE_1);
 	}
 	else
 	{
@@ -243,7 +286,7 @@ static void drawIdle(const sstvRxStatus_t *st, const aprsRxStatus_t *rx)
 	displayThemeApply(THEME_ITEM_BG_HEADER_TEXT, THEME_ITEM_BG);
 	displayFillRect(0, (DISPLAY_SIZE_Y - 11), DISPLAY_SIZE_X, 11, false);
 	displayThemeApply(THEME_ITEM_FG_HEADER_TEXT, THEME_ITEM_BG_HEADER_TEXT);
-	displayPrintCore(3, (DISPLAY_SIZE_Y - 9), (doppler ? "DOPPLER  0 CLEAR  RED EXIT" : "UP/DN QRG 0 CLEAR RED EXIT"), FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+	displayPrintCore(3, (DISPLAY_SIZE_Y - 9), keyBarText(), FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
 	displayThemeResetToDefault();
 }
 
@@ -338,13 +381,13 @@ static void drawIdleEmcom(const sstvRxStatus_t *st, const aprsRxStatus_t *rx)
 	snprintf(line, sizeof(line), "%ddBm", trxGetRSSIdBm(RADIO_DEVICE_PRIMARY));
 	emcomUiText((DISPLAY_SIZE_X - 3), (EMCOM_UI_STRIP_Y + 2), line, FONT_SIZE_1, THEME_ITEM_FG_DECORATION, true);
 
-	if (trxGetMode() != RADIO_MODE_ANALOG)
+	if ((trxGetMode() != RADIO_MODE_ANALOG) && (entering == false))
 	{
 		displayThemeApply(THEME_ITEM_FG_RSSI_BAR_S9P, THEME_ITEM_BG);
 		displayPrintCentered((y + 14), "FM only", FONT_SIZE_3);
 		displayThemeResetToDefault();
 		emcomUiText(4, (y + 38), "Switch to an FM channel", FONT_SIZE_1, THEME_ITEM_FG_DEFAULT, false);
-		emcomUiText(4, (y + 48), "or UP/DOWN: FM preset", FONT_SIZE_1, THEME_ITEM_FG_DEFAULT, false);
+		emcomUiText(4, (y + 48), "or UP/DN, 1-9: FM QRG", FONT_SIZE_1, THEME_ITEM_FG_DEFAULT, false);
 	}
 	else
 	{
@@ -367,7 +410,7 @@ static void drawIdleEmcom(const sstvRxStatus_t *st, const aprsRxStatus_t *rx)
 		displayThemeResetToDefault();
 	}
 
-	emcomUiKeyBar(doppler ? "DOPPLER  0 CLEAR  RED EXIT" : "UP/DN QRG 0 CLEAR RED EXIT");
+	emcomUiKeyBar(keyBarText());
 }
 
 // EMCOM style, picture shown: the one line bar above it only (state, mode, frequency or DOPPLER,
@@ -457,6 +500,48 @@ static void drawPictureBarEmcom(const sstvRxStatus_t *st, const aprsRxStatus_t *
 }
 #endif
 
+// --- Voice prompts, spelled where there is no recording. Not while a picture comes in: a
+// prompt pauses the decoder (the audio path). SK1 says the current state.
+static void announce(bool header)
+{
+	char line[40];
+	sstvRxStatus_t st;
+	aprsRxStatus_t rx;
+	themeItem_t colour;
+
+	sstvRxGetStatus(&st);
+	aprsRxGetStatus(&rx);
+
+	voicePromptsInit();
+	if (header)
+	{
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+		voicePromptsAppendLanguageString(currentLanguage->sstv);
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+	}
+
+	if (hasPicture)
+	{
+		voicePromptsAppendString(st.modeName);
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+		if (st.state == SSTV_RX_RECEIVING)
+		{
+			snprintf(line, sizeof(line), "%u/%u", (unsigned)(st.row + 1), (unsigned)SSTV_RX_ROWS);
+			voicePromptsAppendString(line);
+		}
+		else
+		{
+			voicePromptsAppendString(savedPicture ? "DONE SAVED" : "DONE");
+		}
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+	}
+
+	voicePromptsAppendString(rxStateText(&rx, &colour));
+	voicePromptsAppendPrompt(PROMPT_SILENCE);
+	freqText(line, sizeof(line));
+	voicePromptsAppendString(line);
+}
+
 static void updateScreen(void)
 {
 	sstvRxStatus_t st;
@@ -464,6 +549,8 @@ static void updateScreen(void)
 
 	sstvRxGetStatus(&st);
 	aprsRxGetStatus(&rx);
+
+	bool finished = ((st.state == SSTV_RX_DONE) && (lastState == SSTV_RX_RECEIVING));
 
 	// a new picture starts: the whole screen goes to the picture
 	if ((st.state == SSTV_RX_RECEIVING) && (lastState != SSTV_RX_RECEIVING))
@@ -499,7 +586,7 @@ static void updateScreen(void)
 	}
 	lastState = st.state;
 
-	if (hasPicture)
+	if (hasPicture && (entering == false))
 	{
 		drawPictureBar(&st, &rx);
 	}
@@ -508,6 +595,12 @@ static void updateScreen(void)
 		drawIdle(&st, &rx);
 	}
 	displayRender();
+
+	if (finished && (voicePromptsIsPlaying() == false)) // the picture is in: "<mode> DONE"
+	{
+		announce(false);
+		voicePromptsPlay();
+	}
 }
 
 static void exitCallback(void *data)
@@ -525,6 +618,7 @@ static void exitCallback(void *data)
 	presetChannel = NULL;
 	preset = 0U;
 	doppler = false;
+	entering = false;
 }
 
 static void sstvScreenStart(uint32_t now)
@@ -533,6 +627,7 @@ static void sstvScreenStart(uint32_t now)
 	savedPicture = false;
 	lastState = SSTV_RX_IDLE;
 	lastDraw = 0;
+	entering = false;
 	if ((presetChannel == NULL) || (currentChannelData != presetChannel))
 	{
 		preset = 0U; // else back from a screen pushed on top (PTT message ...): still on the preset
@@ -549,23 +644,118 @@ static void sstvScreenStart(uint32_t now)
 	updateScreen();
 }
 
+static void tunePreset(uint8_t p)
+{
+	applyPreset(p);
+	sstvRxRestart(); // a picture half received on the old frequency is of no use
+	hasPicture = false;
+	savedPicture = false;
+	lastState = SSTV_RX_IDLE;
+	updateScreen();
+}
+
+// Typing a frequency: digits, LEFT deletes, GREEN takes it (missing digits are zeros), RED drops it
+static void entryKey(uiEvent_t *ev)
+{
+	if (KEYCHECK_SHORTUP(ev->keys, KEY_RED))
+	{
+		entering = false;
+	}
+	else if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN))
+	{
+		uint32_t mhz = 0U;
+		uint32_t khz = 0U;
+
+		for (uint8_t i = 0U; i < SSTV_ENTRY_DIGITS; i++)
+		{
+			uint32_t d = ((i < entryLen) ? (uint32_t)(entry[i] - '0') : 0U);
+
+			if (i < 3U)
+			{
+				mhz = ((mhz * 10U) + d);
+			}
+			else
+			{
+				khz = ((khz * 10U) + d);
+			}
+		}
+
+		uint32_t f = ((mhz * 100000U) + (khz * 100U)); // 10 Hz units
+
+		if (trxGetBandFromFrequency(f) == FREQUENCY_OUT_OF_BAND)
+		{
+			soundSetMelody(MELODY_ERROR_BEEP);
+			return; // keep the digits for a fix
+		}
+		entering = false;
+		customFreq = f;
+		soundSetMelody(MELODY_ACK_BEEP);
+		tunePreset(SSTV_CUSTOM);
+		announce(false);
+		voicePromptsPlay();
+		return;
+	}
+	else if (KEYCHECK_PRESS(ev->keys, KEY_LEFT))
+	{
+		if (entryLen > 0U)
+		{
+			entryLen--;
+		}
+		if (entryLen == 0U)
+		{
+			entering = false;
+		}
+	}
+	else if (KEYCHECK_SHORTUP_NUMBER(ev->keys) && (entryLen < SSTV_ENTRY_DIGITS))
+	{
+		entry[entryLen++] = (char)ev->keys.key;
+	}
+	else
+	{
+		return;
+	}
+	updateScreen();
+}
+
 menuStatus_t menuSSTV(uiEvent_t *ev, bool isFirstRun)
 {
 	if (isFirstRun)
 	{
 		menuDataGlobal.numItems = 0;
 		sstvScreenStart(ev->time);
+		announce(true);
+		promptsPlayNotAfterTx();
 		return MENU_STATUS_SUCCESS;
 	}
 
 	if (ev->hasEvent)
 	{
+		if ((ev->events & BUTTON_EVENT) && BUTTONCHECK_SHORTUP(ev, BUTTON_SK1) && (BUTTONCHECK_DOWN(ev, BUTTON_SK2) == 0) &&
+				(ev->keys.key == 0) && (nonVolatileSettings.audioPromptMode >= AUDIO_PROMPT_MODE_VOICE_THRESHOLD))
+		{
+			if (voicePromptsIsPlaying())
+			{
+				voicePromptsTerminate();
+			}
+			else
+			{
+				announce(false);
+				voicePromptsPlay();
+			}
+			return MENU_STATUS_SUCCESS;
+		}
+
 		if ((ev->events & FUNCTION_EVENT) && (ev->function == FUNC_REDRAW))
 		{
 			updateScreen();
 		}
 		else if (ev->events & KEY_EVENT)
 		{
+			if (entering)
+			{
+				entryKey(ev);
+				return MENU_STATUS_SUCCESS;
+			}
 			if (KEYCHECK_SHORTUP(ev->keys, KEY_RED) || KEYCHECK_SHORTUP(ev->keys, KEY_GREEN))
 			{
 				menuSystemPopPreviousMenu(); // exitCallback() stops the decoder and restores the channel
@@ -573,19 +763,24 @@ menuStatus_t menuSSTV(uiEvent_t *ev, bool isFirstRun)
 			}
 			else if ((doppler == false) && (KEYCHECK_PRESS(ev->keys, KEY_UP) || KEYCHECK_PRESS(ev->keys, KEY_DOWN)))
 			{
-				uint8_t p = (KEYCHECK_PRESS(ev->keys, KEY_UP) ? ((preset + 1U) % SSTV_NUM_PRESETS) :
-						((preset + SSTV_NUM_PRESETS - 1U) % SSTV_NUM_PRESETS));
+				uint8_t n = presetCount();
+				uint8_t p = (KEYCHECK_PRESS(ev->keys, KEY_UP) ? ((preset + 1U) % n) : ((preset + n - 1U) % n));
 
-				applyPreset(p);
-				sstvRxRestart(); // a picture half received on the old frequency is of no use
-				hasPicture = false;
-				savedPicture = false;
-				lastState = SSTV_RX_IDLE;
-				updateScreen();
+				tunePreset(p);
+				announce(false);
+				voicePromptsPlay();
 			}
 			else if (KEYCHECK_SHORTUP_NUMBER(ev->keys) && BUTTONCHECK_DOWN(ev, BUTTON_SK2))
 			{
 				saveQuickkeyMenuIndex(ev->keys.key, menuSystemGetCurrentMenuNumber(), 0, 0);
+			}
+			else if ((doppler == false) && KEYCHECK_SHORTUP_NUMBER(ev->keys) && (ev->keys.key != KEY_0))
+			{
+				entering = true;
+				entry[0] = (char)ev->keys.key;
+				entryLen = 1U;
+				hasPicture = false; // a finished picture is already in the flash
+				updateScreen();
 			}
 			else if (KEYCHECK_SHORTUP(ev->keys, KEY_0))
 			{
@@ -594,6 +789,8 @@ menuStatus_t menuSSTV(uiEvent_t *ev, bool isFirstRun)
 				lastState = SSTV_RX_IDLE;
 				soundSetMelody(MELODY_ACK_BEEP);
 				updateScreen();
+				announce(false);
+				voicePromptsPlay();
 			}
 		}
 	}

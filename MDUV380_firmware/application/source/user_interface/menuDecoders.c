@@ -302,6 +302,76 @@ static void decUpdate(uint32_t now)
 	}
 }
 
+// --- Voice prompts, on entry, '#' and SK1 only: a prompt pauses the decoders (the audio
+// path), so new text is not said while it is received. Spelled where there is no recording.
+// Not on entry after a transmission: it would talk after every over, when the other station answers.
+#define DEC_VOICE_CHARS   60U // the end of the decoded text
+
+static void decAnnounce(bool header, bool onEntry)
+{
+	static const char *titles[] = { "DTMF", "CW", "STQC" };
+	uint32_t now = ticksGetMillis();
+
+	voicePromptsInit();
+	if (header)
+	{
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+		voicePromptsAppendString(titles[decView]);
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+	}
+
+	if (trxGetMode() != RADIO_MODE_ANALOG)
+	{
+		voicePromptsAppendString("FM ONLY");
+	}
+	else if (decView == DEC_VIEW_STQC)
+	{
+		if (aprsRxStqcCount() == 0)
+		{
+			voicePromptsAppendLanguageString(currentLanguage->list_empty);
+		}
+		else
+		{
+			const aprsRxStqcCall_t *call = aprsRxStqcGet(0);
+			char line[DEC_CHARS + 1];
+
+			aprsRxStqcFormat(call, line, sizeof(line));
+			voicePromptsAppendString(line);
+			voicePromptsAppendPrompt(PROMPT_SILENCE);
+			voicePromptsAppendAge((now - call->ms) / 1000U);
+		}
+	}
+	else
+	{
+		char text[APRS_RX_TONE_TEXT_LEN + 1];
+		uint32_t len = aprsRxToneText((decView == DEC_VIEW_CW), text, sizeof(text), NULL);
+
+		if (len == 0)
+		{
+			voicePromptsAppendLanguageString(currentLanguage->list_empty);
+		}
+		else
+		{
+			voicePromptsAppendString(&text[(len > DEC_VOICE_CHARS) ? (len - DEC_VOICE_CHARS) : 0]);
+		}
+		if ((decView == DEC_VIEW_CW) && cwRxGetWpm())
+		{
+			voicePromptsAppendPrompt(PROMPT_SILENCE);
+			voicePromptsAppendInteger((int32_t)cwRxGetWpm());
+			voicePromptsAppendString("WPM");
+		}
+	}
+
+	if (onEntry)
+	{
+		promptsPlayNotAfterTx();
+	}
+	else
+	{
+		voicePromptsPlay();
+	}
+}
+
 // Also called when the screen is left by a long RED or a jump to the main screen
 static void decExitCallback(void *data)
 {
@@ -318,11 +388,27 @@ menuStatus_t menuDecoders(uiEvent_t *ev, bool isFirstRun)
 		aprsRxSetMonitor(true);
 		decLastDraw = 0;
 		decDraw();
+		decAnnounce(true, true);
 		return MENU_STATUS_SUCCESS;
 	}
 
 	if (ev->hasEvent)
 	{
+		if ((ev->events & BUTTON_EVENT) && BUTTONCHECK_SHORTUP(ev, BUTTON_SK1) && (BUTTONCHECK_DOWN(ev, BUTTON_SK2) == 0) &&
+				(ev->keys.key == 0) && (nonVolatileSettings.audioPromptMode >= AUDIO_PROMPT_MODE_VOICE_THRESHOLD))
+		{
+			// SK1: the text decoded until now (not the old prompt)
+			if (voicePromptsIsPlaying())
+			{
+				voicePromptsTerminate();
+			}
+			else
+			{
+				decAnnounce(false, false);
+			}
+			return MENU_STATUS_SUCCESS;
+		}
+
 		if ((ev->events & FUNCTION_EVENT) && (ev->function == FUNC_REDRAW))
 		{
 			decDraw();
@@ -343,6 +429,7 @@ menuStatus_t menuDecoders(uiEvent_t *ev, bool isFirstRun)
 			{
 				decView = (decView + 1) % DEC_VIEW_MAX;
 				decLastDraw = 0;
+				decAnnounce(true, false);
 			}
 			else if (KEYCHECK_SHORTUP(ev->keys, KEY_0))
 			{
@@ -355,6 +442,7 @@ menuStatus_t menuDecoders(uiEvent_t *ev, bool isFirstRun)
 					aprsRxToneTextClear();
 				}
 				decLastDraw = 0;
+				decAnnounce(false, false);
 			}
 		}
 	}

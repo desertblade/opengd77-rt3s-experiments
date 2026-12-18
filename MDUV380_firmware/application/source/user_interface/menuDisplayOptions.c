@@ -110,6 +110,7 @@ enum
 	DISPLAY_DMR_LAST_TALKER_ON_SCREEN,
 #if defined(HAS_EMCOM_UI)
 	DISPLAY_EMCOM_STYLE, // Fork: main screen style
+	DISPLAY_EMCOM_PALETTE, // Apply the selected preset palette system-wide or allow saved themes
 #endif
 	NUM_DISPLAY_MENU_ITEMS
 };
@@ -326,6 +327,12 @@ static void updateScreen(bool isFirstRun)
 				case DISPLAY_EMCOM_STYLE:
 					leftSide = "Screen";
 					rightSideConst = emcomStyleName(emcomStyleGet());
+					break;
+
+				case DISPLAY_EMCOM_PALETTE:
+					leftSide = "Palette";
+					rightSideConst = (emcomStyleEnabled() ?
+							(settingsIsOptionBitSet(BIT_UI_EMCOM_BUILTIN_PALETTE) ? "Preset" : "Custom") : currentLanguage->n_a);
 					break;
 #endif
 
@@ -725,6 +732,14 @@ static void handleEvent(uiEvent_t *ev)
 						emcomApplyStyle();
 					}
 					break;
+
+				case DISPLAY_EMCOM_PALETTE:
+					if (emcomStyleEnabled())
+					{
+						settingsSetOptionBit(BIT_UI_EMCOM_BUILTIN_PALETTE, true);
+						emcomApplyStyle();
+					}
+					break;
 #endif
 
 #if ! defined(PLATFORM_MD9600)
@@ -947,6 +962,14 @@ static void handleEvent(uiEvent_t *ev)
 					if (emcomStyleGet() > EMCOM_STYLE_CLASSIC)
 					{
 						emcomStyleSet((emcomStyle_t)(emcomStyleGet() - 1));
+						emcomApplyStyle();
+					}
+					break;
+
+				case DISPLAY_EMCOM_PALETTE:
+					if (emcomStyleEnabled())
+					{
+						settingsSetOptionBit(BIT_UI_EMCOM_BUILTIN_PALETTE, false);
 						emcomApplyStyle();
 					}
 					break;
@@ -1186,6 +1209,7 @@ static void exitCallback(void *data)
 
 #if defined(HAS_EMCOM_UI)
 		emcomStyle_t styleBefore = emcomStyleGet();
+		bool builtinPaletteBefore = settingsIsOptionBitSet(BIT_UI_EMCOM_BUILTIN_PALETTE);
 #endif
 		// Restore settings bits, if changed.
 		bitfieldOptions_t settingsBits[] =
@@ -1203,6 +1227,7 @@ static void exitCallback(void *data)
 				BIT_UI_CLASSIC_STYLE,
 				BIT_UI_EMCOM_MONO,
 				BIT_UI_EMCOM_CONTRAST,
+				BIT_UI_EMCOM_BUILTIN_PALETTE,
 #endif
 #if defined(HAS_COLOURS)
 				BIT_UI_USES_DOUBLE_HEIGHT,
@@ -1219,9 +1244,9 @@ static void exitCallback(void *data)
 			}
 		}
 #if defined(HAS_EMCOM_UI)
-		if (emcomStyleGet() != styleBefore)
+		if ((emcomStyleGet() != styleBefore) || (settingsIsOptionBitSet(BIT_UI_EMCOM_BUILTIN_PALETTE) != builtinPaletteBefore))
 		{
-			emcomApplyStyle(); // the screen style changed back
+			emcomApplyStyle(); // the screen style or palette setting changed back
 		}
 #endif
 

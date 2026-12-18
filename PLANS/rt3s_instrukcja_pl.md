@@ -336,6 +336,20 @@ Kolory: zielony ≥ −100 dBm, żółty do −110, pomarańczowy do −118, cze
 ### Radio check
 Każda odebrana relacja jest mierzona (czas, średni i szczytowy poziom) i oceniana w skali czytelność / siła, np. „5 BY 9” — gotowe do odczytania korespondentowi. Pod spodem poprzednie raporty, `0` czyści.
 
+## Komunikaty głosowe: Opcje → Opcje dźwięku → Bip audio: Głos / Głos 2 / Głos 3
+
+Ekrany forka mówią tak jak ekrany OpenGD77, więc radia można używać bez patrzenia na wyświetlacz:
+* Po wejściu na ekran radio mówi jego nazwę i zaznaczoną pozycję, `UP` / `DOWN` czyta nową pozycję, a po klawiszu mówi wynik (zapisano, wyczyszczono, błąd...).
+* `SK1` powtarza ostatni komunikat; `SK1` w trakcie mówienia go przerywa.
+* Dotyczy to ekranów Dziennik, APRS RX, DMR SMS, Pozycja, Radio check, PACE, Net control, Sked, Waypointy, Zasięg, Dekodery, SSTV, wpisywania współrzędnych waypointu na stronie GPS oraz powiadomień forka (wiadomości APRS i SMS, ACK, alarmy sked, SOS...).
+
+Wszystko, czego nie ma w paczce głosowej, radio literuje: znaki, nazwy, treść wiadomości, słowa typu `NO GPS FIX` i nazwy menu, których nie nagrano. Polskie litery są czytane jako litery podstawowe (`ł` → L, `ó` → O). Interpunkcja bez nagrania (`/ : , ? @`) to krótka pauza. Paczki głosowe v9 działają bez zmian.
+
+* Ekrany z bieżącymi pomiarami (Pozycja, Zasięg, Dekodery, SSTV) czytają świeże wartości po `SK1`. Radio check sam mówi nowy raport po każdej relacji.
+* Komunikat głosowy wstrzymuje dekodery (APRS, DTMF, CW, SSTV) i wycisza odbiór FM, dopóki trwa. Dlatego Dekodery i SSTV nie mówią w trakcie dekodowania ani po powrocie z nadawania. Powiadomienie z tła czeka na swój sygnał dźwiękowy, na koniec innego komunikatu i na cichy kanał (2,5 s bez odbioru i nadawania). Odbiór albo nadawanie (`PTT`, automatyczny ACK APRS) przerywa je; wiadomość, ACK lub alarm radio powtarza potem od początku (najwyżej 3 razy, przez 2 minuty), stację i selcall pomija. Ze stacji APRS odebranych w tle mówi tylko nową, najwyżej jedną na minutę. Długą wiadomość (literowana wiadomość APRS potrafi trwać pół minuty) przerywa `SK1`.
+* Po powiadomieniu z tła `SK1` powtarza to powiadomienie.
+* W trybie blackout (`SK1 + 5`) radio milczy.
+
 ## Wgrywanie
 
 1. Zrób kopię codeplugu i kalibracji.

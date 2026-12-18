@@ -292,6 +292,83 @@ static void updateScreen(void)
 	displayRender();
 }
 
+// Voice prompts: the type with the recorded prompts when there is one, spelled otherwise
+static void announceType(uint8_t type)
+{
+	switch (type)
+	{
+		case EVENT_LOG_TX:
+			voicePromptsAppendPrompt(PROMPT_TRANSMIT);
+			break;
+		case EVENT_LOG_RX:
+			voicePromptsAppendPrompt(PROMPT_RECEIVE);
+			break;
+		case EVENT_LOG_DMR:
+			voicePromptsAppendPrompt(PROMPT_DMR);
+			break;
+		case EVENT_LOG_APRS:
+			voicePromptsAppendLanguageString(currentLanguage->APRS);
+			break;
+		case EVENT_LOG_MSG_IN:
+		case EVENT_LOG_MSG_OUT:
+			voicePromptsAppendString("MSG");
+			voicePromptsAppendPrompt((type == EVENT_LOG_MSG_IN) ? PROMPT_RECEIVE : PROMPT_TRANSMIT);
+			break;
+		case EVENT_LOG_DTMF:
+			voicePromptsAppendString("DTMF");
+			break;
+		case EVENT_LOG_SSTV:
+			voicePromptsAppendLanguageString(currentLanguage->sstv);
+			break;
+		default:
+			voicePromptsAppendString(eventLogTypeName(type));
+			break;
+	}
+}
+
+// The selected entry: time, type, text (or the empty log)
+static void announceEntry(void)
+{
+	eventLogRecord_t rec;
+	char buf[EVENT_LOG_TEXT_LEN + 1];
+
+	if (eventLogCount() == 0U)
+	{
+		voicePromptsAppendLanguageString(currentLanguage->list_empty);
+		return;
+	}
+
+	if (eventLogGet(selected, &rec))
+	{
+		if (rec.time != 0U)
+		{
+			timeString(rec.time, buf, sizeof(buf), false);
+			voicePromptsAppendString(buf);
+			voicePromptsAppendPrompt(PROMPT_SILENCE);
+		}
+		announceType(rec.type);
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+		snprintf(buf, sizeof(buf), "%.*s", (int)EVENT_LOG_TEXT_LEN, rec.text); // not terminated when full
+		voicePromptsAppendString(buf);
+	}
+}
+
+static void announceScreen(bool withTitle)
+{
+	voicePromptsInit();
+	if (withTitle)
+	{
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+		voicePromptsAppendLanguageString(currentLanguage->event_log);
+		if (eventLogIsEnabled() == false)
+		{
+			voicePromptsAppendLanguageString(currentLanguage->off);
+		}
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+	}
+	announceEntry();
+}
+
 menuStatus_t menuEventLog(uiEvent_t *ev, bool isFirstRun)
 {
 	static uint32_t lastSerial = 0;
@@ -303,11 +380,18 @@ menuStatus_t menuEventLog(uiEvent_t *ev, bool isFirstRun)
 		confirmClear = false;
 		lastSerial = eventLogSerial();
 		updateScreen();
+		announceScreen(true);
+		promptsPlayNotAfterTx();
 		return MENU_STATUS_SUCCESS;
 	}
 
 	if (ev->hasEvent)
 	{
+		if ((ev->events & BUTTON_EVENT) && repeatVoicePromptOnSK1(ev))
+		{
+			return MENU_STATUS_SUCCESS;
+		}
+
 		if ((ev->events & FUNCTION_EVENT) && (ev->function == FUNC_REDRAW))
 		{
 			updateScreen();
@@ -327,6 +411,8 @@ menuStatus_t menuEventLog(uiEvent_t *ev, bool isFirstRun)
 					}
 					confirmClear = false;
 					updateScreen();
+					announceScreen(false);
+					voicePromptsPlay();
 				}
 			}
 			else if (KEYCHECK_SHORTUP(ev->keys, KEY_RED) || KEYCHECK_SHORTUP(ev->keys, KEY_GREEN))
@@ -342,6 +428,11 @@ menuStatus_t menuEventLog(uiEvent_t *ev, bool isFirstRun)
 			{
 				confirmClear = true;
 				updateScreen();
+				voicePromptsInit();
+				voicePromptsAppendString("CLEAR LOG");
+				voicePromptsAppendPrompt(PROMPT_SILENCE);
+				voicePromptsAppendLanguageString(currentLanguage->please_confirm);
+				voicePromptsPlay();
 			}
 			else if (KEYCHECK_SHORTUP(ev->keys, KEY_HASH))
 			{
@@ -350,6 +441,10 @@ menuStatus_t menuEventLog(uiEvent_t *ev, bool isFirstRun)
 						(eventLogIsEnabled() ? "Event log: on" : "Event log: off"), false);
 				soundSetMelody(MELODY_ACK_BEEP);
 				updateScreen();
+				voicePromptsInit();
+				voicePromptsAppendLanguageString(currentLanguage->event_log);
+				voicePromptsAppendLanguageString(eventLogIsEnabled() ? currentLanguage->on : currentLanguage->off);
+				voicePromptsPlay();
 			}
 			else if (KEYCHECK_PRESS(ev->keys, KEY_DOWN))
 			{
@@ -358,6 +453,8 @@ menuStatus_t menuEventLog(uiEvent_t *ev, bool isFirstRun)
 					selected++;
 				}
 				updateScreen();
+				announceScreen(false);
+				voicePromptsPlay();
 			}
 			else if (KEYCHECK_PRESS(ev->keys, KEY_UP))
 			{
@@ -366,6 +463,8 @@ menuStatus_t menuEventLog(uiEvent_t *ev, bool isFirstRun)
 					selected--;
 				}
 				updateScreen();
+				announceScreen(false);
+				voicePromptsPlay();
 			}
 		}
 	}

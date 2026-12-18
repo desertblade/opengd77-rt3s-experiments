@@ -98,6 +98,7 @@ static void handleEvent(uiEvent_t *ev)
 
 				uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 2500,
 						(ok ? "Storage reset" : "Reset failed"), false);
+				voicePromptsSayString(ok ? "Storage reset" : "Reset failed"); // Fork: spelled
 
 				menuSystemPopPreviousMenu();
 				return;

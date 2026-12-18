@@ -174,6 +174,21 @@ aprsBeaconingMode_t aprsBeaconingGetMode(void);
 bool aprsBeaconingSendBeacon(bool fromSatScreen, bool forcedManualBeaconing);
 bool aprsBeaconingIsTransmitting(void);
 
+// Fork: why an automatic beacon (Auto / Smart) is not going out, for the APRS screens and the event log
+typedef enum
+{
+	APRS_BEACON_WAIT_NONE = 0,   // nothing holds it (or beaconing is not automatic)
+	APRS_BEACON_WAIT_SUSPENDED,  // beaconing switched off with the toggle key
+	APRS_BEACON_WAIT_CONFIG,     // no usable APRS profile on this channel / global profile
+	APRS_BEACON_WAIT_SCAN,       // scan or dual watch with a channel profile
+	APRS_BEACON_WAIT_POSITION,   // no position (GPS without a fix, no saved location)
+	APRS_BEACON_WAIT_NO_TX,      // TX inhibit, RX only channel, out of band
+	APRS_BEACON_WAIT_BUSY        // the channel is busy (squelch open, DMR traffic)
+} aprsBeaconWait_t;
+
+aprsBeaconWait_t aprsBeaconingWaitReason(void);
+const char *aprsBeaconingWaitText(aprsBeaconWait_t reason); // short, e.g. "BUSY"
+
 // Fork: APRS messaging
 typedef enum
 {

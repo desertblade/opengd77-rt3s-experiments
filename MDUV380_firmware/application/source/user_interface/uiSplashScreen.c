@@ -41,6 +41,37 @@ static bool validatePinCodeCallback(void);
 static void pincodeAudioAlert(void);
 #endif
 
+#if defined(HAS_COLOURS)
+static void tintCustomBootImageForNight(void)
+{
+	if (DAYTIME_CURRENT != NIGHT)
+	{
+		return;
+	}
+
+#if defined(HAS_EMCOM_UI)
+	if (emcomStyleEnabled() == false)
+	{
+		return;
+	}
+#endif
+
+	uint16_t *pixels = displayGetScreenBuffer();
+	for (uint32_t i = 0; i < (DISPLAY_SIZE_X * DISPLAY_SIZE_Y); i++)
+	{
+		uint32_t rgb = PLATFORM_COLOUR_FORMAT_TO_RGB888(__builtin_bswap16(pixels[i]));
+		uint32_t red = (rgb >> 16) & 0xFFU;
+		uint32_t green = (rgb >> 8) & 0xFFU;
+		uint32_t blue = rgb & 0xFFU;
+		uint32_t luma = ((77U * red) + (150U * green) + (29U * blue)) >> 8;
+		uint32_t nightRed = (luma * 210U) / 255U;
+		uint32_t nightColour = ((nightRed << 16) | ((nightRed / 5U) << 8) | (nightRed / 5U));
+
+		pixels[i] = displayConvertRGB888ToNative(nightColour);
+	}
+}
+#endif
+
 const uint32_t SILENT_PROMPT_HOLD_DURATION_MILLISECONDS = 2000;
 static uint32_t initialEventTime;
 
@@ -152,6 +183,14 @@ static void updateScreen(bool isFirstRun)
 		customDataHasImage = codeplugGetOpenGD77CustomData(CODEPLUG_CUSTOM_DATA_TYPE_IMAGE, (uint8_t *)displayGetScreenBuffer());
 #endif
 	}
+
+#if defined(HAS_COLOURS)
+	if (customDataHasImage)
+	{
+		// Custom artwork bypasses the theme colour items, so tint it for night mode too.
+		tintCustomBootImageForNight();
+	}
+#endif
 
 #if defined(HAS_EMCOM_UI)
 	if ((customDataHasImage == false) && emcomStyleEnabled())
