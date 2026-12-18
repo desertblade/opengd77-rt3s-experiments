@@ -22,7 +22,6 @@
 typedef enum
 {
 	APRS_SETUP_MAIN_MENU = 0,
-	APRS_SETUP_ADD_MENU,
 	APRS_SETUP_EDIT_MENU,
 	APRS_SETUP_CHANNEL_LIST,
 	APRS_SETUP_DELETE_LIST,
@@ -33,12 +32,21 @@ typedef enum
 	APRS_SETUP_ERROR
 } aprsSetupState_t;
 
+typedef enum
+{
+	CHANNEL_OFFSET_SIMPLEX = 0,
+	CHANNEL_OFFSET_TX_HIGH,
+	CHANNEL_OFFSET_TX_LOW,
+	CHANNEL_OFFSET_CUSTOM
+} channelOffsetMode_t;
+
 static aprsSetupState_t setupState;
 static aprsSetupState_t errorReturnState;
 static const char *setupError;
 static char customFrequencyDigits[9];
 static uint8_t customFrequencyLength;
 static uint8_t newChannelMode;
+static channelOffsetMode_t newChannelOffsetMode;
 static CodeplugChannel_t newChannelDraft;
 static char newChannelName[17];
 static char newChannelNameEdit[17];
@@ -62,6 +70,13 @@ static void editSelectedChannel(void);
 static void confirmDeleteSelectedChannel(void);
 static void deleteSelectedChannel(void);
 static bool startVfoChannelEditor(uint8_t mode);
+static bool adjustNewChannelFrequency(uint8_t target, int direction);
+static void setNewChannelMode(uint8_t mode);
+static bool stepNewChannelOffset(int direction);
+static bool applyNewChannelOffset(void);
+static uint32_t standardOffsetForFrequency(uint32_t frequency);
+static channelOffsetMode_t detectNewChannelOffset(void);
+static void formatNewChannelOffset(char *out, size_t size);
 static void startChannelNameEdit(void);
 static void startChannelFrequencyEdit(uint8_t target);
 static void exitCallback(void *data);
@@ -129,22 +144,6 @@ static void updateScreen(bool isFirstRun)
 			voicePromptsAppendString((char *)items[menuDataGlobal.currentItemIndex]);
 			promptsPlayNotAfterTx();
 		}
-	}
-	else if (setupState == APRS_SETUP_ADD_MENU)
-	{
-		static const char * const items[] = { "FM", "DMR" };
-		menuDataGlobal.numItems = 2;
-		menuDisplayTitle("Add Channel");
-		for (int i = MENU_START_ITERATION_VALUE; i <= MENU_END_ITERATION_VALUE; i++)
-		{
-			int item = menuGetMenuOffset(2, i);
-			if ((item == MENU_OFFSET_BEFORE_FIRST_ENTRY) || (item == MENU_OFFSET_AFTER_LAST_ENTRY))
-			{
-				continue;
-			}
-			menuDisplayEntry(i, item, items[item], 0, THEME_ITEM_FG_MENU_ITEM, THEME_ITEM_FG_OPTIONS_VALUE, THEME_ITEM_BG);
-		}
-		drawKeyBar("GREEN SELECT  RED BACK");
 	}
 	else if (setupState == APRS_SETUP_EDIT_MENU)
 	{
@@ -226,21 +225,22 @@ static void updateScreen(bool isFirstRun)
 	}
 	else if (setupState == APRS_SETUP_VFO_CHANNEL_EDIT)
 	{
-		const char *labels[] = { "Name", "RX", "TX", "Mode", "Save" };
-		char values[5][SCREEN_LINE_BUFFER_SIZE];
+		const char *labels[] = { "Name", "RX", "TX", "Offset", "Mode", "Save" };
+		char values[6][SCREEN_LINE_BUFFER_SIZE];
 		char line[SCREEN_LINE_BUFFER_SIZE];
 		formatFrequency(newChannelDraft.rxFreq, values[1], sizeof(values[1]));
 		formatFrequency(newChannelDraft.txFreq, values[2], sizeof(values[2]));
+		formatNewChannelOffset(values[3], sizeof(values[3]));
 		size_t channelNameLength = strlen(newChannelName);
 		snprintf(values[0], sizeof(values[0]), "%.*s%s",
 				(int)((channelNameLength > 12U) ? 9U : 12U), newChannelName,
 				(channelNameLength > 12U) ? "..." : "");
-		snprintf(values[3], sizeof(values[3]), "%s",
+		snprintf(values[4], sizeof(values[4]), "%s",
 				(newChannelMode == RADIO_MODE_ANALOG) ? "FM" : "DMR");
-		snprintf(values[4], sizeof(values[4]), "CREATE");
+		snprintf(values[5], sizeof(values[5]), "CREATE");
 
-		menuDataGlobal.numItems = 5;
-		menuDisplayTitle("Edit new channel");
+		menuDataGlobal.numItems = 6;
+		menuDisplayTitle("Add Channel");
 		for (int i = MENU_START_ITERATION_VALUE; i <= MENU_END_ITERATION_VALUE; i++)
 		{
 			int item = menuGetMenuOffset(menuDataGlobal.numItems, i);
@@ -248,10 +248,10 @@ static void updateScreen(bool isFirstRun)
 			{
 				continue;
 			}
-			snprintf(line, sizeof(line), "%-6s%s", labels[item], values[item]);
-			menuDisplayEntry(i, item, line, 6, THEME_ITEM_FG_MENU_ITEM, THEME_ITEM_FG_OPTIONS_VALUE, THEME_ITEM_BG);
+			snprintf(line, sizeof(line), "%-6s %s", labels[item], values[item]);
+			menuDisplayEntry(i, item, line, 7, THEME_ITEM_FG_MENU_ITEM, THEME_ITEM_FG_OPTIONS_VALUE, THEME_ITEM_BG);
 		}
-		drawKeyBar("GREEN EDIT/SAVE  RED BACK");
+		drawKeyBar("GREEN EDIT  RED BACK");
 	}
 	else if (setupState == APRS_SETUP_CHANNEL_NAME_EDIT)
 	{
@@ -273,7 +273,7 @@ static void updateScreen(bool isFirstRun)
 		snprintf(value, sizeof(value), "%c%c%c.%c%c%c%c%c",
 				digits[0], digits[1], digits[2], digits[3], digits[4], digits[5], digits[6], digits[7]);
 		displayPrintCentered(43, value, FONT_SIZE_3);
-		displayPrintCentered(80, "Digits are MHz x 100000", FONT_SIZE_1);
+		displayPrintCentered(80, (setupError ? setupError : "Digits are MHz x 100000"), FONT_SIZE_1);
 		drawKeyBar("DIGITS  # DELETE  * CLEAR");
 	}
 	else
@@ -286,11 +286,10 @@ static void updateScreen(bool isFirstRun)
 		switch (errorReturnState)
 		{
 			case APRS_SETUP_MAIN_MENU: menuDataGlobal.numItems = 3; break;
-			case APRS_SETUP_ADD_MENU:
 			case APRS_SETUP_EDIT_MENU: menuDataGlobal.numItems = 2; break;
 			case APRS_SETUP_CHANNEL_LIST:
 			case APRS_SETUP_DELETE_LIST: menuDataGlobal.numItems = channelListCount; break;
-			case APRS_SETUP_VFO_CHANNEL_EDIT: menuDataGlobal.numItems = 5; break;
+			case APRS_SETUP_VFO_CHANNEL_EDIT: menuDataGlobal.numItems = 6; break;
 			default: menuDataGlobal.numItems = 0; break;
 		}
 	}
@@ -383,13 +382,29 @@ static void handleEvent(uiEvent_t *ev)
 				return;
 			}
 
+			uint32_t oldRxFrequency = newChannelDraft.rxFreq;
+			uint32_t oldTxFrequency = newChannelDraft.txFreq;
 			if (newChannelFrequencyTarget == 0U)
 			{
 				newChannelDraft.rxFreq = frequency;
+				newChannelOffsetMode = detectNewChannelOffset();
 			}
 			else
 			{
 				newChannelDraft.txFreq = frequency;
+				if (newChannelOffsetMode == CHANNEL_OFFSET_CUSTOM)
+				{
+					newChannelOffsetMode = detectNewChannelOffset();
+				}
+				else if (applyNewChannelOffset() == false)
+				{
+					newChannelDraft.rxFreq = oldRxFrequency;
+					newChannelDraft.txFreq = oldTxFrequency;
+					setupError = "RX outside radio band";
+					soundSetMelody(MELODY_ERROR_BEEP);
+					updateScreen(false);
+					return;
+				}
 			}
 			keypadAlphaEnable = true;
 			setupError = NULL;
@@ -415,12 +430,11 @@ static void handleEvent(uiEvent_t *ev)
 			switch (setupState)
 			{
 				case APRS_SETUP_MAIN_MENU: menuDataGlobal.numItems = 3; break;
-				case APRS_SETUP_ADD_MENU: menuDataGlobal.numItems = 2; break;
 				case APRS_SETUP_EDIT_MENU: menuDataGlobal.numItems = 2; break;
 				case APRS_SETUP_CHANNEL_LIST: menuDataGlobal.numItems = channelListCount; break;
 				case APRS_SETUP_DELETE_LIST: menuDataGlobal.numItems = channelListCount; break;
 				case APRS_SETUP_DELETE_CONFIRM: menuDataGlobal.numItems = 0; break;
-				case APRS_SETUP_VFO_CHANNEL_EDIT: menuDataGlobal.numItems = 5; break;
+				case APRS_SETUP_VFO_CHANNEL_EDIT: menuDataGlobal.numItems = 6; break;
 				case APRS_SETUP_CHANNEL_NAME_EDIT:
 				case APRS_SETUP_CHANNEL_FREQUENCY_EDIT: menuDataGlobal.numItems = 0; break;
 				default: menuDataGlobal.numItems = 0; break;
@@ -447,11 +461,19 @@ static void handleEvent(uiEvent_t *ev)
 		{
 			if (menuDataGlobal.currentItemIndex == 0)
 			{
-				setupState = APRS_SETUP_ADD_MENU;
+				uint8_t mode = settingsVFOChannel[nonVolatileSettings.currentVFONumber].chMode;
+				if (mode != RADIO_MODE_DIGITAL)
+				{
+					mode = RADIO_MODE_ANALOG;
+				}
+				startVfoChannelEditor(mode);
+				return;
 			}
 			else if (menuDataGlobal.currentItemIndex == 1)
 			{
 				setupState = APRS_SETUP_EDIT_MENU;
+				menuDataGlobal.currentItemIndex = 0;
+				menuDataGlobal.numItems = 2;
 			}
 			else
 			{
@@ -469,48 +491,11 @@ static void handleEvent(uiEvent_t *ev)
 					menuDataGlobal.numItems = channelListCount;
 				}
 			}
-			if (setupState == APRS_SETUP_ADD_MENU)
-			{
-				menuDataGlobal.currentItemIndex = 0;
-				menuDataGlobal.numItems = 2;
-			}
-			else if (setupState == APRS_SETUP_EDIT_MENU)
-			{
-				menuDataGlobal.currentItemIndex = 0;
-				menuDataGlobal.numItems = 2;
-			}
 			updateScreen(false);
 		}
 		else if (KEYCHECK_SHORTUP(ev->keys, KEY_RED))
 		{
 			menuSystemPopPreviousMenu();
-		}
-		return;
-	}
-
-	if (setupState == APRS_SETUP_ADD_MENU)
-	{
-		if (KEYCHECK_PRESS(ev->keys, KEY_DOWN))
-		{
-			menuSystemMenuIncrement(&menuDataGlobal.currentItemIndex, 2);
-			updateScreen(false);
-		}
-		else if (KEYCHECK_PRESS(ev->keys, KEY_UP))
-		{
-			menuSystemMenuDecrement(&menuDataGlobal.currentItemIndex, 2);
-			updateScreen(false);
-		}
-		else if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN))
-		{
-			newChannelMode = ((menuDataGlobal.currentItemIndex == 0) ? RADIO_MODE_ANALOG : RADIO_MODE_DIGITAL);
-			startVfoChannelEditor(newChannelMode);
-		}
-		else if (KEYCHECK_SHORTUP(ev->keys, KEY_RED))
-		{
-			setupState = APRS_SETUP_MAIN_MENU;
-			menuDataGlobal.currentItemIndex = 0;
-			menuDataGlobal.numItems = 3;
-			updateScreen(false);
 		}
 		return;
 	}
@@ -620,14 +605,49 @@ static void handleEvent(uiEvent_t *ev)
 
 	if (setupState == APRS_SETUP_VFO_CHANNEL_EDIT)
 	{
-		if (KEYCHECK_PRESS(ev->keys, KEY_DOWN))
+		if (KEYCHECK_SHORTUP(ev->keys, KEY_ROTARY_INCREMENT) ||
+				KEYCHECK_SHORTUP(ev->keys, KEY_ROTARY_DECREMENT))
 		{
-			menuSystemMenuIncrement(&menuDataGlobal.currentItemIndex, 5);
+			int direction = (KEYCHECK_SHORTUP(ev->keys, KEY_ROTARY_INCREMENT) ? 1 : -1);
+			switch (menuDataGlobal.currentItemIndex)
+			{
+				case 1:
+				case 2:
+					if (adjustNewChannelFrequency((uint8_t)(menuDataGlobal.currentItemIndex - 1), direction) == false)
+					{
+						soundSetMelody(MELODY_ERROR_BEEP);
+					}
+					break;
+				case 3:
+					if (stepNewChannelOffset(direction) == false)
+					{
+						soundSetMelody(MELODY_ERROR_BEEP);
+					}
+					break;
+				case 4:
+					setNewChannelMode((direction > 0) ? RADIO_MODE_DIGITAL : RADIO_MODE_ANALOG);
+					break;
+				default:
+					if (direction > 0)
+					{
+						menuSystemMenuIncrement(&menuDataGlobal.currentItemIndex, 6);
+					}
+					else
+					{
+						menuSystemMenuDecrement(&menuDataGlobal.currentItemIndex, 6);
+					}
+					break;
+			}
+			updateScreen(false);
+		}
+		else if (KEYCHECK_PRESS(ev->keys, KEY_DOWN))
+		{
+			menuSystemMenuIncrement(&menuDataGlobal.currentItemIndex, 6);
 			updateScreen(false);
 		}
 		else if (KEYCHECK_PRESS(ev->keys, KEY_UP))
 		{
-			menuSystemMenuDecrement(&menuDataGlobal.currentItemIndex, 5);
+			menuSystemMenuDecrement(&menuDataGlobal.currentItemIndex, 6);
 			updateScreen(false);
 		}
 		else if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN))
@@ -644,16 +664,17 @@ static void handleEvent(uiEvent_t *ev)
 					startChannelFrequencyEdit(1U);
 					break;
 				case 3:
-					newChannelMode = ((newChannelMode == RADIO_MODE_ANALOG) ? RADIO_MODE_DIGITAL : RADIO_MODE_ANALOG);
-					newChannelDraft.chMode = newChannelMode;
-					if (newChannelMode == RADIO_MODE_DIGITAL)
+					if (stepNewChannelOffset(1) == false)
 					{
-						newChannelDraft.rxTone = 0U;
-						newChannelDraft.txTone = 0U;
+						soundSetMelody(MELODY_ERROR_BEEP);
 					}
 					updateScreen(false);
 					break;
 				case 4:
+					setNewChannelMode((newChannelMode == RADIO_MODE_ANALOG) ? RADIO_MODE_DIGITAL : RADIO_MODE_ANALOG);
+					updateScreen(false);
+					break;
+				case 5:
 					if (createVfoChannel())
 					{
 						soundSetMelody(MELODY_ACK_BEEP);
@@ -673,9 +694,9 @@ static void handleEvent(uiEvent_t *ev)
 		}
 		else if (KEYCHECK_SHORTUP(ev->keys, KEY_RED))
 		{
-			setupState = APRS_SETUP_ADD_MENU;
-			menuDataGlobal.currentItemIndex = (newChannelMode == RADIO_MODE_ANALOG ? 0 : 1);
-			menuDataGlobal.numItems = 2;
+			setupState = APRS_SETUP_MAIN_MENU;
+			menuDataGlobal.currentItemIndex = 0;
+			menuDataGlobal.numItems = 3;
 			updateScreen(false);
 		}
 		return;
@@ -880,6 +901,9 @@ static void deleteSelectedChannel(void)
 		settingsSet(nonVolatileSettings.currentZone, (int16_t)(codeplugZonesGetCount() - 1));
 		codeplugSetLastUsedChannelInZone(-1, (int16_t)channelIndices[0]);
 		settingsSaveIfNeeded(true);
+		// The channel-mode root can reuse its in-memory channel on first-run.
+		// Invalidate it so the next-channel selection is loaded from the codeplug.
+		uiChannelModeColdStart();
 		menuSystemPopAllAndDisplaySpecificRootMenu(UI_CHANNEL_MODE, true);
 		return;
 	}
@@ -913,6 +937,191 @@ static void formatFrequency(uint32_t frequency, char *out, size_t size)
 	snprintf(out, size, "%u.%05u", (unsigned)(frequency / 100000U), (unsigned)(frequency % 100000U));
 }
 
+static bool adjustNewChannelFrequency(uint8_t target, int direction)
+{
+	uint32_t *frequency = ((target == 0U) ? &newChannelDraft.rxFreq : &newChannelDraft.txFreq);
+	uint32_t step = (uint32_t)VFO_FREQ_STEP_TABLE[VFO_FREQ_STEP_INDEX(newChannelDraft.VFOflag5)];
+	int64_t adjusted = (int64_t)*frequency + ((int64_t)step * direction);
+
+	if ((adjusted < 0) || (adjusted > UINT32_MAX) ||
+			(trxGetBandFromFrequency((uint32_t)adjusted) == FREQUENCY_OUT_OF_BAND))
+	{
+		return false;
+	}
+
+	uint32_t oldRxFrequency = newChannelDraft.rxFreq;
+	uint32_t oldTxFrequency = newChannelDraft.txFreq;
+	*frequency = (uint32_t)adjusted;
+
+	if (target == 0U)
+	{
+		newChannelOffsetMode = detectNewChannelOffset();
+	}
+	else if (newChannelOffsetMode == CHANNEL_OFFSET_CUSTOM)
+	{
+		newChannelOffsetMode = detectNewChannelOffset();
+	}
+	else if (applyNewChannelOffset() == false)
+	{
+		newChannelDraft.rxFreq = oldRxFrequency;
+		newChannelDraft.txFreq = oldTxFrequency;
+		return false;
+	}
+
+	return true;
+}
+
+static uint32_t standardOffsetForFrequency(uint32_t frequency)
+{
+	switch (trxGetBandFromFrequency(frequency))
+	{
+		case RADIO_BAND_VHF:
+			return 60000U;  // 600 kHz
+		case RADIO_BAND_220MHz:
+			return 160000U; // 1.6 MHz
+		case RADIO_BAND_UHF:
+			return 500000U; // 5 MHz
+		default:
+			return 0U;
+	}
+}
+
+static channelOffsetMode_t detectNewChannelOffset(void)
+{
+	uint32_t standardOffset = standardOffsetForFrequency(newChannelDraft.txFreq);
+	if (newChannelDraft.rxFreq == newChannelDraft.txFreq)
+	{
+		return CHANNEL_OFFSET_SIMPLEX;
+	}
+	if (standardOffset == 0U)
+	{
+		return CHANNEL_OFFSET_CUSTOM;
+	}
+	if ((newChannelDraft.txFreq > newChannelDraft.rxFreq) &&
+			((newChannelDraft.txFreq - newChannelDraft.rxFreq) == standardOffset))
+	{
+		return CHANNEL_OFFSET_TX_HIGH;
+	}
+	if ((newChannelDraft.rxFreq > newChannelDraft.txFreq) &&
+			((newChannelDraft.rxFreq - newChannelDraft.txFreq) == standardOffset))
+	{
+		return CHANNEL_OFFSET_TX_LOW;
+	}
+	return CHANNEL_OFFSET_CUSTOM;
+}
+
+static bool applyNewChannelOffset(void)
+{
+	uint32_t standardOffset = standardOffsetForFrequency(newChannelDraft.txFreq);
+	uint64_t rxFrequency = newChannelDraft.txFreq;
+
+	switch (newChannelOffsetMode)
+	{
+		case CHANNEL_OFFSET_SIMPLEX:
+			break;
+		case CHANNEL_OFFSET_TX_HIGH:
+			if ((standardOffset == 0U) || (newChannelDraft.txFreq < standardOffset))
+			{
+				return false;
+			}
+			rxFrequency -= standardOffset;
+			break;
+		case CHANNEL_OFFSET_TX_LOW:
+			if (standardOffset == 0U)
+			{
+				return false;
+			}
+			rxFrequency += standardOffset;
+			break;
+		case CHANNEL_OFFSET_CUSTOM:
+		default:
+			return true;
+	}
+
+	if ((rxFrequency > UINT32_MAX) ||
+			(trxGetBandFromFrequency((uint32_t)rxFrequency) == FREQUENCY_OUT_OF_BAND))
+	{
+		return false;
+	}
+
+	newChannelDraft.rxFreq = (uint32_t)rxFrequency;
+	return true;
+}
+
+static bool stepNewChannelOffset(int direction)
+{
+	channelOffsetMode_t nextMode;
+
+	if (standardOffsetForFrequency(newChannelDraft.txFreq) == 0U)
+	{
+		return false;
+	}
+
+	if (newChannelOffsetMode == CHANNEL_OFFSET_CUSTOM)
+	{
+		nextMode = ((direction > 0) ? CHANNEL_OFFSET_TX_HIGH : CHANNEL_OFFSET_TX_LOW);
+	}
+	else
+	{
+		nextMode = (channelOffsetMode_t)(((int)newChannelOffsetMode + direction + 3) % 3);
+	}
+
+	channelOffsetMode_t oldMode = newChannelOffsetMode;
+	uint32_t oldRxFrequency = newChannelDraft.rxFreq;
+	newChannelOffsetMode = nextMode;
+	if (applyNewChannelOffset() == false)
+	{
+		newChannelOffsetMode = oldMode;
+		newChannelDraft.rxFreq = oldRxFrequency;
+		return false;
+	}
+	return true;
+}
+
+static void formatNewChannelOffset(char *out, size_t size)
+{
+	uint32_t standardOffset = standardOffsetForFrequency(newChannelDraft.txFreq);
+
+	switch (newChannelOffsetMode)
+	{
+		case CHANNEL_OFFSET_SIMPLEX:
+			snprintf(out, size, "Simplex");
+			break;
+		case CHANNEL_OFFSET_TX_HIGH:
+			snprintf(out, size, "TX +%s",
+					(standardOffset == 60000U) ? "600k" :
+					((standardOffset == 160000U) ? "1.6M" : "5M"));
+			break;
+		case CHANNEL_OFFSET_TX_LOW:
+			snprintf(out, size, "TX -%s",
+					(standardOffset == 60000U) ? "600k" :
+					((standardOffset == 160000U) ? "1.6M" : "5M"));
+			break;
+		case CHANNEL_OFFSET_CUSTOM:
+		default:
+			snprintf(out, size, "Custom");
+			break;
+	}
+}
+
+static void setNewChannelMode(uint8_t mode)
+{
+	bool nameIsDefault = ((strcmp(newChannelName, "New FM") == 0) ||
+			(strcmp(newChannelName, "New DMR") == 0));
+	newChannelMode = mode;
+	newChannelDraft.chMode = mode;
+	if (nameIsDefault)
+	{
+		snprintf(newChannelName, sizeof(newChannelName), "%s",
+				(mode == RADIO_MODE_ANALOG) ? "New FM" : "New DMR");
+	}
+	if (mode == RADIO_MODE_DIGITAL)
+	{
+		newChannelDraft.rxTone = 0U;
+		newChannelDraft.txTone = 0U;
+	}
+}
+
 static bool startVfoChannelEditor(uint8_t mode)
 {
 	newChannelDraft = settingsVFOChannel[nonVolatileSettings.currentVFONumber];
@@ -921,7 +1130,7 @@ static bool startVfoChannelEditor(uint8_t mode)
 	if ((newChannelDraft.rxFreq == 0U) || (trxGetBandFromFrequency(newChannelDraft.rxFreq) == FREQUENCY_OUT_OF_BAND))
 	{
 		setupError = "Set a valid VFO frequency first";
-		errorReturnState = APRS_SETUP_ADD_MENU;
+		errorReturnState = APRS_SETUP_MAIN_MENU;
 		setupState = APRS_SETUP_ERROR;
 		updateScreen(false);
 		return false;
@@ -932,6 +1141,7 @@ static bool startVfoChannelEditor(uint8_t mode)
 		newChannelDraft.txFreq = newChannelDraft.rxFreq;
 	}
 
+	newChannelOffsetMode = detectNewChannelOffset();
 	newChannelDraft.chMode = mode;
 	newChannelDraft.aprsConfigIndex = 0U;
 	newChannelDraft.NOT_IN_CODEPLUG_flag = 0U;
@@ -945,7 +1155,7 @@ static bool startVfoChannelEditor(uint8_t mode)
 	snprintf(newChannelName, sizeof(newChannelName), "%s",
 			(mode == RADIO_MODE_ANALOG) ? "New FM" : "New DMR");
 	menuDataGlobal.currentItemIndex = 0;
-	menuDataGlobal.numItems = 5;
+	menuDataGlobal.numItems = 6;
 	setupState = APRS_SETUP_VFO_CHANNEL_EDIT;
 	setupError = NULL;
 	updateScreen(false);
