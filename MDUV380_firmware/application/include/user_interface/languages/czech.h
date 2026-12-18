@@ -340,6 +340,7 @@ const stringsTable_t czechLanguage =
 .aprs_replies			= "Replies", // MaxLen: 16 (with ':' + 2 digits) - APRS options: canned message texts
 .aprs_global			= "Global", // MaxLen: 16
 .global_squelch			= "Globální SQL",
+.radio_setup			= "Nastav. radia",
 };
 /********************************************************************
  *

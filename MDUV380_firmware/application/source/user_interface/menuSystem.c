@@ -30,6 +30,10 @@
 #include "user_interface/uiEmcom.h"
 #include "user_interface/uiLocalisation.h"
 #include "user_interface/uiUtilities.h"
+#include <stddef.h>
+
+_Static_assert((offsetof(stringsTable_t, radio_setup) - offsetof(stringsTable_t, LANGUAGE_NAME)) ==
+		(293 * LANGUAGE_TEXTS_LENGTH), "Update the Radio Setup menu string index");
 
 menuDataGlobal_t menuDataGlobal =
 {
@@ -700,7 +704,7 @@ const menuItemNewData_t mainMenuItems[] =
 	{   6, MENU_CONTACTS_MENU   },
 	{  12, MENU_CHANNEL_DETAILS },
 #if !defined(PLATFORM_GD77S)
-	{ MENU_STRING_RADIO_SETUP, MENU_RADIO_SETUP },
+	{ 293, MENU_RADIO_SETUP },// radio_setup in stringsTable_t
 #endif
 	{   4, MENU_RSSI_SCREEN     },
 	{   9, MENU_OPTIONS         },
@@ -807,8 +811,6 @@ const char *menuItemName(const menuItemNewData_t *item)
 			return "Channel Setup";
 		case MENU_STRING_IDENTITY:
 			return "Identity";
-		case MENU_STRING_RADIO_SETUP:
-			return "Radio Setup";
 		case MENU_STRING_ZONE_SETUP:
 			return "Zone Setup";
 		default:

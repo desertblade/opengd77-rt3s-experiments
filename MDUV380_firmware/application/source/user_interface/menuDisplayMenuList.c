@@ -254,7 +254,7 @@ static void updateScreen(bool isFirstRun)
 			break;
 #if !defined(PLATFORM_GD77S)
 		case MENU_RADIO_SETUP:
-			mName = "Radio Setup";
+			mName = currentLanguage->radio_setup;
 			break;
 #endif
 	}

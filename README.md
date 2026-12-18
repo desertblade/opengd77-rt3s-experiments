@@ -630,12 +630,18 @@ the zone, and **GREEN** toggles membership. Changes are written to the codeplug
 immediately. The virtual **All Channels** zone is maintained automatically
 and cannot be edited.
 
-**Identity** edits the radio callsign and DMR ID. The callsign accepts up to 8
-letters or digits (APRS uses the first 6). DMR ID changes require confirmation
-because they affect DMR transmission; entering `0` clears the ID.
+**Identity** edits the radio name and DMR ID. The name accepts up to 8
+characters, including suffixes such as `SP7TQ/P`. APRS uses the first 6.
+DMR IDs must be between 1 and 16777215. Confirm the ID change, then select
+**Save changes** to write both edited fields together. The manual DMR ID
+override remains active.
 APRS profile assignment remains in Channel Details, and existing beacon
 settings remain under **Options → APRS**; further APRS profile setup is deferred
 to that section.
+
+After editing channels or zones on the radio, back up the codeplug and verify
+the changes in the CPS. Read the codeplug from the radio, write it back, and
+read it again to check channel details, zone membership, PACE and Sked references.
 
 The DTMF (Goertzel, twist / energy checks), CW (repeater IDs, with WPM and
 tone) and STQC selcall decoders have their own screen, *main menu → Decoders*.

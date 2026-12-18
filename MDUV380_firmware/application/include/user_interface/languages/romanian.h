@@ -340,6 +340,7 @@ const stringsTable_t romanianLanguage =
 .aprs_replies			= "Replies", // MaxLen: 16 (with ':' + 2 digits) - APRS options: canned message texts
 .aprs_global			= "Global", // MaxLen: 16
 .global_squelch			= "SQL comun",
+.radio_setup			= "Setari radio",
 };
 /********************************************************************
  *

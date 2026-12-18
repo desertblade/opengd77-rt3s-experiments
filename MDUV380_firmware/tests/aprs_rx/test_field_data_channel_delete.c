@@ -9,8 +9,11 @@
 #define FLASH_SIZE (16U * 1024U * 1024U)
 
 static uint8_t *flash;
+uint8_t SPI_Flash_sectorbuffer[4096];
 static int failures;
 static bool failNextWrite;
+static int failWriteCountdown;
+static int writeCount;
 
 #define CHECK(condition) do { \
 	if (!(condition)) { \
@@ -31,9 +34,19 @@ bool SPI_Flash_read(uint32_t address, uint8_t *data, int size)
 
 bool SPI_Flash_write(uint32_t address, uint8_t *data, int size)
 {
+	writeCount++;
 	if (failNextWrite)
 	{
 		failNextWrite = false;
+		return false;
+	}
+	if ((failWriteCountdown > 0) && (--failWriteCountdown == 0))
+	{
+		// Model a write that fails after changing some bytes.
+		if ((address < FLASH_SIZE) && (size > 0) && ((uint32_t)size <= FLASH_SIZE - address))
+		{
+			memcpy(&flash[address], data, (size_t)size / 2U);
+		}
 		return false;
 	}
 	if ((address >= FLASH_SIZE) || (size < 0) || ((uint32_t)size > FLASH_SIZE - address))
@@ -103,12 +116,19 @@ int main(void)
 
 	paceSlot_t pace;
 	CHECK(fieldPaceGet(0, &pace) && (pace.channelNumber == 42));
+	failWriteCountdown = 1; // The combined sector write partially succeeds.
+	CHECK(fieldDataClearChannelReferences(42) == false);
+	CHECK(fieldPaceGet(0, &pace) && (pace.channelNumber == 42));
+	fieldSked_t readBack;
+	CHECK(fieldSkedGet(0, &readBack) && (readBack.channel.channelNumber == 42));
+	CHECK(fieldSkedGet(2, &readBack) && (readBack.channel.channelNumber == 42));
+	int beforeWrites = writeCount;
 	CHECK(fieldDataClearChannelReferences(42));
+	CHECK(writeCount == beforeWrites + 1);
 
 	CHECK(fieldPaceGet(0, &pace) == false);
 	CHECK(fieldPaceGet(1, &pace) && (pace.channelNumber == 77));
 
-	fieldSked_t readBack;
 	CHECK(fieldSkedGet(0, &readBack) == false);
 	CHECK(fieldSkedGet(1, &readBack) && (readBack.channel.channelNumber == 77));
 	CHECK(fieldSkedGet(2, &readBack) == false);
@@ -138,6 +158,29 @@ int main(void)
 	CHECK(fieldSkedGet(0, &readBack) && (readBack.channel.zoneNumber == 3));
 	CHECK(fieldSkedGet(1, &readBack) && (readBack.channel.zoneNumber == 2));
 	CHECK(fieldSkedGet(2, &readBack) && (readBack.channel.zoneNumber == 3));
+
+	// Inserting a zone shifts subsequent zones and the virtual All Channels.
+	failWriteCountdown = 1;
+	CHECK(fieldDataAdjustZoneReferencesForInsert(2, 3) == false);
+	CHECK(fieldPaceGet(0, &pace) && (pace.zoneNumber == 3));
+	CHECK(fieldPaceGet(1, &pace) && (pace.zoneNumber == 2));
+	CHECK(fieldSkedGet(0, &readBack) && (readBack.channel.zoneNumber == 3));
+	CHECK(fieldSkedGet(1, &readBack) && (readBack.channel.zoneNumber == 2));
+	beforeWrites = writeCount;
+	CHECK(fieldDataAdjustZoneReferencesForInsert(2, 3));
+	CHECK(writeCount == beforeWrites + 1);
+	CHECK(fieldPaceGet(0, &pace) && (pace.zoneNumber == 4));
+	CHECK(fieldPaceGet(1, &pace) && (pace.zoneNumber == 3));
+	CHECK(fieldPaceGet(2, &pace) && (pace.zoneNumber == 4));
+	CHECK(fieldSkedGet(0, &readBack) && (readBack.channel.zoneNumber == 4));
+	CHECK(fieldSkedGet(1, &readBack) && (readBack.channel.zoneNumber == 3));
+	CHECK(fieldSkedGet(2, &readBack) && (readBack.channel.zoneNumber == 4));
+
+	// Appending a zone also moves All Channels.
+	CHECK(fieldDataAdjustZoneReferencesForInsert(4, 4));
+	CHECK(fieldPaceGet(0, &pace) && (pace.zoneNumber == 5));
+	CHECK(fieldPaceGet(1, &pace) && (pace.zoneNumber == 3));
+	CHECK(fieldSkedGet(2, &readBack) && (readBack.channel.zoneNumber == 5));
 
 	printf(failures ? "field data channel/zone deletion: %d FAILED\n" :
 			"field data channel/zone deletion: all OK\n", failures);

@@ -421,6 +421,7 @@ bool codeplugDTMFContactGetDataForIndex(int index, CodeplugDTMFContact_t *contac
 
 uint32_t codeplugGetUserDMRID(void);
 bool codeplugSetUserDMRID(uint32_t dmrId);
+bool codeplugSetIdentity(const char *name, const uint32_t *dmrId);
 void codeplugGetRadioName(char *buf);
 bool codeplugSetRadioName(const char *name);
 void codeplugGetBootScreenData(char *line1, char *line2, uint8_t *displayType);

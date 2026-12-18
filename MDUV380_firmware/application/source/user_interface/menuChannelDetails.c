@@ -921,7 +921,7 @@ static void updateScreen(bool isFirstRun, bool allowedToSpeakUpdate)
 
 	if (newChannelDraftActive)
 	{
-		drawKeyBar("GREEN CREATE  RED CANCEL");
+		drawKeyBar((channelName[0] == 0) ? "ENTER NAME  HOLD RED EXIT" : "GREEN CREATE  RED CANCEL");
 	}
 	else if (channelDetailsIsVFO())
 	{
@@ -1360,8 +1360,22 @@ static void handleEvent(uiEvent_t *ev)
 			}
 			return;
 		}
+		else if (newChannelDraftActive && KEYCHECK_LONGDOWN(ev->keys, KEY_RED))
+		{
+			menuSystemPopPreviousMenu();
+			return;
+		}
 		else if (KEYCHECK_SHORTUP(ev->keys, KEY_RED))
 		{
+			if (newChannelDraftActive && (channelName[0] == 0))
+			{
+				menuDataGlobal.currentItemIndex = CH_DETAILS_NAME;
+				soundSetMelody(MELODY_ERROR_BEEP);
+				uiNotificationShowKind(UI_ALERT_WARNING, NOTIFICATION_TYPE_MESSAGE,
+						NOTIFICATION_ID_MESSAGE, 2500U, "Enter a channel name", true);
+				updateScreen(false, false);
+				return;
+			}
 			menuSystemPopPreviousMenu();
 			return;
 		}

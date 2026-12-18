@@ -26,13 +26,18 @@ typedef enum
 	IDENTITY_EDIT_NONE = 0,
 	IDENTITY_EDIT_CALLSIGN,
 	IDENTITY_EDIT_DMR_ID,
-	IDENTITY_CONFIRM_DMR_ID
+	IDENTITY_CONFIRM_DMR_ID,
+	IDENTITY_CONFIRM_DISCARD
 } identityEditMode_t;
 
 static char callsign[IDENTITY_CALLSIGN_MAX + 1U];
 static char callsignEdit[IDENTITY_CALLSIGN_MAX + 1U];
+static char savedCallsign[IDENTITY_CALLSIGN_MAX + 1U];
 static char dmrIdDigits[IDENTITY_DMR_ID_MAX + 1U];
 static uint32_t pendingDmrId;
+static uint32_t enteredDmrId;
+static bool nameChanged;
+static bool idChanged;
 static identityEditMode_t editMode;
 static menuStatus_t menuIdentityExitCode = MENU_STATUS_SUCCESS;
 
@@ -41,7 +46,7 @@ static void handleEvent(uiEvent_t *ev);
 static void handleDmrIdEntry(uiEvent_t *ev);
 static void updateEditScreen(void);
 static void drawKeyBar(const char *text);
-static bool callsignIsValid(const char *text);
+static void saveIdentity(void);
 static void startCallsignEdit(void);
 static void startDmrIdEdit(void);
 static void exitCallback(void *data);
@@ -52,27 +57,19 @@ menuStatus_t menuIdentityEditor(uiEvent_t *ev, bool isFirstRun)
 	{
 		char storedCallsign[IDENTITY_CALLSIGN_MAX + 1U];
 
-		menuDataGlobal.numItems = 2;
+		menuDataGlobal.numItems = 3;
 		menuDataGlobal.currentItemIndex = 0;
 		editMode = IDENTITY_EDIT_NONE;
 		dmrIdDigits[0] = 0;
 
 		codeplugGetRadioName(storedCallsign);
 		storedCallsign[IDENTITY_CALLSIGN_MAX] = 0;
-		for (size_t i = 0; i < IDENTITY_CALLSIGN_MAX; i++)
-		{
-			if (storedCallsign[i] == ' ')
-			{
-				storedCallsign[i] = 0;
-				break;
-			}
-			if ((storedCallsign[i] >= 'a') && (storedCallsign[i] <= 'z'))
-			{
-				storedCallsign[i] -= ('a' - 'A');
-			}
-		}
 		memcpy(callsign, storedCallsign, sizeof(callsign));
 		callsign[IDENTITY_CALLSIGN_MAX] = 0;
+		memcpy(savedCallsign, callsign, sizeof(savedCallsign));
+		pendingDmrId = uiDataGlobal.userDMRId;
+		nameChanged = false;
+		idChanged = false;
 
 		menuSystemRegisterExitCallback(exitCallback, NULL);
 		updateScreen(true);
@@ -89,32 +86,35 @@ menuStatus_t menuIdentityEditor(uiEvent_t *ev, bool isFirstRun)
 
 static void updateScreen(bool isFirstRun)
 {
-	const char *labels[] = { "Callsign", "DMR ID" };
-	char values[2][SCREEN_LINE_BUFFER_SIZE];
+	const char *labels[] = { "Radio name", "DMR ID", "Save changes" };
+	char values[3][SCREEN_LINE_BUFFER_SIZE];
 	char line[SCREEN_LINE_BUFFER_SIZE];
 
-	menuDataGlobal.numItems = 2;
+	menuDataGlobal.numItems = 3;
 	snprintf(values[0], sizeof(values[0]), "%s", (callsign[0] ? callsign : "NOT SET"));
-	snprintf(values[1], sizeof(values[1]), "%lu", (unsigned long)uiDataGlobal.userDMRId);
+	snprintf(values[1], sizeof(values[1]), "%lu", (unsigned long)pendingDmrId);
+	values[2][0] = 0;
 
 	displayClearBuf();
 	menuDisplayTitle("Identity");
 
 	for (int i = MENU_START_ITERATION_VALUE; i <= MENU_END_ITERATION_VALUE; i++)
 	{
-		if (menuDataGlobal.numItems <= (i + 1))
-		{
-			break;
-		}
-
 		int item = menuGetMenuOffset(menuDataGlobal.numItems, i);
 		if ((item == MENU_OFFSET_BEFORE_FIRST_ENTRY) || (item == MENU_OFFSET_AFTER_LAST_ENTRY))
 		{
 			continue;
 		}
 
-		snprintf(line, sizeof(line), "%-10s%s", labels[item], values[item]);
-		menuDisplayEntry(i, item, line, 10, THEME_ITEM_FG_MENU_ITEM, THEME_ITEM_FG_OPTIONS_VALUE, THEME_ITEM_BG);
+		if (item == 2)
+		{
+			menuDisplayEntry(i, item, labels[item], 0, THEME_ITEM_FG_MENU_ITEM, THEME_ITEM_FG_OPTIONS_VALUE, THEME_ITEM_BG);
+		}
+		else
+		{
+			snprintf(line, sizeof(line), "%-10s%s", labels[item], values[item]);
+			menuDisplayEntry(i, item, line, 10, THEME_ITEM_FG_MENU_ITEM, THEME_ITEM_FG_OPTIONS_VALUE, THEME_ITEM_BG);
+		}
 	}
 
 	drawKeyBar("GREEN EDIT  RED BACK");
@@ -151,24 +151,14 @@ static void handleEvent(uiEvent_t *ev)
 		textEditResult_t result = uiTextEditHandleEvent(ev);
 		if (result == TEXT_EDIT_CHANGED)
 		{
-			uiTextEditDraw("Callsign", "APRS uses first 6");
+			uiTextEditDraw("Radio name", "APRS uses first 6");
 		}
 		else if (result == TEXT_EDIT_DONE)
 		{
 			editMode = IDENTITY_EDIT_NONE;
-			if (callsignIsValid(callsignEdit) && codeplugSetRadioName(callsignEdit))
-			{
-				memcpy(callsign, callsignEdit, sizeof(callsign));
-				soundSetMelody(MELODY_ACK_BEEP);
-				updateScreen(false);
-			}
-			else
-			{
-				soundSetMelody(MELODY_ERROR_BEEP);
-				editMode = IDENTITY_EDIT_CALLSIGN;
-				uiTextEditStart(callsignEdit, IDENTITY_CALLSIGN_MAX, true);
-				uiTextEditDraw("Callsign", "APRS uses first 6");
-			}
+			nameChanged = (strcmp(savedCallsign, callsignEdit) != 0);
+			memcpy(callsign, callsignEdit, sizeof(callsign));
+			updateScreen(false);
 		}
 		else if (result == TEXT_EDIT_CANCEL)
 		{
@@ -187,19 +177,23 @@ static void handleEvent(uiEvent_t *ev)
 	{
 		if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN))
 		{
-			if (codeplugSetUserDMRID(pendingDmrId))
-			{
-				uiDataGlobal.userDMRId = pendingDmrId;
-				uiDataGlobal.manualOverrideDMRId = 0;
-				trxDMRID = pendingDmrId;
-				editMode = IDENTITY_EDIT_NONE;
-				soundSetMelody(MELODY_ACK_BEEP);
-				updateScreen(false);
-			}
-			else
-			{
-				soundSetMelody(MELODY_ERROR_BEEP);
-			}
+			pendingDmrId = enteredDmrId;
+			idChanged = (pendingDmrId != uiDataGlobal.userDMRId);
+			editMode = IDENTITY_EDIT_NONE;
+			updateScreen(false);
+		}
+		else if (KEYCHECK_SHORTUP(ev->keys, KEY_RED))
+		{
+			editMode = IDENTITY_EDIT_NONE;
+			updateScreen(false);
+		}
+		return;
+	}
+	if (editMode == IDENTITY_CONFIRM_DISCARD)
+	{
+		if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN))
+		{
+			menuSystemPopPreviousMenu();
 		}
 		else if (KEYCHECK_SHORTUP(ev->keys, KEY_RED))
 		{
@@ -226,14 +220,26 @@ static void handleEvent(uiEvent_t *ev)
 			{
 				startCallsignEdit();
 			}
-			else
+			else if (menuDataGlobal.currentItemIndex == 1)
 			{
 				startDmrIdEdit();
+			}
+			else
+			{
+				saveIdentity();
 			}
 		}
 		else if (KEYCHECK_SHORTUP(ev->keys, KEY_RED))
 		{
-			menuSystemPopPreviousMenu();
+			if (nameChanged || idChanged)
+			{
+				editMode = IDENTITY_CONFIRM_DISCARD;
+				updateEditScreen();
+			}
+			else
+			{
+				menuSystemPopPreviousMenu();
+			}
 		}
 	}
 }
@@ -242,8 +248,8 @@ static void startCallsignEdit(void)
 {
 	memcpy(callsignEdit, callsign, sizeof(callsignEdit));
 	editMode = IDENTITY_EDIT_CALLSIGN;
-	uiTextEditStart(callsignEdit, IDENTITY_CALLSIGN_MAX, true);
-	uiTextEditDraw("Callsign", "APRS uses first 6");
+	uiTextEditStartRadioName(callsignEdit, IDENTITY_CALLSIGN_MAX);
+	uiTextEditDraw("Radio name", "APRS uses first 6");
 }
 
 static void startDmrIdEdit(void)
@@ -280,9 +286,9 @@ static void handleDmrIdEntry(uiEvent_t *ev)
 	else if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN))
 	{
 		unsigned long id = strtoul(dmrIdDigits, NULL, 10);
-		if ((len > 0U) && (id <= MAX_TG_OR_PC_VALUE))
+		if ((len > 0U) && (id >= MIN_TG_OR_PC_VALUE) && (id <= MAX_TG_OR_PC_VALUE))
 		{
-			pendingDmrId = (uint32_t)id;
+			enteredDmrId = (uint32_t)id;
 			editMode = IDENTITY_CONFIRM_DMR_ID;
 			keypadAlphaEnable = true;
 			updateEditScreen();
@@ -316,11 +322,17 @@ static void updateEditScreen(void)
 		displayPrintCentered(88, value, FONT_SIZE_1);
 		drawKeyBar("DIGITS  # DEL  * CLEAR  RED BACK");
 	}
+	else if (editMode == IDENTITY_CONFIRM_DISCARD)
+	{
+		menuDisplayTitle("Discard changes");
+		displayPrintCentered(50, "Discard changes?", FONT_SIZE_2);
+		drawKeyBar("GREEN DISCARD  RED BACK");
+	}
 	else
 	{
 		menuDisplayTitle("Confirm DMR ID");
 		displayPrintCentered(31, "CHANGE RADIO ID?", FONT_SIZE_1_BOLD);
-		snprintf(value, sizeof(value), "%lu", (unsigned long)pendingDmrId);
+		snprintf(value, sizeof(value), "%lu", (unsigned long)enteredDmrId);
 		displayPrintCentered(52, value, FONT_SIZE_3);
 		displayPrintCentered(84, "Affects DMR transmit", FONT_SIZE_1);
 		drawKeyBar("GREEN CONFIRM  RED CANCEL");
@@ -342,23 +354,32 @@ static void drawKeyBar(const char *text)
 	displayThemeResetToDefault();
 }
 
-static bool callsignIsValid(const char *text)
+static void saveIdentity(void)
 {
-	size_t len = strlen(text);
-	if (len > IDENTITY_CALLSIGN_MAX)
+	if ((nameChanged == false) && (idChanged == false))
 	{
-		return false;
+		menuSystemPopPreviousMenu();
+		return;
 	}
-
-	for (size_t i = 0; i < len; i++)
+	if (codeplugSetIdentity(nameChanged ? callsign : NULL, idChanged ? &pendingDmrId : NULL) == false)
 	{
-		if (!(((text[i] >= 'A') && (text[i] <= 'Z')) || ((text[i] >= '0') && (text[i] <= '9'))))
+		soundSetMelody(MELODY_ERROR_BEEP);
+		return;
+	}
+	if (idChanged)
+	{
+		uint32_t oldId = uiDataGlobal.userDMRId;
+		uiDataGlobal.userDMRId = pendingDmrId;
+		if ((uiDataGlobal.manualOverrideDMRId == 0U) && (trxDMRID == oldId))
 		{
-			return false;
+			trxDMRID = pendingDmrId;
 		}
 	}
-
-	return true;
+	nameChanged = false;
+	idChanged = false;
+	memcpy(savedCallsign, callsign, sizeof(savedCallsign));
+	soundSetMelody(MELODY_ACK_BEEP);
+	menuSystemPopPreviousMenu();
 }
 
 static void exitCallback(void *data)

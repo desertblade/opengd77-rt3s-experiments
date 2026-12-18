@@ -182,7 +182,7 @@ static void updateScreen(bool isFirstRun)
 		displayPrintCentered(38, frequency, FONT_SIZE_1);
 		displayPrintCentered(55, line, FONT_SIZE_3);
 		displayPrintCentered(83, "This cannot be undone", FONT_SIZE_1);
-		drawKeyBar("GREEN DELETE  RED CANCEL");
+		drawKeyBar("GRN DELETE  RED BACK");
 	}
 	else
 	{
@@ -255,6 +255,14 @@ static void handleEvent(uiEvent_t *ev)
 		{
 			if (menuDataGlobal.currentItemIndex == 0)
 			{
+				if (settingsIsOptionBitSet(BIT_CHANNELS_ARE_READ_ONLY))
+				{
+					setupError = "Channels are read-only";
+					errorReturnState = APRS_SETUP_MAIN_MENU;
+					setupState = APRS_SETUP_ERROR;
+					updateScreen(false);
+					return;
+				}
 				uint8_t mode = settingsVFOChannel[nonVolatileSettings.currentVFONumber].chMode;
 				if (mode != RADIO_MODE_DIGITAL)
 				{
@@ -438,6 +446,8 @@ static void editSelectedChannel(void)
 	settingsSet(nonVolatileSettings.currentZone, (int16_t)(codeplugZonesGetCount() - 1));
 	codeplugSetLastUsedChannelInZone(-1, channelIndex);
 	settingsSaveIfNeeded(true);
+	// The channel root can otherwise reuse the previous channel's cached data.
+	channelScreenChannelData.rxFreq = 0U;
 	menuSystemPopAllAndDisplaySpecificRootMenu(UI_CHANNEL_MODE, true);
 	menuSystemPushNewMenu(MENU_CHANNEL_DETAILS);
 }

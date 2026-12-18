@@ -43,9 +43,12 @@ static uint32_t coverageCount = 0xFFFFFFFFU; // unknown until the first access
 FIELD_DATA_CCM_SECTION uint32_t fieldToolsScratch[FIELD_SCRATCH_SIZE / sizeof(uint32_t)];
 
 // --- PACE --------------------------------------------------------------------------------
-static void paceRead(paceStore_t *store)
+static bool paceRead(paceStore_t *store)
 {
-	SPI_Flash_read(PACE_ADDRESS, (uint8_t *)store, sizeof(paceStore_t));
+	if (SPI_Flash_read(PACE_ADDRESS, (uint8_t *)store, sizeof(paceStore_t)) == false)
+	{
+		return false;
+	}
 	if (store->magic != PACE_MAGIC)
 	{
 		store->magic = PACE_MAGIC;
@@ -56,6 +59,7 @@ static void paceRead(paceStore_t *store)
 			store->slots[i].channelNumber = 0;
 		}
 	}
+	return true;
 }
 
 bool fieldPaceGet(int slot, paceSlot_t *data)
@@ -67,7 +71,10 @@ bool fieldPaceGet(int slot, paceSlot_t *data)
 		return false;
 	}
 
-	paceRead(&store);
+	if (paceRead(&store) == false)
+	{
+		return false;
+	}
 	*data = store.slots[slot];
 	return ((data->zoneNumber >= 0) && (data->channelNumber > 0) && (data->channelNumber <= 1024));
 }
@@ -86,6 +93,45 @@ static bool storeWrite(const paceStore_t *store)
 	return SPI_Flash_write(PACE_ADDRESS, (uint8_t *)store, sizeof(paceStore_t));
 }
 
+// PACE and Sked share sector 0 with replies and waypoints. Preserve the
+// remaining bytes and program the sector once for a combined update.
+static bool writeReferenceChanges(const paceStore_t *pace, const paceStore_t *originalPace,
+		bool paceChanged, const fieldSked_t *skeds, const fieldSked_t *originalSkeds, bool skedChanged)
+{
+	if ((paceChanged == false) && (skedChanged == false))
+	{
+		return true;
+	}
+	if (SPI_Flash_read(PACE_ADDRESS, SPI_Flash_sectorbuffer, SECTOR_SIZE) == false)
+	{
+		return false;
+	}
+	if (paceChanged)
+	{
+		memcpy(SPI_Flash_sectorbuffer, pace, sizeof(*pace));
+	}
+	if (skedChanged)
+	{
+		memcpy(SPI_Flash_sectorbuffer + FIELD_SKEDS_OFFSET, skeds, sizeof(fieldSked_t) * FIELD_SKED_SLOTS);
+	}
+	if (SPI_Flash_write(PACE_ADDRESS, SPI_Flash_sectorbuffer, SECTOR_SIZE))
+	{
+		return true;
+	}
+	// The buffer still contains the untouched sector bytes. Restore the
+	// original records and attempt a full-sector recovery after a failed write.
+	if (paceChanged)
+	{
+		memcpy(SPI_Flash_sectorbuffer, originalPace, sizeof(*originalPace));
+	}
+	if (skedChanged)
+	{
+		memcpy(SPI_Flash_sectorbuffer + FIELD_SKEDS_OFFSET, originalSkeds, sizeof(fieldSked_t) * FIELD_SKED_SLOTS);
+	}
+	SPI_Flash_write(PACE_ADDRESS, SPI_Flash_sectorbuffer, SECTOR_SIZE);
+	return false;
+}
+
 bool fieldPaceSet(int slot, const paceSlot_t *data)
 {
 	paceStore_t storeBuf;
@@ -96,7 +142,10 @@ bool fieldPaceSet(int slot, const paceSlot_t *data)
 		return false;
 	}
 
-	paceRead(store);
+	if (paceRead(store) == false)
+	{
+		return false;
+	}
 	if (data != NULL)
 	{
 		store->slots[slot] = *data;
@@ -278,9 +327,14 @@ bool fieldDataClearChannelReferences(int channelNumber)
 	}
 
 	paceStore_t paceStore;
+	paceStore_t originalPaceStore;
 	bool clearedPace[PACE_SLOTS] = { false };
 	bool paceChanged = false;
-	paceRead(&paceStore);
+	if (paceRead(&paceStore) == false)
+	{
+		return false;
+	}
+	originalPaceStore = paceStore;
 	for (int slot = 0; slot < PACE_SLOTS; slot++)
 	{
 		paceSlot_t *pace = &paceStore.slots[slot];
@@ -293,16 +347,17 @@ bool fieldDataClearChannelReferences(int channelNumber)
 			paceChanged = true;
 		}
 	}
-	if (paceChanged && (storeWrite(&paceStore) == false))
+	fieldSked_t skeds[FIELD_SKED_SLOTS];
+	fieldSked_t originalSkeds[FIELD_SKED_SLOTS];
+	bool skedChanged = false;
+	if (SPI_Flash_read(SKEDS_ADDRESS, (uint8_t *)originalSkeds, sizeof(originalSkeds)) == false)
 	{
 		return false;
 	}
-
-	fieldSked_t skeds[FIELD_SKED_SLOTS];
-	bool skedChanged = false;
+	memcpy(skeds, originalSkeds, sizeof(skeds));
 	for (int slot = 0; slot < FIELD_SKED_SLOTS; slot++)
 	{
-		if (fieldSkedGet(slot, &skeds[slot]) == false)
+		if ((skeds[slot].magic != SKED_MAGIC) || (skedTimeIsValid(&skeds[slot].time) == false))
 		{
 			continue;
 		}
@@ -320,12 +375,14 @@ bool fieldDataClearChannelReferences(int channelNumber)
 		}
 	}
 
-	return ((!skedChanged) || SPI_Flash_write(SKEDS_ADDRESS, (uint8_t *)skeds, sizeof(skeds)));
+	return writeReferenceChanges(&paceStore, &originalPaceStore, paceChanged,
+			skeds, originalSkeds, skedChanged);
 }
 
-bool fieldDataAdjustZoneReferencesAfterDelete(int deletedZoneNumber, int newAllChannelsZoneNumber)
+static bool adjustZoneReferences(int zoneNumber, int allChannelsZoneNumber, bool inserting)
 {
-	if ((deletedZoneNumber < 0) || (newAllChannelsZoneNumber < 0))
+	if ((zoneNumber < 0) || (allChannelsZoneNumber < 0) ||
+			(inserting && (zoneNumber > allChannelsZoneNumber)))
 	{
 		return false;
 	}
@@ -333,37 +390,45 @@ bool fieldDataAdjustZoneReferencesAfterDelete(int deletedZoneNumber, int newAllC
 	paceStore_t paceStore;
 	paceStore_t originalPaceStore;
 	bool paceChanged = false;
-	paceRead(&paceStore);
+	if (paceRead(&paceStore) == false)
+	{
+		return false;
+	}
 	originalPaceStore = paceStore;
 	for (int slot = 0; slot < PACE_SLOTS; slot++)
 	{
 		paceSlot_t *pace = &paceStore.slots[slot];
 		if ((pace->zoneNumber >= 0) && (pace->channelNumber > 0) && (pace->channelNumber <= 1024))
 		{
-			if (pace->zoneNumber == deletedZoneNumber)
+			if (inserting && (pace->zoneNumber >= zoneNumber) &&
+					(pace->zoneNumber <= allChannelsZoneNumber))
 			{
-				pace->zoneNumber = (int16_t)newAllChannelsZoneNumber;
+				pace->zoneNumber++;
 				paceChanged = true;
 			}
-			else if (pace->zoneNumber > deletedZoneNumber)
+			else if (!inserting && (pace->zoneNumber == zoneNumber))
+			{
+				pace->zoneNumber = (int16_t)allChannelsZoneNumber;
+				paceChanged = true;
+			}
+			else if (!inserting && (pace->zoneNumber > zoneNumber))
 			{
 				pace->zoneNumber--;
 				paceChanged = true;
 			}
 		}
 	}
-	if (paceChanged && (storeWrite(&paceStore) == false))
-	{
-		storeWrite(&originalPaceStore);
-		return false;
-	}
-
 	fieldSked_t skeds[FIELD_SKED_SLOTS];
 	fieldSked_t originalSkeds[FIELD_SKED_SLOTS];
 	bool skedChanged = false;
+	if (SPI_Flash_read(SKEDS_ADDRESS, (uint8_t *)originalSkeds, sizeof(originalSkeds)) == false)
+	{
+		return false;
+	}
+	memcpy(skeds, originalSkeds, sizeof(skeds));
 	for (int slot = 0; slot < FIELD_SKED_SLOTS; slot++)
 	{
-		if (fieldSkedGet(slot, &skeds[slot]) == false)
+		if ((skeds[slot].magic != SKED_MAGIC) || (skedTimeIsValid(&skeds[slot].time) == false))
 		{
 			continue;
 		}
@@ -372,12 +437,18 @@ bool fieldDataAdjustZoneReferencesAfterDelete(int deletedZoneNumber, int newAllC
 		if ((skeds[slot].time.tune == SKED_TUNE_CHANNEL) &&
 				(channel->zoneNumber >= 0) && (channel->channelNumber > 0) && (channel->channelNumber <= 1024))
 		{
-			if (channel->zoneNumber == deletedZoneNumber)
+			if (inserting && (channel->zoneNumber >= zoneNumber) &&
+					(channel->zoneNumber <= allChannelsZoneNumber))
 			{
-				channel->zoneNumber = (int16_t)newAllChannelsZoneNumber;
+				channel->zoneNumber++;
 				skedChanged = true;
 			}
-			else if (channel->zoneNumber > deletedZoneNumber)
+			else if (!inserting && (channel->zoneNumber == zoneNumber))
+			{
+				channel->zoneNumber = (int16_t)allChannelsZoneNumber;
+				skedChanged = true;
+			}
+			else if (!inserting && (channel->zoneNumber > zoneNumber))
 			{
 				channel->zoneNumber--;
 				skedChanged = true;
@@ -385,18 +456,18 @@ bool fieldDataAdjustZoneReferencesAfterDelete(int deletedZoneNumber, int newAllC
 		}
 	}
 
-	memcpy(originalSkeds, skeds, sizeof(originalSkeds));
-	if (skedChanged && (SPI_Flash_write(SKEDS_ADDRESS, (uint8_t *)skeds, sizeof(skeds)) == false))
-	{
-		if (paceChanged)
-		{
-			storeWrite(&originalPaceStore);
-		}
-		SPI_Flash_write(SKEDS_ADDRESS, (uint8_t *)originalSkeds, sizeof(originalSkeds));
-		return false;
-	}
+	return writeReferenceChanges(&paceStore, &originalPaceStore, paceChanged,
+			skeds, originalSkeds, skedChanged);
+}
 
-	return true;
+bool fieldDataAdjustZoneReferencesAfterDelete(int deletedZoneNumber, int newAllChannelsZoneNumber)
+{
+	return adjustZoneReferences(deletedZoneNumber, newAllChannelsZoneNumber, false);
+}
+
+bool fieldDataAdjustZoneReferencesForInsert(int insertedZoneNumber, int oldAllChannelsZoneNumber)
+{
+	return adjustZoneReferences(insertedZoneNumber, oldAllChannelsZoneNumber, true);
 }
 
 // --- coverage survey -----------------------------------------------------------------------
@@ -419,7 +490,10 @@ uint32_t fieldCoverageCount(void)
 	{
 		paceStore_t store;
 
-		paceRead(&store);
+		if (paceRead(&store) == false)
+		{
+			return 0U;
+		}
 		if (store.coverageMagic != COVERAGE_MAGIC)
 		{
 			fieldCoverageClear(); // first use: erase what the GPS log may have left there
@@ -488,7 +562,10 @@ void fieldCoverageClear(void)
 	}
 	coverageCount = 0U;
 
-	paceRead(&store);
+	if (paceRead(&store) == false)
+	{
+		return;
+	}
 	if (store.coverageMagic != COVERAGE_MAGIC)
 	{
 		store.coverageMagic = COVERAGE_MAGIC;

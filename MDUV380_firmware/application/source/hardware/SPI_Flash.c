@@ -112,6 +112,10 @@ bool SPI_Flash_read(uint32_t addr, uint8_t *dataBuf, int size)
 
 bool SPI_Flash_write(uint32_t addr, uint8_t *dataBuf, int size)
 {
+	if ((dataBuf == NULL) || (size <= 0))
+	{
+		return false;
+	}
 	bool retVal = true;
 	int flashWritePos = addr;
 	int flashSector;
@@ -119,7 +123,7 @@ bool SPI_Flash_write(uint32_t addr, uint8_t *dataBuf, int size)
 	int bytesToWriteInCurrentSector = size;
 
 	flashSector	= flashWritePos / 4096;
-	flashEndSector = (flashWritePos + size) / 4096;
+	flashEndSector = (flashWritePos + size - 1) / 4096;
 
 	if (flashSector != flashEndSector)
 	{
@@ -131,7 +135,10 @@ bool SPI_Flash_write(uint32_t addr, uint8_t *dataBuf, int size)
 		SPI_Flash_read(flashSector * 4096, SPI_Flash_sectorbuffer, 4096);
 	}
 	uint8_t *writePos = SPI_Flash_sectorbuffer + flashWritePos - (flashSector * 4096);
-	memcpy(writePos, dataBuf, bytesToWriteInCurrentSector);
+	if (writePos != dataBuf)
+	{
+		memcpy(writePos, dataBuf, bytesToWriteInCurrentSector);
+	}
 
 	retVal = SPI_Flash_eraseSector(flashSector * 4096);
 	if (!retVal)

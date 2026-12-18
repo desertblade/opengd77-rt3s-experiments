@@ -35,7 +35,7 @@
 #else
 #define LANGUAGE_TAG_MAGIC_NUMBER { 'G', 'D', '7', '7' }, { 'L', 'A', 'N', 'G' } // Never change this tag.
 #endif
-#define LANGUAGE_TAG_VERSION      { 0x00, 0x00, 0x00, 0x0A } // Bump the version each time the language struct is changed
+#define LANGUAGE_TAG_VERSION      { 0x00, 0x00, 0x00, 0x1A } // Bump when the language struct changes; PR 65 uses 0x19
 
 typedef struct
 {
@@ -348,6 +348,7 @@ typedef struct
    const char aprs_replies[LANGUAGE_TEXTS_LENGTH];// Fork: APRS options entry: canned message texts
    const char aprs_global[LANGUAGE_TEXTS_LENGTH];// Fork: APRS options entry: global beacon profile
    const char global_squelch[LANGUAGE_TEXTS_LENGTH];// MaxLen: 16 including ':' and .on or .off
+   const char radio_setup[LANGUAGE_TEXTS_LENGTH];// Fork: main-menu entry for radio setup
 } stringsTable_t;
 
 #endif // _OPENGD77_UILANGUAGE_H_

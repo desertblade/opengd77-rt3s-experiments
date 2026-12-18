@@ -176,7 +176,6 @@ typedef struct
 #define MENU_STRING_DECODERS      (-3)
 #define MENU_STRING_DMR_SMS       (-4)
 #define MENU_STRING_IDENTITY      (-6)
-#define MENU_STRING_RADIO_SETUP  (-7)
 #define MENU_STRING_CHANNEL_SETUP (-8)
 #define MENU_STRING_ZONE_SETUP    (-9)
 const char *menuItemName(const menuItemNewData_t *item);  // NULL: no name
