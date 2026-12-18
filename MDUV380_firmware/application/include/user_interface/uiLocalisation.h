@@ -30,7 +30,18 @@
 
 #include "user_interface/languages/uiLanguage.h"
 
+#if defined(PLATFORM_MDUV380)
+// The loader writes the second table followed by its guide data as one .gla.
+typedef struct
+{
+	stringsTable_t tables[2];
+	radioGuideTextTable_t userGuide;
+} languageStorage_t;
+extern const languageStorage_t languageStorage;
+#define languages (languageStorage.tables)
+#else
 extern const stringsTable_t languages[];
+#endif
 extern const stringsTable_t *currentLanguage;
 
 typedef enum

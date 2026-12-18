@@ -341,9 +341,6 @@ const stringsTable_t turkishLanguage =
 .aprs_global			= "Global", // MaxLen: 16
 .radio_guide			= "Radyo kilavuzu",
 .global_squelch			= "Ortak SQL",
-.radioGuideText = {
-#include "radio_guide/turkish.inc"
-},
 };
 /********************************************************************
  *

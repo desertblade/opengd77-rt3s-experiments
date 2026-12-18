@@ -40,6 +40,8 @@ MDUV380_firmware/tests/aprs_rx/test_gps
 
 # Generated language pack builder outputs
 /MDUV380_firmware/application/include/user_interface/languages/src/languages_builder
+/MDUV380_firmware/application/include/user_interface/languages/src/languages_builder_base
 /MDUV380_firmware/application/include/user_interface/languages/src/Languages.zip
 /MDUV380_firmware/application/include/user_interface/languages/src/*.gla
 /MDUV380_firmware/application/include/user_interface/languages/src/languages/
+/MDUV380_firmware/application/include/user_interface/languages/src/languages-base/

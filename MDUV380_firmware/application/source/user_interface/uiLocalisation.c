@@ -49,6 +49,30 @@ const stringsTable_t userLanguage = { .magicNumber = { LANGUAGE_TAG_MAGIC_NUMBER
  * Add new languages at the end of the list
  *
  */
+#if defined(PLATFORM_MDUV380)
+// Keep the two standard tables contiguous for the firmware loader. The second
+// table's guide follows immediately, matching the layout of a guide .gla.
+_Static_assert(offsetof(languageStorage_t, userGuide) == 2 * sizeof(stringsTable_t),
+		"language pack layout must match the loader");
+const languageStorage_t languageStorage __attribute__((section(".upper_text"))) =
+{
+	.tables = {
+		englishLanguage,
+#if defined(LANGUAGE_BUILD_JAPANESE)
+		japaneseLanguage
+#else
+		userLanguage
+#endif
+	},
+	.userGuide = {
+#if defined(LANGUAGE_BUILD_JAPANESE)
+#include "user_interface/languages/radio_guide/japanese.inc"
+#else
+		{ 0 }
+#endif
+	}
+};
+#else
 const stringsTable_t languages[]=
 {
 		englishLanguage,        // englishLanguageName
@@ -58,6 +82,7 @@ const stringsTable_t languages[]=
 		userLanguage // User language, written by the CPS
 #endif
 };
+#endif
 const stringsTable_t *currentLanguage;
 
 

@@ -109,6 +109,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       table_version: ${{ steps.table_version.outputs.value }}
+      base_table_version: ${{ steps.table_version.outputs.base }}
 
     steps:
       - name: Checkout
@@ -122,11 +123,12 @@ jobs:
           from pathlib import Path
 
           header = Path("MDUV380_firmware/application/include/user_interface/languages/uiLanguage.h").read_text()
-          match = re.search(r"^#define LANGUAGE_TAG_VERSION\s+\{([^}]+)\}", header, re.MULTILINE)
-          if not match:
-              raise SystemExit("Language table version not found")
-          version = bytes(int(value.strip(), 16) for value in match.group(1).split(","))
-          print(f"value=0x{int.from_bytes(version, 'big'):02X}")
+          matches = re.findall(r"^#define LANGUAGE_TAG_VERSION\s+\{([^}]+)\}", header, re.MULTILINE)
+          if len(matches) != 2:
+              raise SystemExit("Expected guide and base language table versions")
+          for name, match in zip(("value", "base"), matches):
+              version = bytes(int(value.strip(), 16) for value in match.split(","))
+              print(f"{name}=0x{int.from_bytes(version, 'big'):02X}")
           PY
 
       - name: Validate all language tables
@@ -142,6 +144,7 @@ jobs:
           path: |
             MDUV380_firmware/application/include/user_interface/languages/src/Languages.zip
             MDUV380_firmware/application/include/user_interface/languages/src/languages/*.gla
+            MDUV380_firmware/application/include/user_interface/languages/src/languages-base/*.gla
           if-no-files-found: error
 
   release:
@@ -197,10 +200,12 @@ jobs:
 
             ### Language packs
 
-            Install the `.gla` files from `OpenGD77_Languages.zip` with this
-            firmware. This release uses language table version
-            `${{ needs.language-packs.outputs.table_version }}`. Packs from other
-            table versions are rejected and the radio selects English.
+            Install `.gla` files from `OpenGD77_Languages.zip` with this firmware.
+            Use `languages/` for RT3S and MD-UV380 builds
+            (version `${{ needs.language-packs.outputs.table_version }}`).
+            Use `languages-base/` for RT84 and DM-1701 builds
+            (version `${{ needs.language-packs.outputs.base_table_version }}`).
+            Packs from other table versions are rejected.
             After installing a matching pack, select it again under
             **Options → Language**.
 

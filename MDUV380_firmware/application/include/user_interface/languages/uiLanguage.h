@@ -35,7 +35,13 @@
 #else
 #define LANGUAGE_TAG_MAGIC_NUMBER { 'G', 'D', '7', '7' }, { 'L', 'A', 'N', 'G' } // Never change this tag.
 #endif
-#define LANGUAGE_TAG_VERSION      { 0x00, 0x00, 0x00, 0x0C } // Bump the version each time the language struct is changed
+// Guide packs append a separate table to the standard language table.
+#if defined(PLATFORM_MDUV380) || defined(RADIO_GUIDE_LANGUAGE_PACK)
+#define LANGUAGE_HAS_RADIO_GUIDE 1
+#define LANGUAGE_TAG_VERSION      { 0x00, 0x00, 0x00, 0x0C }
+#else
+#define LANGUAGE_TAG_VERSION      { 0x00, 0x00, 0x00, 0x0B }
+#endif
 
 typedef enum
 {
@@ -145,6 +151,8 @@ typedef enum
 	RADIO_GUIDE_TEXT_QUICKKEYS_SETUP_SUFFIX,
 	RADIO_GUIDE_TEXT_COUNT
 } radioGuideTextIndex_t;
+
+typedef char radioGuideTextTable_t[RADIO_GUIDE_TEXT_COUNT][LANGUAGE_TEXTS_LENGTH];
 
 typedef struct
 {
@@ -458,7 +466,6 @@ typedef struct
    const char aprs_global[LANGUAGE_TEXTS_LENGTH];// Fork: APRS options entry: global beacon profile
    const char radio_guide[LANGUAGE_TEXTS_LENGTH];// Fork: Options-menu entry for the on-radio shortcut guide
    const char global_squelch[LANGUAGE_TEXTS_LENGTH];// MaxLen: 16 including ':' and .on or .off
-   const char radioGuideText[RADIO_GUIDE_TEXT_COUNT][LANGUAGE_TEXTS_LENGTH];// On-radio guide page titles and descriptions
 } stringsTable_t;
 
 #endif // _OPENGD77_UILANGUAGE_H_

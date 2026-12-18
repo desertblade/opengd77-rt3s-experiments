@@ -13,19 +13,22 @@
 
 #if defined(PLATFORM_MDUV380)
 
-/* Empty user-language tables fall back to the complete English guide. */
+/* The English guide stays with this object in .upper_text. */
+static const radioGuideTextTable_t englishGuide = {
+#include "user_interface/languages/radio_guide/english.inc"
+};
+
+/* Empty user-language entries fall back to the English guide. */
 static const char *guideText(radioGuideTextIndex_t index)
 {
-	const char *translated = currentLanguage->radioGuideText[index];
-
-	if (translated[0] == '\0')
+	if ((currentLanguage != &languages[englishLanguageName]) &&
+			(languageStorage.userGuide[index][0] != 0))
 	{
-		return languages[englishLanguageName].radioGuideText[index];
+		return languageStorage.userGuide[index];
 	}
 
-	return translated;
+	return englishGuide[index];
 }
-
 
 #define HELP_ROW_HEIGHT  FONT_SIZE_1_HEIGHT
 #define HELP_FOOTER_H    17
