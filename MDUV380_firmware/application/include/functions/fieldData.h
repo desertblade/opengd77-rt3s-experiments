@@ -106,6 +106,7 @@ typedef struct
 bool fieldSkedGet(int slot, fieldSked_t *sked); // false: empty
 bool fieldSkedSet(int slot, const fieldSked_t *sked); // NULL deletes
 bool fieldDataClearChannelReferences(int channelNumber);
+bool fieldDataAdjustZoneReferencesAfterDelete(int deletedZoneNumber, int newAllChannelsZoneNumber);
 
 // Scratch RAM (CCM) for the field tool screens: only one of them is open at a time
 #define FIELD_SCRATCH_SIZE         128U

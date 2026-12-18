@@ -323,6 +323,82 @@ bool fieldDataClearChannelReferences(int channelNumber)
 	return ((!skedChanged) || SPI_Flash_write(SKEDS_ADDRESS, (uint8_t *)skeds, sizeof(skeds)));
 }
 
+bool fieldDataAdjustZoneReferencesAfterDelete(int deletedZoneNumber, int newAllChannelsZoneNumber)
+{
+	if ((deletedZoneNumber < 0) || (newAllChannelsZoneNumber < 0))
+	{
+		return false;
+	}
+
+	paceStore_t paceStore;
+	paceStore_t originalPaceStore;
+	bool paceChanged = false;
+	paceRead(&paceStore);
+	originalPaceStore = paceStore;
+	for (int slot = 0; slot < PACE_SLOTS; slot++)
+	{
+		paceSlot_t *pace = &paceStore.slots[slot];
+		if ((pace->zoneNumber >= 0) && (pace->channelNumber > 0) && (pace->channelNumber <= 1024))
+		{
+			if (pace->zoneNumber == deletedZoneNumber)
+			{
+				pace->zoneNumber = (int16_t)newAllChannelsZoneNumber;
+				paceChanged = true;
+			}
+			else if (pace->zoneNumber > deletedZoneNumber)
+			{
+				pace->zoneNumber--;
+				paceChanged = true;
+			}
+		}
+	}
+	if (paceChanged && (storeWrite(&paceStore) == false))
+	{
+		storeWrite(&originalPaceStore);
+		return false;
+	}
+
+	fieldSked_t skeds[FIELD_SKED_SLOTS];
+	fieldSked_t originalSkeds[FIELD_SKED_SLOTS];
+	bool skedChanged = false;
+	for (int slot = 0; slot < FIELD_SKED_SLOTS; slot++)
+	{
+		if (fieldSkedGet(slot, &skeds[slot]) == false)
+		{
+			continue;
+		}
+
+		paceSlot_t *channel = &skeds[slot].channel;
+		if ((skeds[slot].time.tune == SKED_TUNE_CHANNEL) &&
+				(channel->zoneNumber >= 0) && (channel->channelNumber > 0) && (channel->channelNumber <= 1024))
+		{
+			if (channel->zoneNumber == deletedZoneNumber)
+			{
+				channel->zoneNumber = (int16_t)newAllChannelsZoneNumber;
+				skedChanged = true;
+			}
+			else if (channel->zoneNumber > deletedZoneNumber)
+			{
+				channel->zoneNumber--;
+				skedChanged = true;
+			}
+		}
+	}
+
+	memcpy(originalSkeds, skeds, sizeof(originalSkeds));
+	if (skedChanged && (SPI_Flash_write(SKEDS_ADDRESS, (uint8_t *)skeds, sizeof(skeds)) == false))
+	{
+		if (paceChanged)
+		{
+			storeWrite(&originalPaceStore);
+		}
+		SPI_Flash_write(SKEDS_ADDRESS, (uint8_t *)originalSkeds, sizeof(originalSkeds));
+		return false;
+	}
+
+	return true;
+}
+
 // --- coverage survey -----------------------------------------------------------------------
 static uint32_t pointAddress(uint32_t index)
 {

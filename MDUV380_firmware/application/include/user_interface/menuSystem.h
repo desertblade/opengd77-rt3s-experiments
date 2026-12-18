@@ -178,6 +178,7 @@ typedef struct
 #define MENU_STRING_IDENTITY      (-6)
 #define MENU_STRING_RADIO_SETUP  (-7)
 #define MENU_STRING_CHANNEL_SETUP (-8)
+#define MENU_STRING_ZONE_SETUP    (-9)
 const char *menuItemName(const menuItemNewData_t *item);  // NULL: no name
 void menuItemNamePrompt(const menuItemNewData_t *item);   // voice prompt of the name
 
@@ -383,6 +384,9 @@ enum MENU_SCREENS
 	MENU_THEME_ITEMS_BROWSER,
 	MENU_COLOUR_PICKER,
 #endif
+#if !defined(PLATFORM_GD77S)
+	MENU_ZONE_EDITOR,// on-radio zone membership and zone editor
+#endif
 	NUM_MENU_ENTRIES
 };
 
@@ -536,6 +540,7 @@ menuStatus_t menuRadioInfos(uiEvent_t *event, bool isFirstRun);
 #if !defined(PLATFORM_GD77S)
 menuStatus_t menuChannelEditor(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuIdentityEditor(uiEvent_t *event, bool isFirstRun);
+menuStatus_t menuZoneEditor(uiEvent_t *event, bool isFirstRun);
 #endif
 
 menuStatus_t menuFirmwareInfoScreen(uiEvent_t *event, bool isFirstRun);

@@ -129,6 +129,9 @@ menuDataGlobal_t menuDataGlobal =
 				NULL,// Theme items browser
 				NULL,// Colour picker
 #endif
+#if !defined(PLATFORM_GD77S)
+					NULL,// Zone editor
+#endif
 		}
 };
 
@@ -207,6 +210,9 @@ static menuFunctionData_t menuFunctions[] =
 #if defined(HAS_COLOURS)
 		{ menuThemeItemsBrowser,    NULL, NULL, 0 },
 		{ menuColourPicker,         NULL, NULL, 0 },
+#endif
+#if !defined(PLATFORM_GD77S)
+		{ menuZoneEditor,           NULL, NULL, 0 },
 #endif
 };
 
@@ -771,6 +777,7 @@ static const menuItemNewData_t radioSetupMenuItems[] =
 {
 	{ MENU_STRING_IDENTITY, MENU_IDENTITY },
 	{ MENU_STRING_CHANNEL_SETUP, MENU_CHANNEL_EDITOR },
+	{ MENU_STRING_ZONE_SETUP, MENU_ZONE_EDITOR },
 	{ 281, MENU_QUICKKEYS },// stringOffset 281 = .quickkeys field
 };
 
@@ -802,6 +809,8 @@ const char *menuItemName(const menuItemNewData_t *item)
 			return "Identity";
 		case MENU_STRING_RADIO_SETUP:
 			return "Radio Setup";
+		case MENU_STRING_ZONE_SETUP:
+			return "Zone Setup";
 		default:
 			return NULL;
 	}

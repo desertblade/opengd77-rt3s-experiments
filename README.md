@@ -606,9 +606,9 @@ unread messages.
   falls back to a valid global profile. Your call is the radio name + that
   profile's SSID. Messages and ACKs use its QSY frequency when set.
 
-**Main menu → Radio Setup** contains **Identity**, **Channel Setup**, and
-**Quickkeys**. **Channel Setup** has **Add Channel**, **Edit Channel**, and
-**Delete Channel**. Add opens Channel Details with a draft based on the current
+**Main menu → Radio Setup** contains **Identity**, **Channel Setup**, **Zone
+Setup**, and **Quickkeys**. **Channel Setup** has **Add Channel**, **Edit
+Channel**, and **Delete Channel**. Add opens Channel Details with a draft based on the current
 VFO, so adding and editing use the same layout and controls. Choose FM or DMR
 in the **Mode** row. The knob adjusts RX/TX frequency and mode; LEFT/RIGHT on a
 frequency row selects a shift from TX while keeping TX fixed. Verify shift
@@ -623,6 +623,12 @@ the selected channel's name, number, and RX frequency. Deletion removes the
 channel from its zones, PACE slots, and related skeds; the last remaining
 channel cannot be deleted. APRS profiles are retained because they can be
 shared by other channels.
+
+**Zone Setup** lets you add, rename, and delete codeplug zones. Open a zone's
+**Channels** list to view every codeplug channel; `*` marks channels already in
+the zone, and **GREEN** toggles membership. Changes are written to the codeplug
+immediately. The virtual **All Channels** zone is maintained automatically
+and cannot be edited.
 
 **Identity** edits the radio callsign and DMR ID. The callsign accepts up to 8
 letters or digits (APRS uses the first 6). DMR ID changes require confirmation

@@ -114,8 +114,33 @@ int main(void)
 	CHECK(fieldSkedGet(2, &readBack) == false);
 	CHECK(fieldSkedGet(3, &readBack) == false);
 
-	printf(failures ? "field data channel deletion: %d FAILED\n" :
-			"field data channel deletion: all OK\n", failures);
+	const paceSlot_t deletedZonePace = { 1, 42 };
+	const paceSlot_t shiftedZonePace = { 3, 77 };
+	const paceSlot_t allChannelsPace = { 4, 88 };
+	CHECK(fieldPaceSet(0, &deletedZonePace));
+	CHECK(fieldPaceSet(1, &shiftedZonePace));
+	CHECK(fieldPaceSet(2, &allChannelsPace));
+
+	sked = directSked(42, true, SKED_TUNE_CHANNEL);
+	sked.channel.zoneNumber = 1;
+	CHECK(fieldSkedSet(0, &sked));
+	sked = directSked(77, true, SKED_TUNE_CHANNEL);
+	sked.channel.zoneNumber = 3;
+	CHECK(fieldSkedSet(1, &sked));
+	sked = directSked(88, true, SKED_TUNE_CHANNEL);
+	sked.channel.zoneNumber = 4;
+	CHECK(fieldSkedSet(2, &sked));
+
+	CHECK(fieldDataAdjustZoneReferencesAfterDelete(1, 3));
+	CHECK(fieldPaceGet(0, &pace) && (pace.zoneNumber == 3));
+	CHECK(fieldPaceGet(1, &pace) && (pace.zoneNumber == 2));
+	CHECK(fieldPaceGet(2, &pace) && (pace.zoneNumber == 3));
+	CHECK(fieldSkedGet(0, &readBack) && (readBack.channel.zoneNumber == 3));
+	CHECK(fieldSkedGet(1, &readBack) && (readBack.channel.zoneNumber == 2));
+	CHECK(fieldSkedGet(2, &readBack) && (readBack.channel.zoneNumber == 3));
+
+	printf(failures ? "field data channel/zone deletion: %d FAILED\n" :
+			"field data channel/zone deletion: all OK\n", failures);
 	free(flash);
 	return failures ? 1 : 0;
 }
