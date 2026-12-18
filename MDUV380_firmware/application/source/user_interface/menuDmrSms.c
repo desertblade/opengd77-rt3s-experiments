@@ -82,6 +82,8 @@ static uint32_t resultMs;          // when the result was first shown
 static char composeText[DMR_SMS_TEXT_MAX + 1]; // kept until a message is sent (a refused one can be edited again)
 #endif
 
+static void announce(bool header);
+
 static void ageString(uint32_t t, char *buf, size_t size)
 {
 	uint32_t now = (uint32_t)uiDataGlobal.dateTimeSecs;
@@ -794,6 +796,7 @@ static void sendDone(void)
 		view = VIEW_PICK; // refused before it was filed: the text can be sent again or edited
 	}
 	updateScreen();
+	announce(keyed == false);
 }
 
 static void handleCompose(uiEvent_t *ev)
@@ -814,22 +817,29 @@ static void handleCompose(uiEvent_t *ev)
 			{
 				soundSetMelody(MELODY_ERROR_BEEP);
 				uiTextEditStart(composeText, DMR_SMS_TEXT_MAX, false);
+				voicePromptsInit();
+				voicePromptsAppendLanguageString(currentLanguage->error);
+				voicePromptsPlay();
 			}
 			else
 			{
 				sendText(composeText);
+				announce(false);
 				return;
 			}
 		}
 		else if (res == TEXT_EDIT_CANCEL)
 		{
 			view = VIEW_PICK;
+			updateScreen();
+			announce(true);
+			return;
 		}
 		else if (res == TEXT_EDIT_NONE)
 		{
 			return;
 		}
-		updateScreen();
+		updateScreen(); // typed chars are said by the editor
 		return;
 	}
 
@@ -849,6 +859,8 @@ static void handleCompose(uiEvent_t *ev)
 
 	if (view == VIEW_TO)
 	{
+		bool header = false;
+
 		if (KEYCHECK_SHORTUP_NUMBER(ev->keys) && (BUTTONCHECK_DOWN(ev, BUTTON_SK2) == false))
 		{
 			uint32_t d = (uint32_t)(ev->keys.key - '0');
@@ -857,6 +869,9 @@ static void handleCompose(uiEvent_t *ev)
 			if ((v <= 0x00FFFFFFU) && (toId < 10000000U))
 			{
 				toId = v;
+				updateScreen();
+				announceChar(ev->keys.key); // the digit only
+				return;
 			}
 		}
 		else if (KEYCHECK_SHORTUP(ev->keys, KEY_LEFT))
@@ -878,23 +893,31 @@ static void handleCompose(uiEvent_t *ev)
 			if (toId == 0U)
 			{
 				soundSetMelody(MELODY_ERROR_BEEP);
+				voicePromptsInit();
+				voicePromptsAppendLanguageString(currentLanguage->error);
+				voicePromptsPlay();
 				return;
 			}
 			view = VIEW_PICK;
+			header = true;
 		}
 		else if (KEYCHECK_SHORTUP(ev->keys, KEY_RED))
 		{
 			view = returnView;
+			header = true;
 		}
 		else
 		{
 			return;
 		}
 		updateScreen();
+		announce(header);
 		return;
 	}
 
 	// VIEW_PICK
+	bool header = false;
+
 	if (KEYCHECK_PRESS(ev->keys, KEY_UP))
 	{
 		pickIndex = ((pickIndex > 0U) ? (pickIndex - 1U) : (PICK_ROWS - 1U));
@@ -912,6 +935,7 @@ static void handleCompose(uiEvent_t *ev)
 		{
 			snprintf(composeText, sizeof(composeText), "%s", text);
 			sendText(composeText);
+			announce(false);
 			return;
 		}
 		snprintf(composeText, sizeof(composeText), "%s", text); // RIGHT, or GREEN on an empty typed text
@@ -921,14 +945,186 @@ static void handleCompose(uiEvent_t *ev)
 	else if (KEYCHECK_SHORTUP(ev->keys, KEY_STAR) || KEYCHECK_SHORTUP(ev->keys, KEY_RED))
 	{
 		view = VIEW_TO;
+		header = true;
 	}
 	else
 	{
 		return;
 	}
 	updateScreen();
+	announce(header);
 }
 #endif
+
+// --- Voice prompts: what the screen shows, spelled where there is no recording ----------
+static void sayMessage(const dmrSmsMessage_t *m, bool full)
+{
+	char buf[SCREEN_LINE_BUFFER_SIZE];
+	uint32_t now = (uint32_t)uiDataGlobal.dateTimeSecs;
+	bool outgoing = DMR_SMS_IS_OUTGOING(m->flags);
+
+	voicePromptsAppendPrompt(outgoing ? PROMPT_TRANSMIT : PROMPT_RECEIVE);
+	if (outgoing && (m->flags & DMR_SMS_FLAG_UNSENT))
+	{
+		voicePromptsAppendString("NOT SENT");
+	}
+	peerString(m, buf, sizeof(buf));
+	voicePromptsAppendString(buf);
+	voicePromptsAppendPrompt(PROMPT_SILENCE);
+	if (full && (outgoing == false) && (m->flags & DMR_SMS_FLAG_GROUP))
+	{
+		destString(m, buf, sizeof(buf)); // the talkgroup it came on
+		voicePromptsAppendString(buf);
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+	}
+	if ((m->time != 0U) && (now >= m->time))
+	{
+		voicePromptsAppendAge(now - m->time);
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+	}
+	voicePromptsAppendString(m->text);
+}
+
+#if defined(HAS_DMR_SMS_TX)
+static void sayRecipient(void)
+{
+	char buf[SCREEN_LINE_BUFFER_SIZE];
+
+	recipientString(buf, sizeof(buf));
+	voicePromptsAppendString(buf);
+	voicePromptsAppendPrompt(PROMPT_SILENCE);
+}
+#endif
+
+// 'header': with the screen / dialog name (entry, view change)
+static void announce(bool header)
+{
+	dmrSmsMessage_t m;
+
+	voicePromptsInit();
+
+	switch (view)
+	{
+#if defined(HAS_DMR_SMS_TX)
+		case VIEW_TO:
+			if (header)
+			{
+				voicePromptsAppendString("SMS TO");
+				voicePromptsAppendPrompt(PROMPT_SILENCE);
+			}
+			if (toGroup)
+			{
+				voicePromptsAppendLanguageString(currentLanguage->group);
+				voicePromptsAppendLanguageString(currentLanguage->tg);
+			}
+			else
+			{
+				voicePromptsAppendLanguageString(currentLanguage->private);
+			}
+			if (toId > 0U)
+			{
+				voicePromptsAppendInteger((int32_t)toId);
+				if (toGroup == false)
+				{
+					char name[SCREEN_LINE_BUFFER_SIZE];
+
+					dmrSmsPeerName(toId, name, sizeof(name));
+					voicePromptsAppendPrompt(PROMPT_SILENCE);
+					voicePromptsAppendString(name);
+				}
+			}
+			break;
+
+		case VIEW_PICK:
+			if (header)
+			{
+				voicePromptsAppendString("SMS TEXT");
+				voicePromptsAppendPrompt(PROMPT_SILENCE);
+				sayRecipient();
+			}
+			{
+				char text[DMR_SMS_TEXT_MAX + 1];
+
+				pickText(pickIndex, text);
+				voicePromptsAppendString(((pickIndex == 0U) && (text[0] == 0)) ? "TYPE MESSAGE" : text);
+			}
+			break;
+
+		case VIEW_EDIT:
+			sayRecipient();
+			voicePromptsAppendString("TEXT");
+			voicePromptsAppendPrompt(PROMPT_SILENCE);
+			voicePromptsAppendString(composeText);
+			break;
+
+		case VIEW_SEND:
+			{
+				dmrSmsTxResult_t r = (dmrSmsTxResult_t)sendResult;
+
+				if (r == DMR_SMS_TX_SENDING)
+				{
+					// nothing while the data call is on the air (as PTT stops the prompts), the result is said
+				}
+				else if (r == DMR_SMS_TX_OK)
+				{
+					voicePromptsAppendString("SENT");
+				}
+				else
+				{
+					voicePromptsAppendString(((r == DMR_SMS_TX_NO_REPEATER) || (r == DMR_SMS_TX_TIMEOUT)) ? "FAILED" :
+							(((r == DMR_SMS_TX_BUSY) || (r == DMR_SMS_TX_BAD_TEXT)) ? "NOT SENT" : "NOT ALLOWED"));
+					voicePromptsAppendPrompt(PROMPT_SILENCE);
+					voicePromptsAppendString(dmrSmsTxResultText(r));
+				}
+			}
+			break;
+#endif
+
+		case VIEW_READ:
+			if (dmrSmsGet(selected, &m))
+			{
+				sayMessage(&m, true);
+			}
+			break;
+
+		default:
+			if (header)
+			{
+				voicePromptsAppendPrompt(PROMPT_SILENCE);
+				voicePromptsAppendPrompt(PROMPT_DMR);
+				voicePromptsAppendString("SMS");
+				voicePromptsAppendPrompt(PROMPT_SILENCE);
+			}
+			if (showDiag)
+			{
+				voicePromptsAppendString("RX DIAG");
+			}
+			else if (confirmAll)
+			{
+				voicePromptsAppendString("DELETE ALL");
+				voicePromptsAppendPrompt(PROMPT_SILENCE);
+				voicePromptsAppendLanguageString(currentLanguage->please_confirm);
+			}
+			else if (dmrSmsGet(selected, &m))
+			{
+				sayMessage(&m, false);
+			}
+			else
+			{
+				voicePromptsAppendLanguageString(currentLanguage->list_empty);
+			}
+			break;
+	}
+
+	if (header)
+	{
+		promptsPlayNotAfterTx(); // not when the screen comes back after a transmission
+	}
+	else
+	{
+		voicePromptsPlay();
+	}
+}
 
 // The list changed (a message came, went or was sent): keep the same one selected
 static void followSelection(void)
@@ -963,6 +1159,7 @@ menuStatus_t menuDmrSms(uiEvent_t *ev, bool isFirstRun)
 #endif
 		lastSerial = dmrSmsSerial();
 		updateScreen();
+		announce(true);
 		return MENU_STATUS_SUCCESS;
 	}
 
@@ -975,6 +1172,7 @@ menuStatus_t menuDmrSms(uiEvent_t *ev, bool isFirstRun)
 			resultMs = (ticksGetMillis() | 1U);
 			soundSetMelody((sendResult == DMR_SMS_TX_OK) ? MELODY_ACK_BEEP : MELODY_ERROR_BEEP);
 			drawSend();
+			announce(false);
 		}
 		else if ((resultMs != 0U) && ((ticksGetMillis() - resultMs) > RESULT_SHOW_MS))
 		{
@@ -985,6 +1183,11 @@ menuStatus_t menuDmrSms(uiEvent_t *ev, bool isFirstRun)
 
 	if (ev->hasEvent)
 	{
+		if ((ev->events & BUTTON_EVENT) && repeatVoicePromptOnSK1(ev))
+		{
+			return MENU_STATUS_SUCCESS;
+		}
+
 		if ((ev->events & FUNCTION_EVENT) && (ev->function == FUNC_REDRAW))
 		{
 			updateScreen();
@@ -1011,6 +1214,7 @@ menuStatus_t menuDmrSms(uiEvent_t *ev, bool isFirstRun)
 					confirmAll = false;
 					lastSerial = dmrSmsSerial();
 					updateScreen();
+					announce(false);
 				}
 			}
 			else if (KEYCHECK_SHORTUP(ev->keys, KEY_RED))
@@ -1019,6 +1223,7 @@ menuStatus_t menuDmrSms(uiEvent_t *ev, bool isFirstRun)
 				{
 					view = VIEW_LIST;
 					updateScreen();
+					announce(false);
 				}
 				else
 				{
@@ -1037,6 +1242,7 @@ menuStatus_t menuDmrSms(uiEvent_t *ev, bool isFirstRun)
 				composeText[0] = 0;
 				composeStart(0U, false, VIEW_LIST);
 				updateScreen();
+				announce(true);
 			}
 			else if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN) && (view == VIEW_READ))
 			{
@@ -1056,6 +1262,7 @@ menuStatus_t menuDmrSms(uiEvent_t *ev, bool isFirstRun)
 					composeStart(((group || DMR_SMS_IS_OUTGOING(m.flags)) ? m.dst : m.src), group, VIEW_READ);
 				}
 				updateScreen();
+				announce(true);
 			}
 #endif
 			else if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN))
@@ -1069,11 +1276,13 @@ menuStatus_t menuDmrSms(uiEvent_t *ev, bool isFirstRun)
 					view = VIEW_READ;
 				}
 				updateScreen();
+				announce(false);
 			}
 			else if (KEYCHECK_SHORTUP(ev->keys, KEY_STAR) && (view == VIEW_LIST))
 			{
 				showDiag = !showDiag;
 				drawList();
+				announce(false);
 			}
 			else if (showDiag && (view == VIEW_LIST) && KEYCHECK_SHORTUP(ev->keys, KEY_0))
 			{
@@ -1084,6 +1293,7 @@ menuStatus_t menuDmrSms(uiEvent_t *ev, bool isFirstRun)
 			{
 				confirmAll = true;
 				updateScreen();
+				announce(false);
 			}
 			else if (KEYCHECK_SHORTUP(ev->keys, KEY_0) && (dmrSmsCount() > 0U))
 			{
@@ -1095,6 +1305,7 @@ menuStatus_t menuDmrSms(uiEvent_t *ev, bool isFirstRun)
 					view = VIEW_LIST;
 				}
 				updateScreen();
+				announce(false);
 			}
 			else if (KEYCHECK_PRESS(ev->keys, KEY_DOWN))
 			{
@@ -1103,6 +1314,7 @@ menuStatus_t menuDmrSms(uiEvent_t *ev, bool isFirstRun)
 					selected++;
 				}
 				updateScreen();
+				announce(false);
 			}
 			else if (KEYCHECK_PRESS(ev->keys, KEY_UP))
 			{
@@ -1111,6 +1323,7 @@ menuStatus_t menuDmrSms(uiEvent_t *ev, bool isFirstRun)
 					selected--;
 				}
 				updateScreen();
+				announce(false);
 			}
 		}
 	}

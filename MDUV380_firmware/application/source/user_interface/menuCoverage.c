@@ -386,6 +386,62 @@ static void sample(void)
 	cov.sessCount++;
 }
 
+static void announceInterval(void)
+{
+	voicePromptsAppendString("EVERY");
+	voicePromptsAppendInteger((int32_t)intervals[cov.intervalIdx]);
+	voicePromptsAppendPrompt(PROMPT_SECONDS);
+}
+
+// --- Voice prompts: state, level and counters, spelled where there is no recording.
+// SK1 says the current values again (not the old prompt: the level changes).
+static void announce(bool header)
+{
+	char buf[SCREEN_LINE_BUFFER_SIZE + 8];
+	int dBm = trxGetRSSIdBm(RADIO_DEVICE_PRIMARY);
+	double lat, lon;
+	bool fix = hasFix(&lat, &lon);
+
+	voicePromptsInit();
+	if (header)
+	{
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+		voicePromptsAppendLanguageString(currentLanguage->coverage);
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+	}
+
+	if (cov.confirmClear)
+	{
+		voicePromptsAppendString("CLEAR ALL");
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+		voicePromptsAppendLanguageString(currentLanguage->please_confirm);
+		return;
+	}
+
+	voicePromptsAppendString(cov.full ? "FULL" : (cov.recording ? (fix ? "REC" : "NO FIX") : "STOP"));
+	voicePromptsAppendPrompt(PROMPT_SILENCE);
+	snprintf(buf, sizeof(buf), "%d DBM", dBm);
+	voicePromptsAppendString(buf);
+	sUnits(dBm, buf, sizeof(buf));
+	voicePromptsAppendString(buf);
+	voicePromptsAppendPrompt(PROMPT_SILENCE);
+	snprintf(buf, sizeof(buf), "PTS %u", (unsigned)fieldCoverageCount());
+	voicePromptsAppendString(buf);
+	voicePromptsAppendPrompt(PROMPT_SILENCE);
+	announceInterval();
+	if (cov.sessCount > 0U)
+	{
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+		snprintf(buf, sizeof(buf), "SES %u MIN %d MAX %d", (unsigned)cov.sessCount, cov.sessMin, cov.sessMax);
+		voicePromptsAppendString(buf);
+	}
+	else if (fix == false)
+	{
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+		voicePromptsAppendString("NO GPS FIX");
+	}
+}
+
 menuStatus_t menuCoverage(uiEvent_t *ev, bool isFirstRun)
 {
 	uint32_t now = ticksGetMillis();
@@ -401,6 +457,23 @@ menuStatus_t menuCoverage(uiEvent_t *ev, bool isFirstRun)
 		cov.histHead = 0;
 		cov.lastHist = now;
 		updateScreen();
+		announce(true);
+		promptsPlayNotAfterTx();
+		return MENU_STATUS_SUCCESS;
+	}
+
+	if (ev->hasEvent && (ev->events & BUTTON_EVENT) && BUTTONCHECK_SHORTUP(ev, BUTTON_SK1) && (BUTTONCHECK_DOWN(ev, BUTTON_SK2) == 0) &&
+			(ev->keys.key == 0) && (nonVolatileSettings.audioPromptMode >= AUDIO_PROMPT_MODE_VOICE_THRESHOLD))
+	{
+		if (voicePromptsIsPlaying())
+		{
+			voicePromptsTerminate();
+		}
+		else
+		{
+			announce(false);
+			voicePromptsPlay();
+		}
 		return MENU_STATUS_SUCCESS;
 	}
 
@@ -420,6 +493,8 @@ menuStatus_t menuCoverage(uiEvent_t *ev, bool isFirstRun)
 				}
 				cov.confirmClear = false;
 				updateScreen();
+				announce(false);
+				voicePromptsPlay();
 			}
 			return MENU_STATUS_SUCCESS;
 		}
@@ -452,16 +527,23 @@ menuStatus_t menuCoverage(uiEvent_t *ev, bool isFirstRun)
 				soundSetMelody(MELODY_ACK_BEEP);
 			}
 			updateScreen();
+			announce(false);
+			voicePromptsPlay();
 		}
 		else if (KEYCHECK_SHORTUP(ev->keys, KEY_HASH))
 		{
 			cov.intervalIdx = (uint8_t)((cov.intervalIdx + 1U) % sizeof(intervals));
 			updateScreen();
+			voicePromptsInit();
+			announceInterval();
+			voicePromptsPlay();
 		}
 		else if (KEYCHECK_SHORTUP(ev->keys, KEY_0) && (cov.recording == false))
 		{
 			cov.confirmClear = true;
 			updateScreen();
+			announce(false);
+			voicePromptsPlay();
 		}
 	}
 	else if (ev->hasEvent && (ev->events & FUNCTION_EVENT) && (ev->function == FUNC_REDRAW))

@@ -231,6 +231,7 @@ typedef struct
 } emcomPositionDisplay_t;
 
 static const emcomPalette_t *pal = &PALETTE_DARK;
+static emcomPalette_t customPalette;
 static bool vfoAllowed = true;
 static bool channelAllowed = true;
 static const emcomLayout_t *lastRenderedLayout = &EMCOM_LAYOUT_COMPACT;
@@ -349,11 +350,19 @@ static void divider(int16_t y)
 	fill(0, y, DISPLAY_SIZE_X, 1, pal->line);
 }
 
+static uint32_t themeItemRgb(themeItem_t item)
+{
+	uint16_t platformColour = PLATFORM_COLOUR_FORMAT_SWAP_BYTES(themeItems[DAYTIME_CURRENT][item]);
+
+	return PLATFORM_COLOUR_FORMAT_TO_RGB888(platformColour);
+}
+
 static void selectPalette(void)
 {
+	emcomStyle_t style = emcomStyleGet();
 	bool night = (DAYTIME_CURRENT == NIGHT);
 
-	switch (emcomStyleGet())
+	switch (style)
 	{
 		case EMCOM_STYLE_MONO:
 			pal = (night ? &PALETTE_MONO_NIGHT : &PALETTE_MONO);
@@ -364,6 +373,28 @@ static void selectPalette(void)
 		default:
 			pal = (night ? &PALETTE_NIGHT : &PALETTE_DARK);
 			break;
+	}
+
+	if (settingsIsOptionBitSet(BIT_UI_EMCOM_BUILTIN_PALETTE) == false)
+	{
+		// Reuse the existing Day/Night theme roles so the theme editor controls
+		// the EMCOM screen too. Related EMCOM colors use separate theme roles
+		// where the editor already exposes them.
+		customPalette.bg = themeItemRgb(THEME_ITEM_BG);
+		customPalette.fg = themeItemRgb(THEME_ITEM_FG_DEFAULT);
+		customPalette.mut = themeItemRgb(THEME_ITEM_FG_DECORATION);
+		customPalette.line = themeItemRgb(THEME_ITEM_FG_POLAR_DRAWING);
+		customPalette.bar = themeItemRgb(THEME_ITEM_BG_MENU_NAME);
+		customPalette.barFg = themeItemRgb(THEME_ITEM_FG_MENU_NAME);
+		customPalette.rx = themeItemRgb(THEME_ITEM_FG_RSSI_BAR);
+		customPalette.tx = themeItemRgb(THEME_ITEM_FG_TX_FREQ);
+		customPalette.scan = themeItemRgb(THEME_ITEM_FG_RSSI_BAR_S9P);
+		customPalette.info = themeItemRgb(THEME_ITEM_FG_OPTIONS_VALUE);
+		customPalette.seg = themeItemRgb(THEME_ITEM_BG_HEADER_TEXT);
+		customPalette.cues = emcomShapeCues();
+		customPalette.large = (style == EMCOM_STYLE_CONTRAST);
+		customPalette.txFg = (customPalette.cues ? customPalette.bg : customPalette.fg);
+		pal = &customPalette;
 	}
 }
 
@@ -413,13 +444,17 @@ bool emcomShapeCues(void)
 	return ((style == EMCOM_STYLE_MONO) || (style == EMCOM_STYLE_CONTRAST));
 }
 
-// Applies the screen style setting to the whole UI: flat boxes and the default colours
-// (a theme saved by the user in the custom data still wins).
+// Applies the screen style setting to the whole UI: flat boxes and the selected theme palette.
 void emcomApplyStyle(void)
 {
 	displaySetFlatStyle(emcomStyleEnabled());
 	themeInit(true);
 	displayThemeResetToDefault();
+	emcomInvalidateScreen();
+}
+
+void emcomInvalidateScreen(void)
+{
 	drawn.valid = false;
 }
 
@@ -2550,6 +2585,7 @@ void emcomSosRequest(void)
 
 	pendingSince = now;
 	uiNotificationShowKind(UI_ALERT_QUESTION, NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 3000U, (sosOn ? "Again: SOS OFF" : "Again: SOS ON"), false);
+	voicePromptsSayString(sosOn ? "Again: SOS OFF" : "Again: SOS ON"); // Fork: spelled
 	soundSetMelody(MELODY_KEY_BEEP);
 }
 
@@ -2562,6 +2598,7 @@ void emcomSosToggle(void)
 	drawn.valid = false;
 
 	uiNotificationShowKind((sosOn ? UI_ALERT_WARNING : UI_ALERT_INFO), NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 2000U, (sosOn ? "SOS: ON" : "SOS: OFF"), false);
+	voicePromptsSayString(sosOn ? "SOS: ON" : "SOS: OFF");
 #if defined(HAS_EVENT_LOG)
 	eventLogAdd(EVENT_LOG_SOS, "%s", (sosOn ? "SOS ON" : "SOS OFF"));
 #endif
@@ -2616,6 +2653,7 @@ static void sosSend(void)
 		case APRS_INFO_TX_NOT_ALLOWED:
 			uiNotificationShowKind(UI_ALERT_ERROR, NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 2500U,
 					((res == APRS_INFO_TX_NO_CONFIG) ? "SOS: no APRS config" : "SOS: TX not allowed"), true);
+			voicePromptsSayStringLater(((res == APRS_INFO_TX_NO_CONFIG) ? "SOS: no APRS config" : "SOS: TX not allowed"), true);
 			sosNextMs = (ticksGetMillis() + SOS_INTERVAL_MS);
 			break;
 		case APRS_INFO_TX_CHANNEL_BUSY:
@@ -2686,6 +2724,7 @@ void emcomSosTick(void)
 		{
 			sosPauseShown = true;
 			uiNotificationShowKind(UI_ALERT_WARNING, NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 2000U, "SOS PAUSED", false);
+			voicePromptsSayStringLater("SOS PAUSED", true);
 		}
 		return;
 	}

@@ -282,6 +282,85 @@ static void updateScreen(void)
 	displayRender();
 }
 
+// --- Voice prompts: the selected waypoint, spelled where there is no recording
+static void announce(bool header)
+{
+	fieldWaypoint_t wp;
+	char buf[SCREEN_LINE_BUFFER_SIZE];
+	double lat, lon;
+	int i = selected();
+
+	voicePromptsInit();
+	if (header)
+	{
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+		voicePromptsAppendString("WAYPOINTS");
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+	}
+
+	if (ui.mode == WP_MODE_CONFIRM_DELETE)
+	{
+		snprintf(buf, sizeof(buf), "DELETE %d", (i + 1));
+		voicePromptsAppendString(buf);
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+		voicePromptsAppendLanguageString(currentLanguage->please_confirm);
+		return;
+	}
+	if (ui.mode == WP_MODE_RENAME)
+	{
+		voicePromptsAppendLanguageString(currentLanguage->name);
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+		voicePromptsAppendString(ui.name);
+		return;
+	}
+	if (ui.mode == WP_MODE_KEYPAD)
+	{
+		voicePromptsAppendString("KEYPAD");
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+		voicePromptsAppendLanguageString(currentLanguage->latitude_short);
+		return;
+	}
+
+	voicePromptsAppendInteger(i + 1);
+	voicePromptsAppendPrompt(PROMPT_SILENCE);
+	if (fieldWaypointGet(i, &wp) == false)
+	{
+		voicePromptsAppendString("EMPTY");
+		return;
+	}
+
+	fieldWaypointName(&wp, buf);
+	voicePromptsAppendString(buf);
+	voicePromptsAppendPrompt(PROMPT_SILENCE);
+	if (isTarget(&wp))
+	{
+		voicePromptsAppendString("TARGET");
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+	}
+	if (haveFix(&lat, &lon))
+	{
+		double wLat = (wp.lat / 1e6), wLon = (wp.lon / 1e6);
+		double km = distanceBetweenTwoCoords(lat, lon, wLat, wLon, true);
+		double bearing = courseTo(lat, lon, wLat, wLon);
+
+		if (km < 0.005)
+		{
+			voicePromptsAppendString("HERE");
+		}
+		else
+		{
+			voicePromptsAppendDistanceKm(km);
+			voicePromptsAppendInteger((int32_t)((int)(bearing + 0.5) % 360));
+			voicePromptsAppendPrompt(PROMPT_DEGREES);
+			voicePromptsAppendString(fieldNavCompass(bearing));
+		}
+	}
+	else
+	{
+		voicePromptsAppendString("NO GPS FIX");
+	}
+}
+
 static void saved(int slot)
 {
 	char buf[24];
@@ -290,6 +369,7 @@ static void saved(int slot)
 	{
 		soundSetMelody(MELODY_ERROR_BEEP);
 		uiNotificationShowKind(UI_ALERT_WARNING, NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 2000U, "All 8 used\n0 deletes one", false);
+		voicePromptsSayString("All 8 used\n0 deletes one");
 		return;
 	}
 
@@ -297,6 +377,7 @@ static void saved(int slot)
 	snprintf(buf, sizeof(buf), "Saved WP%d", (slot + 1));
 	soundSetMelody(MELODY_ACK_BEEP);
 	uiNotificationShowKind(UI_ALERT_INFO, NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 1500U, buf, false);
+	voicePromptsSayString(buf);
 }
 
 static void handleKeypad(uiEvent_t *ev)
@@ -315,6 +396,11 @@ static void handleKeypad(uiEvent_t *ev)
 		if (r == GPS_WP_EDIT_DONE)
 		{
 			saved(fieldWaypointAdd(lat, lon, NULL, FIELD_WAYPOINT_FLAG_KEYPAD));
+		}
+		else
+		{
+			announce(false);
+			voicePromptsPlay();
 		}
 	}
 	updateScreen();
@@ -350,6 +436,8 @@ static void handleRename(uiEvent_t *ev)
 	{
 		uiTextEditStop();
 		ui.mode = WP_MODE_LIST;
+		announce(false); // typed chars are said by the editor
+		voicePromptsPlay();
 	}
 	updateScreen();
 }
@@ -371,6 +459,8 @@ static void handleList(uiEvent_t *ev)
 			}
 			ui.mode = WP_MODE_LIST;
 			updateScreen();
+			announce(false);
+			voicePromptsPlay();
 		}
 		return;
 	}
@@ -413,6 +503,7 @@ static void handleList(uiEvent_t *ev)
 		{
 			soundSetMelody(MELODY_ERROR_BEEP);
 			uiNotificationShowKind(UI_ALERT_WARNING, NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 1500U, "No GPS fix", false);
+			voicePromptsSayString("No GPS fix");
 		}
 		updateScreen();
 	}
@@ -421,6 +512,8 @@ static void handleList(uiEvent_t *ev)
 		gpsWaypointEditStart(false);
 		ui.mode = WP_MODE_KEYPAD;
 		updateScreen();
+		announce(false);
+		voicePromptsPlay();
 	}
 	else if (KEYCHECK_SHORTUP(ev->keys, KEY_RIGHT))
 	{
@@ -435,6 +528,8 @@ static void handleList(uiEvent_t *ev)
 			soundSetMelody(MELODY_ERROR_BEEP);
 		}
 		updateScreen();
+		announce(false);
+		voicePromptsPlay();
 	}
 	else if (KEYCHECK_SHORTUP(ev->keys, KEY_0))
 	{
@@ -447,16 +542,22 @@ static void handleList(uiEvent_t *ev)
 			soundSetMelody(MELODY_ERROR_BEEP); // already empty
 		}
 		updateScreen();
+		announce(false);
+		voicePromptsPlay();
 	}
 	else if (KEYCHECK_PRESS(ev->keys, KEY_DOWN))
 	{
 		menuDataGlobal.currentItemIndex = ((selected() + 1) % FIELD_WAYPOINT_SLOTS);
 		updateScreen();
+		announce(false);
+		voicePromptsPlay();
 	}
 	else if (KEYCHECK_PRESS(ev->keys, KEY_UP))
 	{
 		menuDataGlobal.currentItemIndex = ((selected() + FIELD_WAYPOINT_SLOTS - 1) % FIELD_WAYPOINT_SLOTS);
 		updateScreen();
+		announce(false);
+		voicePromptsPlay();
 	}
 }
 
@@ -473,11 +574,18 @@ menuStatus_t menuWaypoints(uiEvent_t *ev, bool isFirstRun)
 		gpsWaypointEditStop();
 		uiTextEditStop();
 		updateScreen();
+		announce(true);
+		promptsPlayNotAfterTx();
 		return MENU_STATUS_SUCCESS;
 	}
 
 	if (ev->hasEvent)
 	{
+		if ((ev->events & BUTTON_EVENT) && repeatVoicePromptOnSK1(ev))
+		{
+			return MENU_STATUS_SUCCESS;
+		}
+
 		if ((ev->events & FUNCTION_EVENT) && (ev->function == FUNC_REDRAW))
 		{
 			updateScreen();

@@ -398,9 +398,11 @@ voice announcement.
 | SK1+2 | request one beacon in Manual, Auto or Smart mode |
 | SK1+4 | toggle background APRS reception |
 | Main menu → APRS RX | open the APRS receive viewer; this is a menu entry, not a fixed key combo |
+| `9` on the RSSI screen | open the APRS receive viewer |
 | `#` / UP/DN in APRS RX | cycle Frames, Stations, Radar and Messages views; move through the selected list |
 | `1` / GREEN in APRS RX | `1` starts a new message; GREEN opens a reply to the selected station/message |
 | Options → APRS | set beacon mode, location, power, timing, comment and canned replies |
+| Options → APRS → Global | select a global beacon profile or choose Off to use the channel profile |
 | Channel Details → APRS Config | assign an APRS codeplug profile to the current channel |
 | Options → Quickkeys | assign APRS RX to a slot, then open it with SK2+DIGIT |
 
@@ -411,24 +413,26 @@ mode, but not when mode is Off or PTT. Auto sends on its configured interval;
 Smart sends according to movement and turn rules; Manual sends only when
 requested. A send also requires beaconing enabled, a valid APRS configuration
 for the current channel, a usable position and permission to transmit. The
-current channel must have an APRS codeplug profile. DMR beaconing additionally
-needs an APRS transmit frequency in that profile; otherwise the normal channel
-transmit frequency is used when allowed. TX inhibit, an active scan, or another
-APRS transmission prevents a beacon.
+channel needs an APRS codeplug profile or a global profile must be selected.
+Global profiles require a transmit frequency and can beacon during channel or
+VFO scans. Automatic global beacons wait while the channel is busy or a scan is
+paused on a signal. Tone scans and VFO sweeps pause beaconing. DMR beaconing
+also requires an APRS transmit frequency. With a channel profile, the normal
+channel transmit frequency is used when permitted and no APRS frequency is set.
 
 In **Options → APRS**, select **Mode** (Off, Manual, PTT, Auto or Smart) and
 **Location**. A GPS-based position uses the radio's current GPS fix when
 available; a stored fixed position can be used when there is no fix. Channel
 location uses the coordinates saved in the selected channel's APRS profile.
-**Comment** edits the beacon comment for the current channel and writes it back
-to the codeplug; it is unavailable when that channel has no APRS profile.
+**Comment** edits the beacon comment in the selected channel or global profile
+and writes it back to the codeplug.
 **Replies** edits the 12 canned message texts stored in radio flash.
 
 The APRS RX viewer is separate from background reception. **SK1+4** toggles
 background APRS reception while the operator remains in the normal radio UI.
 Opening **Main menu → APRS RX** displays frames and stations received by the
-APRS receiver; it does not tune the radio to a preset frequency. Select an
-appropriate FM receive channel first. Both background capture and the viewer
+APRS receiver; the RSSI screen also opens it with `9`. It does not tune the radio
+to a preset frequency. Select an appropriate FM receive channel first. Both background capture and the viewer
 pause when the radio is not in analog FM receive, during transmission, or while
 audio/voice prompts use the shared capture path. These APRS RX controls are
 compiled for `PLATFORM_MDUV380`, including the standard and +10W images.
@@ -437,7 +441,8 @@ entries. On a frame, `*` shows its raw contents. In Stations or Messages, GREEN 
 or message; bulletins cannot be replied to. Press `1` to start a new message and
 enter its recipient. Choose a canned reply and press GREEN to send it as-is, or
 RIGHT to edit it first. A typed message can also be entered and sent from the
-editor. Message sending requires the current channel's APRS profile and an
-allowed transmit path. To reach APRS RX with **SK2+DIGIT**, first assign the
-APRS RX menu entry to that Quickkey slot in **Options → Quickkeys**; no fixed
+editor. Message sending uses the channel's APRS profile or falls back to a valid
+global profile and requires an allowed transmit path. To reach APRS RX with
+**SK2+DIGIT**, first assign the APRS RX menu entry to that Quickkey slot in
+**Options → Quickkeys**; no fixed
 SK2+digit assignment is reserved for APRS.

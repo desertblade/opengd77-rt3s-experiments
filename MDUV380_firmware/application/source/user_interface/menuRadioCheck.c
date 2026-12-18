@@ -330,6 +330,73 @@ static void finishOver(uint32_t now)
 	soundSetMelody(MELODY_ACK_BEEP);
 }
 
+// --- Voice prompts: the reports, spelled where there is no recording; UP / DOWN step through them
+static uint8_t voiceReport = 0U; // 0 = newest
+
+static void sayReport(const rcReport_t *r)
+{
+	char buf[16];
+	int rd = readability(r->avg, r->dmr);
+
+	voicePromptsAppendInteger(rd);
+	voicePromptsAppendString("BY");
+	voicePromptsAppendInteger(strength(r->avg));
+	voicePromptsAppendPrompt(PROMPT_SILENCE);
+	voicePromptsAppendString((rd >= 4) ? "OK" : ((rd == 3) ? "WEAK" : "POOR"));
+	voicePromptsAppendPrompt(PROMPT_SILENCE);
+	voicePromptsAppendPrompt(r->dmr ? PROMPT_DMR : PROMPT_FM);
+	snprintf(buf, sizeof(buf), "%u.%u", (unsigned)(r->lenDs / 10U), (unsigned)(r->lenDs % 10U));
+	voicePromptsAppendString(buf);
+	voicePromptsAppendPrompt(PROMPT_SECONDS);
+	voicePromptsAppendPrompt(PROMPT_SILENCE);
+	snprintf(buf, sizeof(buf), "AVG %d", r->avg);
+	voicePromptsAppendString(buf);
+	voicePromptsAppendPrompt(PROMPT_SILENCE);
+	snprintf(buf, sizeof(buf), "PK %d DBM", r->peak);
+	voicePromptsAppendString(buf);
+	if (r->time != 0U)
+	{
+		reportTime(r, buf, sizeof(buf));
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+		voicePromptsAppendString(buf);
+	}
+}
+
+static void announce(bool header)
+{
+	voicePromptsInit();
+	if (header)
+	{
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+		voicePromptsAppendLanguageString(currentLanguage->radio_check);
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+	}
+
+	if (rc.confirmClear)
+	{
+		voicePromptsAppendString("CLEAR ALL");
+		voicePromptsAppendPrompt(PROMPT_SILENCE);
+		voicePromptsAppendLanguageString(currentLanguage->please_confirm);
+	}
+	else if (rc.count == 0U)
+	{
+		voicePromptsAppendString("LISTENING");
+	}
+	else
+	{
+		if (voiceReport >= rc.count)
+		{
+			voiceReport = 0U;
+		}
+		if (rc.count > 1U)
+		{
+			voicePromptsAppendInteger((int32_t)(voiceReport + 1U));
+			voicePromptsAppendPrompt(PROMPT_SILENCE);
+		}
+		sayReport(&rc.reports[voiceReport]);
+	}
+}
+
 menuStatus_t menuRadioCheck(uiEvent_t *ev, bool isFirstRun)
 {
 	static uint32_t lastDraw = 0U;
@@ -340,12 +407,20 @@ menuStatus_t menuRadioCheck(uiEvent_t *ev, bool isFirstRun)
 		menuDataGlobal.numItems = 0;
 		memset(&rc, 0, sizeof(rcState_t));
 		lastDraw = now;
+		voiceReport = 0U;
 		updateScreen();
+		announce(true);
+		promptsPlayNotAfterTx();
 		return MENU_STATUS_SUCCESS;
 	}
 
 	if (ev->hasEvent)
 	{
+		if ((ev->events & BUTTON_EVENT) && repeatVoicePromptOnSK1(ev))
+		{
+			return MENU_STATUS_SUCCESS;
+		}
+
 		if ((ev->events & FUNCTION_EVENT) && (ev->function == FUNC_REDRAW))
 		{
 			updateScreen();
@@ -364,6 +439,8 @@ menuStatus_t menuRadioCheck(uiEvent_t *ev, bool isFirstRun)
 					}
 					rc.confirmClear = false;
 					updateScreen();
+					announce(false);
+					voicePromptsPlay();
 				}
 			}
 			else if (KEYCHECK_SHORTUP(ev->keys, KEY_RED) || KEYCHECK_SHORTUP(ev->keys, KEY_GREEN))
@@ -379,6 +456,24 @@ menuStatus_t menuRadioCheck(uiEvent_t *ev, bool isFirstRun)
 			{
 				rc.confirmClear = true;
 				updateScreen();
+				announce(false);
+				voicePromptsPlay();
+			}
+			else if (KEYCHECK_PRESS(ev->keys, KEY_DOWN) || KEYCHECK_PRESS(ev->keys, KEY_UP))
+			{
+				if (KEYCHECK_PRESS(ev->keys, KEY_DOWN))
+				{
+					if ((voiceReport + 1U) < rc.count)
+					{
+						voiceReport++;
+					}
+				}
+				else if (voiceReport > 0U)
+				{
+					voiceReport--;
+				}
+				announce(false);
+				voicePromptsPlay();
 			}
 		}
 	}
@@ -413,9 +508,18 @@ menuStatus_t menuRadioCheck(uiEvent_t *ev, bool isFirstRun)
 		}
 		else if (rc.active && ((now - rc.lastSeen) >= END_HOLD_MS))
 		{
+			uint8_t count = rc.count;
+			rcReport_t last = rc.reports[0];
+
 			finishOver(now);
 			updateScreen();
 			lastDraw = now;
+			if ((rc.count != count) || (memcmp(&last, &rc.reports[0], sizeof(rcReport_t)) != 0)) // a new report (the count stops at REPORTS)
+			{
+				voiceReport = 0U;
+				announce(false);
+				voicePromptsPlay();
+			}
 		}
 	}
 

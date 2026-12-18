@@ -104,9 +104,49 @@ jobs:
           path: MDUV380_firmware/build/${{ steps.name.outputs.out }}.bin
           if-no-files-found: error
 
+  language-packs:
+    name: Validate and package language packs
+    runs-on: ubuntu-latest
+    outputs:
+      table_version: ${{ steps.table_version.outputs.value }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Read language table version
+        id: table_version
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import re
+          from pathlib import Path
+
+          header = Path("MDUV380_firmware/application/include/user_interface/languages/uiLanguage.h").read_text()
+          match = re.search(r"^#define LANGUAGE_TAG_VERSION\s+\{([^}]+)\}", header, re.MULTILINE)
+          if not match:
+              raise SystemExit("Language table version not found")
+          version = bytes(int(value.strip(), 16) for value in match.group(1).split(","))
+          print(f"value=0x{int.from_bytes(version, 'big'):02X}")
+          PY
+
+      - name: Validate all language tables
+        run: make -C MDUV380_firmware/application/include/user_interface/languages/src check
+
+      - name: Generate compatible language packs
+        run: make -C MDUV380_firmware/application/include/user_interface/languages/src dist
+
+      - name: Upload language-pack artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenGD77_Language_Packs
+          path: |
+            MDUV380_firmware/application/include/user_interface/languages/src/Languages.zip
+            MDUV380_firmware/application/include/user_interface/languages/src/languages/*.gla
+          if-no-files-found: error
+
   release:
     name: Publish GitHub Release
-    needs: [host-tests, build]
+    needs: [host-tests, build, language-packs]
     if: startsWith(github.ref, 'refs/tags/R') && (contains(github.ref, '-EA4IPW') || contains(github.ref, '-SP7TQ'))
     runs-on: ubuntu-latest
 
@@ -130,7 +170,8 @@ jobs:
              release/OpenGD77_MDUV380_RT3S_10W.bin
           cp dist/OpenGD77_RT84_DM1701_DM1701/OpenGD77_RT84_DM1701_DM1701.bin \
              release/OpenGD77_RT84_DM1701.bin
-          cd release && sha256sum *.bin > SHA256SUMS && cat SHA256SUMS
+          cp dist/OpenGD77_Language_Packs/Languages.zip release/OpenGD77_Languages.zip
+          cd release && sha256sum *.bin *.zip > SHA256SUMS && cat SHA256SUMS
 
       - name: Create / update GitHub Release
         uses: softprops/action-gh-release@v2
@@ -153,5 +194,14 @@ jobs:
             | `OpenGD77_MDUV380_RT3S.bin` | Retevis RT3S (incl. GPS), TYT MD-UV380, MD-380UV (stock 5W hardware) |
             | `OpenGD77_MDUV380_RT3S_10W.bin` | Same family with the **10W power-amp mod** applied |
             | `OpenGD77_RT84_DM1701.bin` | Retevis RT-84, Baofeng DM-1701 |
+
+            ### Language packs
+
+            Install the `.gla` files from `OpenGD77_Languages.zip` with this
+            firmware. This release uses language table version
+            `${{ needs.language-packs.outputs.table_version }}`. Packs from other
+            table versions are rejected and the radio selects English.
+            After installing a matching pack, select it again under
+            **Options → Language**.
 
             Verify downloads against `SHA256SUMS`.

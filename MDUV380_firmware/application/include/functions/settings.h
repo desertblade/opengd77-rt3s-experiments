@@ -165,6 +165,14 @@ typedef enum
 #else
 	BIT_EVENT_LOG_OFF               = (SETTINGS_BITS_BANK_0 | (1 << 22)), // Fork: event log recording paused (bit unused without a trackball)
 #endif
+// Keep this bit available to the persisted settings enum regardless of header
+// include order. HAS_EMCOM_UI is defined by uiEmcom.h, which is often included
+// after settings.h has already been parsed through uiGlobals.h.
+#if defined(PLATFORM_MD2017)
+	BIT_UI_EMCOM_BUILTIN_PALETTE    = (SETTINGS_BITS_BANK_0 | (1 << 24)), // Use the selected EMCOM palette system-wide
+#else
+	BIT_UI_EMCOM_BUILTIN_PALETTE    = (SETTINGS_BITS_BANK_0 | (1 << 23)), // Use the selected EMCOM palette system-wide
+#endif
 #if defined(PLATFORM_MDUV380) && !defined(PLATFORM_VARIANT_UV380_PLUS_10W)
 	BIT_FORCE_10W_RADIO             = (SETTINGS_BITS_BANK_0 | (1 << 24)),
 #endif
@@ -186,6 +194,10 @@ typedef enum
 #define RADIO_BANDS_TOTAL_NUM_SQUELCH 2
 #else
 #define RADIO_BANDS_TOTAL_NUM_SQUELCH 3
+#endif
+
+#if !defined(PLATFORM_RD5R) && !defined(PLATFORM_MD9600)
+#define HAS_GLOBAL_SQUELCH
 #endif
 
 typedef struct
@@ -215,13 +227,13 @@ typedef struct
 	int16_t				currentZone;
 	uint16_t			userPower;
 	uint16_t			tsManualOverride;
-#if (defined(PLATFORM_RD5R) || defined(PLATFORM_MD9600))
-	int16_t				currentChannelIndexInZone;
-	int16_t				currentChannelIndexInAllZone;
-#else // These two has to be used on any platform but RD5R and MD-9600
+#if defined(HAS_GLOBAL_SQUELCH)
 	uint8_t				globalSquelch; // Fork: 0 = off, 1..21 (0..100%) = shared FM and DMR squelch (was the low byte of UNUSED_1)
 	uint8_t				UNUSED_1;
 	int16_t				UNUSED_2;
+#else
+	int16_t				currentChannelIndexInZone;
+	int16_t				currentChannelIndexInAllZone;
 #endif
 	uint16_t			aprsBeaconingSettingsPart2;
 	uint8_t				txPowerLevel;

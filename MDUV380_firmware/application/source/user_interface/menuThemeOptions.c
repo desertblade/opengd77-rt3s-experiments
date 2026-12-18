@@ -341,11 +341,19 @@ static void updateBrowerScreen(bool isFirstRun)
 	int mNum = 0;
 	char buf[SCREEN_LINE_BUFFER_SIZE];
 	const char *leftSide = NULL;// initialize to please the compiler
+	int firstRow = MENU_START_ITERATION_VALUE;
+	int lastRow = MENU_END_ITERATION_VALUE;
+
+#if defined(HAS_EMCOM_UI)
+	// Leave room for the theme-editor key hints at the bottom of the screen.
+	firstRow = -2;
+	lastRow = 2;
+#endif
 
 	displayClearBuf();
 	menuDisplayTitle(currentLanguage->theme_options);
 
-	for (int i = MENU_START_ITERATION_VALUE; i <= MENU_END_ITERATION_VALUE; i++)
+	for (int i = firstRow; i <= lastRow; i++)
 	{
 		mNum = menuGetMenuOffset(THEME_ITEM_MAX, i);
 		if (mNum == MENU_OFFSET_BEFORE_FIRST_ENTRY)
@@ -411,6 +419,13 @@ static void updateBrowerScreen(bool isFirstRun)
 		displayThemeResetToDefault();
 	}
 
+#if defined(HAS_EMCOM_UI)
+	displayThemeApply(THEME_ITEM_FG_DECORATION, THEME_ITEM_BG);
+	displayPrintCore(3, (DISPLAY_SIZE_Y - 16), "* APPLY EMCOM THEME", FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+	displayPrintCore(3, (DISPLAY_SIZE_Y - 8), "# EDIT  SK2+GRN SAVE", FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+	displayThemeResetToDefault();
+#endif
+
 	displayRender();
 }
 
@@ -471,6 +486,9 @@ static void handleBrowserEvent(uiEvent_t *ev)
 			}
 
 			displayThemeResetToDefault();
+#if defined(HAS_EMCOM_UI)
+			emcomInvalidateScreen();
+#endif
 			menuSystemPopAllAndDisplayRootMenu();
 			return;
 		}

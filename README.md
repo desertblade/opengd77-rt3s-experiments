@@ -33,6 +33,8 @@ And more, all decoded by the radio itself from the FM audio:
 * **EMCOM event log** — every TX, FM reception, DMR call, new APRS station, APRS
   message, DTMF sequence, SOS and SSTV picture with its UTC time, kept in flash
   across power cycles (2048 entries), on the radio and exported as CSV.
+* **Voice prompts on every fork screen** — names, callsigns and message texts
+  without a recording are spelled letter by letter.
 * **GPS track log to GPX**, **screenshots** over USB, quickkeys, Polish translation
   and a Polish how-to ([`PLANS/rt3s_instrukcja_pl.md`](PLANS/rt3s_instrukcja_pl.md)).
 
@@ -265,9 +267,18 @@ auto-night) it uses a red-only palette that keeps night vision. VFO sweep,
 dual watch and frequency-entry special modes keep the classic screen; channel
 details remains in the EMCOM layout with its compact two-row detail panel.
 
-To give the menus the same colours: *Options → Theme → Day* (then *Night*),
-`*` loads the EMCOM colours (dark by day, red at night), `GREEN` applies,
-`SK2+GREEN` applies and saves.
+Menus automatically use the selected screen style's palette unless a saved,
+customized theme is present. In *Options → Display → Palette*, choose
+*Preset* to apply the selected EMCOM, mono, or contrast palette across
+theme-driven screens, or *Custom* to allow saved Day/Night themes to override
+it. This choice persists across reboots and does not erase saved custom themes.
+A theme matching the Classic default is ignored in EMCOM so it cannot mask the
+built-in palette. In *Custom* mode, the EMCOM main screen also reads its
+background, text, divider, panel, meter and state colors from the matching
+Day/Night theme entries. Shape cues and bold text remain tied to the selected
+screen style. In *Options → Theme*, `*` loads the EMCOM palette into a custom
+theme, `GREEN` applies it, and `SK2+GREEN` applies and saves it for use after
+reboot.
 
 #### Accessibility styles: EMCOM mono and EMCOM contr *(untested)*
 
@@ -290,7 +301,9 @@ palette, and both follow the day / night switch.
   under the name, a thicker S-meter, the selected row a solid yellow block,
   and the same shape cues as mono.
 
-A theme saved in *Options → Theme* still wins in the menus. Contrast ratios
+The EMCOM variants use their built-in style palettes across theme-driven
+screens when *Palette* is *Preset*. *Custom* allows customized saved themes
+to override them. Contrast ratios
 (WCAG, text on its background): mono day 7.5–21, contrast day 19.6–21,
 contrast night 6.0–10.3, mono night as the EMCOM night palette (1.9–6.3, kept
 dim for night vision); `python3 docs/screens/palette_check.py` prints all of
@@ -328,6 +341,37 @@ plugged in or removed. Not on the classic main screen (no room in the header).
 ![Blackout](docs/screens/field_blackout.png)
 
 ![Battery time left](docs/screens/field_battery.png)
+
+### Voice prompts — *Options → Sound → Prompt: Voice / Voice L2 / Voice L3*
+
+The fork screens talk like the stock OpenGD77 ones, so the radio can be used
+without looking at it: the screen name and the selected item when a screen
+opens, the new item on `UP` / `DOWN`, the result of a key (stored, cleared,
+error, ...), and `SK1` repeats the last prompt (`SK1` while it plays stops
+it). This covers Event log, APRS RX, DMR SMS, Position, Radio check, PACE,
+Net control, Sked, Waypoints, Coverage, Decoders, SSTV and the waypoint
+keypad on the GPS page, and the fork notifications (incoming APRS messages
+and SMS, ACKs, sked alerts, SOS, ...).
+
+Whatever the voice pack has no recording for is spelled letter by letter:
+callsigns, names, message texts, words such as `NO GPS FIX`, and menu names
+the installed voice pack does not have. Accented letters are spelled as
+their base letter (`ł` → L). Punctuation without a recording (`/ : , ? @`)
+is a short pause. The v9 voice packs work unchanged.
+
+* Live screens (Position, Coverage, Decoders, SSTV) read fresh values on `SK1`.
+  Radio check says each new report by itself after the over.
+* A prompt pauses the APRS / DTMF / CW / SSTV decoders and mutes the FM
+  receive audio while it plays (the audio path is shared). So Decoders and
+  SSTV never talk while they decode or when they come back after a
+  transmission. A background notification waits for its beep, for any
+  other prompt and for a quiet channel (nothing received or transmitted for
+  2.5 s); a call or a transmission cuts it short, and a message, an ACK or
+  an alert is then said again. Of the stations heard in the background only
+  a new one is said, one a minute at most. `SK1` cuts a long prompt (a
+  spelled APRS message can take half a minute) short.
+* After a background notification `SK1` repeats that notification.
+* Nothing is said during blackout (`SK1+5`).
 
 ### Event log — *main menu → Event log*
 

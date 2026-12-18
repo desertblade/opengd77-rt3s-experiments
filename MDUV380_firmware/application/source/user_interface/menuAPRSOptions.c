@@ -847,6 +847,7 @@ static void handleEvent(uiEvent_t *ev)
 			{
 				memcpy(&aprsSettingsCopy.smart, &smartPresets[value], sizeof(aprsSmartBeaconingSettings_t));
 				uiNotificationShow(NOTIFICATION_TYPE_MESSAGE, NOTIFICATION_ID_MESSAGE, 1000, sbPresetsStr[value], false);
+				voicePromptsSayString(sbPresetsStr[value]); // Fork: spelled
 				isDirty = true;
 			}
 		}
