@@ -27,6 +27,7 @@ typedef enum
 
 // 'buf' (maxLen + 1 bytes) holds the initial text. 'callsign': A-Z, 0-9, '-' only (upper case).
 void uiTextEditStart(char *buf, uint8_t maxLen, bool callsign);
+void uiTextEditStartRadioName(char *buf, uint8_t maxLen);
 textEditResult_t uiTextEditHandleEvent(uiEvent_t *ev);
 void uiTextEditStop(void);
 bool uiTextEditIsActive(void);

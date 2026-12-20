@@ -30,6 +30,10 @@
 #include "user_interface/uiEmcom.h"
 #include "user_interface/uiLocalisation.h"
 #include "user_interface/uiUtilities.h"
+#include <stddef.h>
+
+_Static_assert((offsetof(stringsTable_t, radio_setup) - offsetof(stringsTable_t, LANGUAGE_NAME)) ==
+		(293 * LANGUAGE_TEXTS_LENGTH), "Update the Radio Setup menu string index");
 
 menuDataGlobal_t menuDataGlobal =
 {
@@ -107,6 +111,11 @@ menuDataGlobal_t menuDataGlobal =
 				NULL,// Decoders
 				NULL,// DMR SMS
 #endif
+#if !defined(PLATFORM_GD77S)
+					NULL,// Channel setup
+					NULL,// Identity
+					&menuDataRadioSetup,// Radio setup
+#endif
 				// *** Add new menus to be accessed using quickkey (ID: 0..31) above this line ***
 				NULL,// MessageBox
 				NULL,// hotspot mode
@@ -123,6 +132,9 @@ menuDataGlobal_t menuDataGlobal =
 #if defined(HAS_COLOURS)
 				NULL,// Theme items browser
 				NULL,// Colour picker
+#endif
+#if !defined(PLATFORM_GD77S)
+					NULL,// Zone editor
 #endif
 		}
 };
@@ -181,6 +193,11 @@ static menuFunctionData_t menuFunctions[] =
 		{ menuDecoders,             NULL, NULL, 0 },
 		{ menuDmrSms,               NULL, NULL, 0 },
 #endif
+#if !defined(PLATFORM_GD77S)
+		{ menuChannelEditor,        NULL, NULL, 0 },
+		{ menuIdentityEditor,       NULL, NULL, 0 },
+		{ menuDisplayMenuList,      NULL, NULL, 0 },// Radio Setup submenu
+#endif
 		// *** Add new menus to be accessed using quickkey (ID: 0..31) above this line ***
 		{ uiMessageBox,             NULL, NULL, 0 },
 		{ menuHotspotMode,          NULL, NULL, 0 },
@@ -197,6 +214,9 @@ static menuFunctionData_t menuFunctions[] =
 #if defined(HAS_COLOURS)
 		{ menuThemeItemsBrowser,    NULL, NULL, 0 },
 		{ menuColourPicker,         NULL, NULL, 0 },
+#endif
+#if !defined(PLATFORM_GD77S)
+		{ menuZoneEditor,           NULL, NULL, 0 },
 #endif
 };
 
@@ -683,6 +703,9 @@ const menuItemNewData_t mainMenuItems[] =
 	{   3, MENU_ZONE_LIST       },
 	{   6, MENU_CONTACTS_MENU   },
 	{  12, MENU_CHANNEL_DETAILS },
+#if !defined(PLATFORM_GD77S)
+	{ 293, MENU_RADIO_SETUP },// radio_setup in stringsTable_t
+#endif
 	{   4, MENU_RSSI_SCREEN     },
 	{   9, MENU_OPTIONS         },
 	{   7, MENU_LAST_HEARD      },
@@ -742,7 +765,9 @@ static const menuItemNewData_t optionsMenuItems[] =
 	{ 257, MENU_APRS            },
 #endif
 	{ 280, MENU_RESET_CUSTOM_DATA },// stringOffset 280 = .reset_configuration field (added at end of stringsTable_t)
+#if defined(PLATFORM_GD77S)
 	{ 281, MENU_QUICKKEYS         },// stringOffset 281 = .quickkeys field
+#endif
 };
 
 const menuItemsList_t menuDataOptions =
@@ -750,6 +775,22 @@ const menuItemsList_t menuDataOptions =
 	.numItems = (sizeof(optionsMenuItems) / sizeof(optionsMenuItems[0])),
 	.items = optionsMenuItems
 };
+
+#if !defined(PLATFORM_GD77S)
+static const menuItemNewData_t radioSetupMenuItems[] =
+{
+	{ MENU_STRING_IDENTITY, MENU_IDENTITY },
+	{ MENU_STRING_CHANNEL_SETUP, MENU_CHANNEL_EDITOR },
+	{ MENU_STRING_ZONE_SETUP, MENU_ZONE_EDITOR },
+	{ 281, MENU_QUICKKEYS },// stringOffset 281 = .quickkeys field
+};
+
+const menuItemsList_t menuDataRadioSetup =
+{
+	.numItems = (sizeof(radioSetupMenuItems) / sizeof(radioSetupMenuItems[0])),
+	.items = radioSetupMenuItems
+};
+#endif
 
 const char *menuItemName(const menuItemNewData_t *item)
 {
@@ -766,6 +807,12 @@ const char *menuItemName(const menuItemNewData_t *item)
 			return "Decoders";
 		case MENU_STRING_DMR_SMS:
 			return "DMR SMS";
+		case MENU_STRING_CHANNEL_SETUP:
+			return "Channel Setup";
+		case MENU_STRING_IDENTITY:
+			return "Identity";
+		case MENU_STRING_ZONE_SETUP:
+			return "Zone Setup";
 		default:
 			return NULL;
 	}

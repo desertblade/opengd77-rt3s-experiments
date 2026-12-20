@@ -469,7 +469,7 @@ Event log (`0`) and Last heard (long `#`).
 screen as a PNG (radio on, USB connected; `--count` / `--interval` for a
 series, `--bgr` if red and blue are swapped).
 
-### Quickkeys menu — *Options → Quickkeys*
+### Quickkeys menu — *Main menu → Radio Setup → Quickkeys*
 
 Upstream already supports ten **SK2 + digit** quickkeys, but there is no screen
 that shows what each slot does. This menu lists slots `0`–`9` with their
@@ -649,6 +649,43 @@ unread messages.
   every 30 s, 3 times at most. The radio uses the channel APRS profile or
   falls back to a valid global profile. Your call is the radio name + that
   profile's SSID. Messages and ACKs use its QSY frequency when set.
+
+**Main menu → Radio Setup** contains **Identity**, **Channel Setup**, **Zone
+Setup**, and **Quickkeys**. **Channel Setup** has **Add Channel**, **Edit
+Channel**, and **Delete Channel**. Add opens Channel Details with a draft based on the current
+VFO, so adding and editing use the same layout and controls. Choose FM or DMR
+in the **Mode** row. The knob adjusts RX/TX frequency and mode; LEFT/RIGHT on a
+frequency row selects a shift from TX while keeping TX fixed. Verify shift
+direction against the local band plan. Press **GREEN** to create the new
+channel. In Channel Details, **GREEN** applies changes and exits; hold
+**SK2 + GREEN** to write edits to an existing channel in the codeplug. Edit
+offers the active channel/VFO or **List Channels**,
+which lists every codeplug channel. Choosing one from the list switches to
+**All Channels**, selects it, and opens Channel Details.
+Delete lists the codeplug channels and asks for a second confirmation showing
+the selected channel's name, number, and RX frequency. Deletion removes the
+channel from its zones, PACE slots, and related skeds; the last remaining
+channel cannot be deleted. APRS profiles are retained because they can be
+shared by other channels.
+
+**Zone Setup** lets you add, rename, and delete codeplug zones. Open a zone's
+**Channels** list to view every codeplug channel; `*` marks channels already in
+the zone, and **GREEN** toggles membership. Changes are written to the codeplug
+immediately. The virtual **All Channels** zone is maintained automatically
+and cannot be edited.
+
+**Identity** edits the callsign and DMR ID. The callsign accepts up to 8
+characters, including suffixes such as `SP7TQ/P`. APRS uses the first 6.
+DMR IDs must be between 1 and 16777215. Confirm the ID change, then select
+**Save changes** to write both edited fields together. The manual DMR ID
+override remains active.
+APRS profile assignment remains in Channel Details, and existing beacon
+settings remain under **Options → APRS**; further APRS profile setup is deferred
+to that section.
+
+After editing channels or zones on the radio, back up the codeplug and verify
+the changes in the CPS. Read the codeplug from the radio, write it back, and
+read it again to check channel details, zone membership, PACE and Sked references.
 
 The DTMF (Goertzel, twist / energy checks), CW (repeater IDs, with WPM and
 tone) and STQC selcall decoders have their own screen, *main menu → Decoders*.

@@ -22,6 +22,7 @@ static EDIT_CCMRAM char   *editBuf;
 static EDIT_CCMRAM uint8_t editMax;
 static EDIT_CCMRAM uint8_t editPos;
 static EDIT_CCMRAM bool    editCallsign;
+static EDIT_CCMRAM bool    editRadioName;
 static EDIT_CCMRAM bool    editPreview;  // the char at editPos is a multi-tap preview
 static EDIT_CCMRAM bool    editActive;
 
@@ -50,9 +51,16 @@ void uiTextEditStart(char *buf, uint8_t maxLen, bool callsign)
 	editBuf[maxLen] = 0;
 	editPos = (uint8_t)strlen(buf);
 	editCallsign = callsign;
+	editRadioName = false;
 	editPreview = false;
 	editActive = true;
 	keypadAlphaEnable = true;
+}
+
+void uiTextEditStartRadioName(char *buf, uint8_t maxLen)
+{
+	uiTextEditStart(buf, maxLen, false);
+	editRadioName = true;
 }
 
 void uiTextEditStop(void)
@@ -96,7 +104,9 @@ textEditResult_t uiTextEditHandleEvent(uiEvent_t *ev)
 	if ((ev->keys.key >= ' ') && ((ev->keys.event == KEY_MOD_PREVIEW) || (ev->keys.event == KEY_MOD_PRESS)))
 	{
 		bool accepted = (ev->keys.event == KEY_MOD_PRESS);
-		char c = aprsTextNormaliseChar((char)ev->keys.key, editCallsign);
+		char key = (char)ev->keys.key;
+		char c = (editRadioName && (key >= ' ') && (key <= '~')) ?
+				key : aprsTextNormaliseChar(key, editCallsign);
 
 		if (editPreview)
 		{

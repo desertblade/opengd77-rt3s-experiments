@@ -175,6 +175,9 @@ typedef struct
 #define MENU_STRING_NET_CONTROL   (-2)
 #define MENU_STRING_DECODERS      (-3)
 #define MENU_STRING_DMR_SMS       (-4)
+#define MENU_STRING_IDENTITY      (-6)
+#define MENU_STRING_CHANNEL_SETUP (-8)
+#define MENU_STRING_ZONE_SETUP    (-9)
 const char *menuItemName(const menuItemNewData_t *item);  // NULL: no name
 void menuItemNamePrompt(const menuItemNewData_t *item);   // voice prompt of the name
 
@@ -358,6 +361,11 @@ enum MENU_SCREENS
 	MENU_DECODERS,// Fork: DTMF / CW / STQC decoders
 	MENU_DMR_SMS,// Fork: DMR SMS inbox
 #endif
+#if !defined(PLATFORM_GD77S)
+	MENU_CHANNEL_EDITOR,// on-radio add/edit channel entry point
+	MENU_IDENTITY,// on-radio callsign / DMR ID editor
+	MENU_RADIO_SETUP,// on-radio identity, channel setup, and quickkeys menu
+#endif
 	// *** Add new menus to be accessed using quickkey (ID: 0..31) above this line ***
 	UI_MESSAGE_BOX,
 	UI_HOTSPOT_MODE,
@@ -374,6 +382,9 @@ enum MENU_SCREENS
 #if defined(HAS_COLOURS)
 	MENU_THEME_ITEMS_BROWSER,
 	MENU_COLOUR_PICKER,
+#endif
+#if !defined(PLATFORM_GD77S)
+	MENU_ZONE_EDITOR,// on-radio zone membership and zone editor
 #endif
 	NUM_MENU_ENTRIES
 };
@@ -510,6 +521,9 @@ extern menuDataGlobal_t 		menuDataGlobal;
 extern const menuItemsList_t 	menuDataMainMenu;
 extern const menuItemsList_t 	menuDataContact;
 extern const menuItemsList_t 	menuDataOptions;
+#if !defined(PLATFORM_GD77S)
+extern const menuItemsList_t	menuDataRadioSetup;
+#endif
 extern bool lockscreenIsRearming;
 
 menuStatus_t uiVFOMode(uiEvent_t *event, bool isFirstRun);
@@ -522,6 +536,11 @@ menuStatus_t uiPowerOff(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuZoneList(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuDisplayMenuList(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuRadioInfos(uiEvent_t *event, bool isFirstRun);
+#if !defined(PLATFORM_GD77S)
+menuStatus_t menuChannelEditor(uiEvent_t *event, bool isFirstRun);
+menuStatus_t menuIdentityEditor(uiEvent_t *event, bool isFirstRun);
+menuStatus_t menuZoneEditor(uiEvent_t *event, bool isFirstRun);
+#endif
 
 menuStatus_t menuFirmwareInfoScreen(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuNumericalEntry(uiEvent_t *event, bool isFirstRun);
@@ -548,6 +567,7 @@ menuStatus_t menuDisplayOptions(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuSoundOptions(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuCredits(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuChannelDetails(uiEvent_t *event, bool isFirstRun);
+bool menuChannelDetailsPrepareNewChannel(uint8_t mode);
 menuStatus_t menuHotspotMode(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuLockScreen(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuContactList(uiEvent_t *event, bool isFirstRun);

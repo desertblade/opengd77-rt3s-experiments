@@ -30,6 +30,8 @@
 #include <stdint.h>
 #include <stdio.h>
 #include "functions/codeplug.h"
+#include "functions/fieldData.h"
+#include "functions/settings.h"
 #include "hardware/EEPROM.h"
 #include "hardware/SPI_Flash.h"
 #include "functions/trx.h"
@@ -37,6 +39,8 @@
 #include "user_interface/uiLocalisation.h"
 #include "user_interface/uiGlobals.h"
 #include "interfaces/settingsStorage.h"
+
+#define CODEPLUG_UPPER_TEXT __attribute__((section(".upper_text")))
 
 
 const int CODEPLUG_ADDR_EX_ZONE_BASIC = 0x8000;
@@ -368,19 +372,391 @@ bool codeplugZoneGetDataForNumber(int zoneNum, CodeplugZone_t *returnBuf)
 	return false;
 }
 
-bool codeplugZoneAddChannelToZoneAndSave(int channelIndex, CodeplugZone_t *zoneBuf)
+// Group edits to adjacent emulated EEPROM records into one erase per sector.
+// The flash driver owns the shared sector buffer until the batch is flushed.
+typedef struct
 {
-	if ((zoneBuf->NOT_IN_CODEPLUGDATA_numChannelsInZone < codeplugChannelsPerZone) && (zoneBuf->NOT_IN_CODEPLUGDATA_indexNumber != -1))
-	{
-		zoneBuf->channels[zoneBuf->NOT_IN_CODEPLUGDATA_numChannelsInZone++] = channelIndex;// add channel to zone, and increment numb channels in zone
-		zoneBuf->NOT_IN_CODEPLUGDATA_highestIndex = zoneBuf->NOT_IN_CODEPLUGDATA_numChannelsInZone;
+	int sector;
+} codeplugSectorBatch_t;
 
-		// IMPORTANT. Write size is different from the size of the data, because it the zone struct contains properties not in the codeplug data
-		return EEPROM_Write(CODEPLUG_ADDR_EX_ZONE_LIST + (zoneBuf->NOT_IN_CODEPLUGDATA_indexNumber * (16 + (sizeof(uint16_t) * codeplugChannelsPerZone))),
-				(uint8_t *)zoneBuf, ((codeplugChannelsPerZone == 16) ? CODEPLUG_ZONE_DATA_ORIGINAL_STRUCT_SIZE : CODEPLUG_ZONE_DATA_OPENGD77_STRUCT_SIZE));
+static bool CODEPLUG_UPPER_TEXT codeplugBatchFlush(codeplugSectorBatch_t *batch)
+{
+	if (batch->sector < 0)
+	{
+		return true;
+	}
+	if (EEPROM_Write(batch->sector, SPI_Flash_sectorbuffer, 4096) == false)
+	{
+		return false;
+	}
+	batch->sector = -1;
+	return true;
+}
+
+static bool CODEPLUG_UPPER_TEXT codeplugBatchStage(codeplugSectorBatch_t *batch, int address, const void *data, int size)
+{
+	const uint8_t *source = data;
+	while (size > 0)
+	{
+		int sector = address & ~4095;
+		int offset = address - sector;
+		int length = SAFE_MIN(size, (4096 - offset));
+		if (batch->sector != sector)
+		{
+			if ((codeplugBatchFlush(batch) == false) ||
+					(EEPROM_Read(sector, SPI_Flash_sectorbuffer, 4096) == false))
+			{
+				return false;
+			}
+			batch->sector = sector;
+		}
+		memcpy(SPI_Flash_sectorbuffer + offset, source, length);
+		address += length;
+		source += length;
+		size -= length;
+	}
+	return true;
+}
+
+static bool CODEPLUG_UPPER_TEXT codeplugZoneWriteRecord(const CodeplugZone_t *zoneBuf)
+{
+	if ((zoneBuf == NULL) || (zoneBuf->NOT_IN_CODEPLUGDATA_indexNumber < 0) ||
+			(zoneBuf->NOT_IN_CODEPLUGDATA_indexNumber >= CODEPLUG_ZONES_MAX) ||
+			(zoneBuf->NOT_IN_CODEPLUGDATA_numChannelsInZone < 0) ||
+			(zoneBuf->NOT_IN_CODEPLUGDATA_numChannelsInZone > codeplugChannelsPerZone))
+	{
+		return false;
+	}
+
+	int zoneSlot = zoneBuf->NOT_IN_CODEPLUGDATA_indexNumber;
+	int zoneRecordSize = ((codeplugChannelsPerZone == 16) ?
+			CODEPLUG_ZONE_DATA_ORIGINAL_STRUCT_SIZE : CODEPLUG_ZONE_DATA_OPENGD77_STRUCT_SIZE);
+	int zoneRecordAddress = CODEPLUG_ADDR_EX_ZONE_LIST +
+			(zoneSlot * (16 + (sizeof(uint16_t) * codeplugChannelsPerZone)));
+
+	return EEPROM_Write(zoneRecordAddress, (uint8_t *)zoneBuf, zoneRecordSize);
+}
+
+bool CODEPLUG_UPPER_TEXT codeplugZoneCreate(const char *name, int *zoneNumber)
+{
+	CodeplugZone_t newZone;
+	char nameBuf[17];
+	int oldZoneCount;
+	int activeZoneSlot = -1;
+	bool activeAllChannels;
+	int freeSlot = -1;
+
+	if (settingsIsOptionBitSet(BIT_CHANNELS_ARE_READ_ONLY) || (name == NULL) || (name[0] == 0))
+	{
+		return false;
+	}
+
+	codeplugZonesInitCache();
+	oldZoneCount = (codeplugZonesGetCount() - 1); // Exclude virtual All Channels.
+	if (oldZoneCount >= CODEPLUG_ZONES_MAX)
+	{
+		return false;
+	}
+
+	activeAllChannels = (nonVolatileSettings.currentZone == oldZoneCount);
+	if ((!activeAllChannels) && (nonVolatileSettings.currentZone >= 0) &&
+			(nonVolatileSettings.currentZone < oldZoneCount))
+	{
+		CodeplugZone_t activeZone;
+		if (codeplugZoneGetDataForNumber(nonVolatileSettings.currentZone, &activeZone))
+		{
+			activeZoneSlot = activeZone.NOT_IN_CODEPLUGDATA_indexNumber;
+		}
+	}
+
+	for (int slot = 0; slot < CODEPLUG_ZONES_MAX; slot++)
+	{
+		if ((codeplugZonesInUseCache[slot / 8] & (1U << (slot % 8))) == 0)
+		{
+			freeSlot = slot;
+			break;
+		}
+	}
+	if (freeSlot < 0)
+	{
+		return false;
+	}
+
+	memset(&newZone, 0, sizeof(newZone));
+	memset(newZone.name, 0xFF, sizeof(newZone.name));
+	snprintf(nameBuf, sizeof(nameBuf), "%s", name);
+	memcpy(newZone.name, nameBuf, SAFE_MIN(strlen(nameBuf), sizeof(newZone.name)));
+	newZone.NOT_IN_CODEPLUGDATA_indexNumber = freeSlot;
+	newZone.NOT_IN_CODEPLUGDATA_numChannelsInZone = 0;
+	newZone.NOT_IN_CODEPLUGDATA_highestIndex = 0;
+
+	uint8_t inUseByte = codeplugZonesInUseCache[freeSlot / 8] | (uint8_t)(1U << (freeSlot % 8));
+	int bitmapAddress = CODEPLUG_ADDR_EX_ZONE_INUSE_PACKED_DATA + (freeSlot / 8);
+	int recordAddress = CODEPLUG_ADDR_EX_ZONE_LIST + freeSlot * (16 + sizeof(uint16_t) * codeplugChannelsPerZone);
+	int recordSize = (codeplugChannelsPerZone == 16) ? CODEPLUG_ZONE_DATA_ORIGINAL_STRUCT_SIZE : CODEPLUG_ZONE_DATA_OPENGD77_STRUCT_SIZE;
+	if ((bitmapAddress / 4096 == recordAddress / 4096) &&
+			(bitmapAddress / 4096 == (recordAddress + recordSize - 1) / 4096))
+	{
+		codeplugSectorBatch_t batch = { -1 };
+		if ((codeplugBatchStage(&batch, bitmapAddress, &inUseByte, 1) == false) ||
+				(codeplugBatchStage(&batch, recordAddress, &newZone, recordSize) == false) ||
+				(codeplugBatchFlush(&batch) == false))
+		{
+			return false;
+		}
+	}
+	else if ((codeplugZoneWriteRecord(&newZone) == false) ||
+			(EEPROM_Write(bitmapAddress, &inUseByte, 1) == false))
+	{
+		return false;
+	}
+	codeplugZonesInUseCache[freeSlot / 8] = inUseByte;
+
+	int insertedZoneNumber = 0;
+	for (int slot = 0; slot < freeSlot; slot++)
+	{
+		if (codeplugZonesInUseCache[slot / 8] & (1U << (slot % 8)))
+		{
+			insertedZoneNumber++;
+		}
+	}
+
+#if defined(HAS_FIELD_TOOLS)
+	// PACE and Sked store logical zone positions, including All Channels.
+	if (fieldDataAdjustZoneReferencesForInsert(insertedZoneNumber, oldZoneCount) == false)
+	{
+		uint8_t originalByte = inUseByte & (uint8_t)~(1U << (freeSlot % 8));
+		if (EEPROM_Write(CODEPLUG_ADDR_EX_ZONE_INUSE_PACKED_DATA + (freeSlot / 8), &originalByte, 1))
+		{
+			codeplugZonesInUseCache[freeSlot / 8] = originalByte;
+		}
+		else
+		{
+			codeplugZonesInitCache();
+		}
+		return false;
+	}
+#endif
+
+	codeplugSetLastUsedChannelInZone(freeSlot, 0);
+	codeplugSaveLastUsedChannelInZone();
+
+	// Inserting into a gap can move the active zone's logical list position.
+	if (activeAllChannels)
+	{
+		settingsSet(nonVolatileSettings.currentZone, (int16_t)(oldZoneCount + 1));
+		settingsSaveIfNeeded(true);
+	}
+	else if ((activeZoneSlot >= 0) && (activeZoneSlot > freeSlot))
+	{
+		settingsSet(nonVolatileSettings.currentZone, (int16_t)(nonVolatileSettings.currentZone + 1));
+		settingsSaveIfNeeded(true);
+	}
+
+	if (zoneNumber != NULL)
+	{
+		*zoneNumber = insertedZoneNumber;
+	}
+
+	return true;
+}
+
+bool CODEPLUG_UPPER_TEXT codeplugZoneSetName(int zoneNumber, const char *name)
+{
+	CodeplugZone_t zone;
+	char nameBuf[17];
+
+	if (settingsIsOptionBitSet(BIT_CHANNELS_ARE_READ_ONLY) || (name == NULL) || (name[0] == 0))
+	{
+		return false;
+	}
+
+	codeplugZonesInitCache();
+	if ((zoneNumber < 0) || (zoneNumber >= (codeplugZonesGetCount() - 1)) ||
+			(codeplugZoneGetDataForNumber(zoneNumber, &zone) == false))
+	{
+		return false;
+	}
+
+	memset(zone.name, 0xFF, sizeof(zone.name));
+	snprintf(nameBuf, sizeof(nameBuf), "%s", name);
+	memcpy(zone.name, nameBuf, SAFE_MIN(strlen(nameBuf), sizeof(zone.name)));
+	return codeplugZoneWriteRecord(&zone);
+}
+
+bool CODEPLUG_UPPER_TEXT codeplugZoneDelete(int zoneNumber)
+{
+	CodeplugZone_t zone;
+	int oldZoneCount;
+	int activeZoneSlot = -1;
+	bool activeAllChannels;
+
+	if (settingsIsOptionBitSet(BIT_CHANNELS_ARE_READ_ONLY))
+	{
+		return false;
+	}
+
+	codeplugZonesInitCache();
+	oldZoneCount = (codeplugZonesGetCount() - 1); // Exclude virtual All Channels.
+	if ((zoneNumber < 0) || (zoneNumber >= oldZoneCount) ||
+			(codeplugZoneGetDataForNumber(zoneNumber, &zone) == false) ||
+			(zone.NOT_IN_CODEPLUGDATA_indexNumber < 0) ||
+			(zone.NOT_IN_CODEPLUGDATA_indexNumber >= CODEPLUG_ZONES_MAX))
+	{
+		return false;
+	}
+
+	activeAllChannels = (nonVolatileSettings.currentZone == oldZoneCount);
+	if ((!activeAllChannels) && (nonVolatileSettings.currentZone >= 0) &&
+			(nonVolatileSettings.currentZone < oldZoneCount))
+	{
+		CodeplugZone_t activeZone;
+		if (codeplugZoneGetDataForNumber(nonVolatileSettings.currentZone, &activeZone))
+		{
+			activeZoneSlot = activeZone.NOT_IN_CODEPLUGDATA_indexNumber;
+		}
+	}
+
+	int zoneSlot = zone.NOT_IN_CODEPLUGDATA_indexNumber;
+	int zoneInUseByteIndex = (zoneSlot / 8);
+	uint8_t originalInUseByte = codeplugZonesInUseCache[zoneInUseByteIndex];
+	uint8_t inUseByte = originalInUseByte & (uint8_t)~(1U << (zoneSlot % 8));
+	if (EEPROM_Write(CODEPLUG_ADDR_EX_ZONE_INUSE_PACKED_DATA + (zoneSlot / 8), &inUseByte, 1) == false)
+	{
+		return false;
+	}
+	codeplugZonesInUseCache[zoneSlot / 8] = inUseByte;
+
+	int newAllChannelsIndex = oldZoneCount - 1;
+#if defined(HAS_FIELD_TOOLS)
+	if (fieldDataAdjustZoneReferencesAfterDelete(zoneNumber, newAllChannelsIndex) == false)
+	{
+		if (EEPROM_Write(CODEPLUG_ADDR_EX_ZONE_INUSE_PACKED_DATA + zoneInUseByteIndex, &originalInUseByte, 1))
+		{
+			codeplugZonesInUseCache[zoneInUseByteIndex] = originalInUseByte;
+			return false;
+		}
+
+		// If restoring the zone bit also failed, refresh the cache and finish the
+		// deletion if the codeplug has already committed it.
+		codeplugZonesInitCache();
+		if (codeplugZonesInUseCache[zoneInUseByteIndex] & (1U << (zoneSlot % 8)))
+		{
+			return false;
+		}
+	}
+#endif
+
+	codeplugSetLastUsedChannelInZone(zoneSlot, 0);
+	codeplugSaveLastUsedChannelInZone();
+
+	if (activeAllChannels || (activeZoneSlot == zoneSlot))
+	{
+		settingsSet(nonVolatileSettings.currentZone, (int16_t)newAllChannelsIndex);
+		settingsSaveIfNeeded(true);
+	}
+	else if ((activeZoneSlot >= 0) && (activeZoneSlot > zoneSlot))
+	{
+		settingsSet(nonVolatileSettings.currentZone, (int16_t)(nonVolatileSettings.currentZone - 1));
+		settingsSaveIfNeeded(true);
+	}
+
+	return true;
+}
+
+bool CODEPLUG_UPPER_TEXT codeplugZoneAddChannelToZoneAndSave(int channelIndex, CodeplugZone_t *zoneBuf)
+{
+	if (settingsIsOptionBitSet(BIT_CHANNELS_ARE_READ_ONLY) || (zoneBuf == NULL) ||
+			(channelIndex < CODEPLUG_CHANNELS_MIN) || (channelIndex > CODEPLUG_CHANNELS_MAX) ||
+			(codeplugAllChannelsIndexIsInUse(channelIndex) == false) ||
+			(zoneBuf->NOT_IN_CODEPLUGDATA_indexNumber < 0) ||
+			(zoneBuf->NOT_IN_CODEPLUGDATA_indexNumber >= CODEPLUG_ZONES_MAX) ||
+			(zoneBuf->NOT_IN_CODEPLUGDATA_numChannelsInZone < 0) ||
+			(zoneBuf->NOT_IN_CODEPLUGDATA_numChannelsInZone >= codeplugChannelsPerZone))
+	{
+		return false;
+	}
+
+	for (int i = 0; i < zoneBuf->NOT_IN_CODEPLUGDATA_numChannelsInZone; i++)
+	{
+		if (zoneBuf->channels[i] == channelIndex)
+		{
+			return false;
+		}
+	}
+
+	CodeplugZone_t updatedZone = *zoneBuf;
+	updatedZone.channels[updatedZone.NOT_IN_CODEPLUGDATA_numChannelsInZone++] = channelIndex;
+	updatedZone.NOT_IN_CODEPLUGDATA_highestIndex = updatedZone.NOT_IN_CODEPLUGDATA_numChannelsInZone;
+	if (codeplugZoneWriteRecord(&updatedZone))
+	{
+		*zoneBuf = updatedZone;
+		return true;
 	}
 
 	return false;
+}
+
+bool CODEPLUG_UPPER_TEXT codeplugZoneRemoveChannelFromZoneAndSave(int channelIndex, CodeplugZone_t *zoneBuf)
+{
+	if (settingsIsOptionBitSet(BIT_CHANNELS_ARE_READ_ONLY) || (zoneBuf == NULL) ||
+			(channelIndex < CODEPLUG_CHANNELS_MIN) || (channelIndex > CODEPLUG_CHANNELS_MAX) ||
+			(zoneBuf->NOT_IN_CODEPLUGDATA_indexNumber < 0) ||
+			(zoneBuf->NOT_IN_CODEPLUGDATA_indexNumber >= CODEPLUG_ZONES_MAX) ||
+			(zoneBuf->NOT_IN_CODEPLUGDATA_numChannelsInZone <= 0) ||
+			(zoneBuf->NOT_IN_CODEPLUGDATA_numChannelsInZone > codeplugChannelsPerZone))
+	{
+		return false;
+	}
+
+	int removedAt = -1;
+	for (int i = 0; i < zoneBuf->NOT_IN_CODEPLUGDATA_numChannelsInZone; i++)
+	{
+		if (zoneBuf->channels[i] == channelIndex)
+		{
+			removedAt = i;
+			break;
+		}
+	}
+	if (removedAt < 0)
+	{
+		return false;
+	}
+
+	CodeplugZone_t updatedZone = *zoneBuf;
+	for (int i = removedAt; i < (updatedZone.NOT_IN_CODEPLUGDATA_numChannelsInZone - 1); i++)
+	{
+		updatedZone.channels[i] = updatedZone.channels[i + 1];
+	}
+	updatedZone.NOT_IN_CODEPLUGDATA_numChannelsInZone--;
+	updatedZone.NOT_IN_CODEPLUGDATA_highestIndex = updatedZone.NOT_IN_CODEPLUGDATA_numChannelsInZone;
+	for (int i = updatedZone.NOT_IN_CODEPLUGDATA_numChannelsInZone; i < codeplugChannelsPerZone; i++)
+	{
+		updatedZone.channels[i] = 0;
+	}
+
+	if (codeplugZoneWriteRecord(&updatedZone) == false)
+	{
+		return false;
+	}
+
+	*zoneBuf = updatedZone;
+	int lastUsed = codeplugGetLastUsedChannelInZone(updatedZone.NOT_IN_CODEPLUGDATA_indexNumber);
+	if (updatedZone.NOT_IN_CODEPLUGDATA_numChannelsInZone == 0)
+	{
+		lastUsed = 0;
+	}
+	else if (lastUsed > removedAt)
+	{
+		lastUsed--;
+	}
+	else if (lastUsed == removedAt)
+	{
+		lastUsed = SAFE_MIN(removedAt, updatedZone.NOT_IN_CODEPLUGDATA_numChannelsInZone - 1);
+	}
+	codeplugSetLastUsedChannelInZone(updatedZone.NOT_IN_CODEPLUGDATA_indexNumber, (int16_t)lastUsed);
+	codeplugSaveLastUsedChannelInZone();
+	return true;
 }
 
 static uint16_t codeplugAllChannelsGetCount(void)
@@ -445,6 +821,269 @@ void codeplugAllChannelsIndexSetUsed(int index)
 			allChannelsHighestChannelIndex = (index + 1);
 		}
 	}
+}
+
+bool CODEPLUG_UPPER_TEXT codeplugChannelCreateInCurrentZone(const CodeplugChannel_t *channelBuf)
+{
+	int channelIndex = 0;
+
+	if (settingsIsOptionBitSet(BIT_CHANNELS_ARE_READ_ONLY) || (channelBuf == NULL) ||
+			(currentZone.NOT_IN_CODEPLUGDATA_indexNumber == 0xDEADBEEF) ||
+			((CODEPLUG_ZONE_IS_ALLCHANNELS(currentZone) == false) &&
+					(currentZone.NOT_IN_CODEPLUGDATA_numChannelsInZone >= codeplugChannelsPerZone)))
+	{
+		return false;
+	}
+
+	for (int index = CODEPLUG_CHANNELS_MIN; index <= CODEPLUG_CHANNELS_MAX; index++)
+	{
+		if (codeplugAllChannelsIndexIsInUse(index) == false)
+		{
+			channelIndex = index;
+			break;
+		}
+	}
+	if (channelIndex == 0)
+	{
+		return false;
+	}
+
+	CodeplugChannel_t channel = *channelBuf;
+	channel.NOT_IN_CODEPLUG_flag = 0U;
+	channel.NOT_IN_CODEPLUG_CALCULATED_DISTANCE_X10 = -1;
+	if (codeplugChannelSaveDataForIndex(channelIndex, &channel) == false)
+	{
+		return false;
+	}
+
+	codeplugAllChannelsIndexSetUsed(channelIndex);
+	if (CODEPLUG_ZONE_IS_ALLCHANNELS(currentZone))
+	{
+		settingsSet(nonVolatileSettings.currentZone, (int16_t)(codeplugZonesGetCount() - 1));
+		codeplugSetLastUsedChannelInZone(-1, (int16_t)channelIndex);
+		currentZone.NOT_IN_CODEPLUGDATA_numChannelsInZone++;
+		currentZone.NOT_IN_CODEPLUGDATA_highestIndex = SAFE_MAX(currentZone.NOT_IN_CODEPLUGDATA_highestIndex, channelIndex);
+	}
+	else if (codeplugZoneAddChannelToZoneAndSave(channelIndex, &currentZone))
+	{
+		codeplugSetLastUsedChannelInZone(currentZone.NOT_IN_CODEPLUGDATA_indexNumber,
+				(int16_t)(currentZone.NOT_IN_CODEPLUGDATA_numChannelsInZone - 1));
+	}
+	else
+	{
+		// The channel remains available in the virtual All Channels zone.
+		settingsSet(nonVolatileSettings.currentZone, (int16_t)(codeplugZonesGetCount() - 1));
+		codeplugSetLastUsedChannelInZone(-1, (int16_t)channelIndex);
+	}
+
+	codeplugSaveLastUsedChannelInZone();
+	settingsSaveIfNeeded(true);
+	return true;
+}
+
+static bool CODEPLUG_UPPER_TEXT codeplugAllChannelsSetIndexUsedState(int index, bool used)
+{
+	if ((index < CODEPLUG_CHANNELS_MIN) || (index > CODEPLUG_CHANNELS_MAX))
+	{
+		return false;
+	}
+	if (codeplugAllChannelsIndexIsInUse(index) == used)
+	{
+		return true;
+	}
+
+	index--;
+	int channelBank = index / CODEPLUG_CHANNELS_PER_BANK;
+	int byteNo = (index % CODEPLUG_CHANNELS_PER_BANK) / 8;
+	int cacheOffset = index / 8;
+	uint8_t oldByte = codeplugAllChannelsCache[cacheOffset];
+	if (used)
+	{
+		codeplugAllChannelsCache[cacheOffset] |= (uint8_t)(1U << (index % 8));
+	}
+	else
+	{
+		codeplugAllChannelsCache[cacheOffset] &= (uint8_t)~(1U << (index % 8));
+	}
+
+	bool written;
+	if (channelBank == 0)
+	{
+		written = EEPROM_Write(CODEPLUG_ADDR_CHANNEL_HEADER_EEPROM + byteNo,
+				&codeplugAllChannelsCache[cacheOffset], 1);
+	}
+	else
+	{
+		written = SPI_Flash_write(FLASH_ADDRESS_OFFSET + CODEPLUG_ADDR_CHANNEL_HEADER_FLASH +
+				((channelBank - 1) * (CODEPLUG_CHANNELS_PER_BANK * CODEPLUG_CHANNEL_DATA_STRUCT_SIZE + 16)) + byteNo,
+				&codeplugAllChannelsCache[cacheOffset], 1);
+	}
+
+	if (written == false)
+	{
+		codeplugAllChannelsCache[cacheOffset] = oldByte;
+		// A failed flash write may already have erased the sector.
+		if (channelBank == 0)
+		{
+			EEPROM_Write(CODEPLUG_ADDR_CHANNEL_HEADER_EEPROM + byteNo, &oldByte, 1);
+		}
+		else
+		{
+			SPI_Flash_write(FLASH_ADDRESS_OFFSET + CODEPLUG_ADDR_CHANNEL_HEADER_FLASH +
+					((channelBank - 1) * (CODEPLUG_CHANNELS_PER_BANK * CODEPLUG_CHANNEL_DATA_STRUCT_SIZE + 16)) + byteNo,
+					&oldByte, 1);
+		}
+	}
+	return written;
+}
+
+static bool CODEPLUG_UPPER_TEXT codeplugZoneRemoveChannelFromAll(int channelIndex)
+{
+	const int zoneCount = codeplugZonesGetCount() - 1; // Exclude virtual All Channels.
+	codeplugSectorBatch_t batch = { -1 };
+
+	for (int zoneNumber = 0; zoneNumber < zoneCount; zoneNumber++)
+	{
+		CodeplugZone_t zone;
+		if (codeplugZoneGetDataForNumber(zoneNumber, &zone) == false)
+		{
+			return false;
+		}
+
+		int removedAt = -1;
+		int kept = 0;
+		for (int i = 0; i < codeplugChannelsPerZone; i++)
+		{
+			uint16_t channel = zone.channels[i];
+			if (channel == 0)
+			{
+				break;
+			}
+			if (channel == channelIndex)
+			{
+				if (removedAt < 0)
+				{
+					removedAt = i;
+				}
+				continue;
+			}
+			zone.channels[kept++] = channel;
+		}
+
+		if (removedAt < 0)
+		{
+			continue;
+		}
+
+		for (int i = kept; i < codeplugChannelsPerZone; i++)
+		{
+			zone.channels[i] = 0;
+		}
+		zone.NOT_IN_CODEPLUGDATA_numChannelsInZone = kept;
+		zone.NOT_IN_CODEPLUGDATA_highestIndex = kept;
+
+		int zoneSlot = zone.NOT_IN_CODEPLUGDATA_indexNumber;
+		int zoneRecordSize = ((codeplugChannelsPerZone == 16) ?
+				CODEPLUG_ZONE_DATA_ORIGINAL_STRUCT_SIZE : CODEPLUG_ZONE_DATA_OPENGD77_STRUCT_SIZE);
+		int zoneRecordAddress = CODEPLUG_ADDR_EX_ZONE_LIST +
+				(zoneSlot * (16 + (sizeof(uint16_t) * codeplugChannelsPerZone)));
+		if (codeplugBatchStage(&batch, zoneRecordAddress, &zone, zoneRecordSize) == false)
+		{
+			return false;
+		}
+
+		if (zoneSlot < CODEPLUG_ZONES_MAX)
+		{
+			int lastUsed = codeplugGetLastUsedChannelInZone(zoneSlot);
+			int newLastUsed = lastUsed;
+			if (kept == 0)
+			{
+				newLastUsed = 0;
+			}
+			else if (lastUsed > removedAt)
+			{
+				newLastUsed--;
+			}
+			else if (lastUsed == removedAt)
+			{
+				newLastUsed = ((removedAt < kept) ? removedAt : (kept - 1));
+			}
+			if ((kept > 0) && (newLastUsed >= kept))
+			{
+				newLastUsed = kept - 1;
+			}
+			if (newLastUsed < 0)
+			{
+				newLastUsed = 0;
+			}
+			codeplugSetLastUsedChannelInZone(zoneSlot, (int16_t)newLastUsed);
+		}
+	}
+
+	return codeplugBatchFlush(&batch);
+}
+
+bool CODEPLUG_UPPER_TEXT codeplugChannelDelete(int index)
+{
+	codeplugAllChannelsInitCache();
+	codeplugZonesInitCache();
+
+	if (settingsIsOptionBitSet(BIT_CHANNELS_ARE_READ_ONLY) ||
+			(index < CODEPLUG_CHANNELS_MIN) || (index > CODEPLUG_CHANNELS_MAX) ||
+			(codeplugAllChannelsIndexIsInUse(index) == false) ||
+			(allChannelsTotalNumOfChannels <= 1U))
+	{
+		return false;
+	}
+
+	if (codeplugZoneRemoveChannelFromAll(index) == false)
+	{
+		return false;
+	}
+
+	int lastUsedChannel = codeplugGetLastUsedChannelInZone(-1);
+	if (codeplugAllChannelsIndexIsInUse(lastUsedChannel) == false ||
+			(lastUsedChannel == index))
+	{
+		int nextChannel = 0;
+		for (int candidate = CODEPLUG_CHANNELS_MIN; candidate <= CODEPLUG_CHANNELS_MAX; candidate++)
+		{
+			if ((candidate != index) && codeplugAllChannelsIndexIsInUse(candidate))
+			{
+				nextChannel = candidate;
+				break;
+			}
+		}
+		if (nextChannel == 0)
+		{
+			return false;
+		}
+		codeplugSetLastUsedChannelInZone(-1, (int16_t)nextChannel);
+	}
+	if (codeplugSaveLastUsedChannelInZone() == false)
+	{
+		return false;
+	}
+
+	if (codeplugAllChannelsSetIndexUsedState(index, false) == false)
+	{
+		codeplugAllChannelsInitCache();
+		return false;
+	}
+
+#if defined(HAS_FIELD_TOOLS)
+	// Only clear saved references after the channel bitmap is committed.
+	// If reference cleanup fails, make the channel available again.
+	if (fieldDataClearChannelReferences(index) == false)
+	{
+		codeplugAllChannelsSetIndexUsedState(index, true);
+		codeplugAllChannelsInitCache();
+		return false;
+	}
+#endif
+
+	codeplugAllChannelsInitCache();
+	return (codeplugAllChannelsIndexIsInUse(index) == false);
 }
 
 void codeplugAllChannelsInitCache(void)
@@ -1298,10 +1937,40 @@ uint32_t codeplugGetUserDMRID(void)
 	return bcd2int(byteSwap32(dmrId));
 }
 
-void codeplugSetUserDMRID(uint32_t dmrId)
+bool CODEPLUG_UPPER_TEXT codeplugSetUserDMRID(uint32_t dmrId)
 {
+	if ((dmrId < MIN_TG_OR_PC_VALUE) || (dmrId > MAX_TG_OR_PC_VALUE))
+	{
+		return false;
+	}
+
 	dmrId = byteSwap32(int2bcd(dmrId));
-	EEPROM_Write(CODEPLUG_ADDR_USER_DMRID, (uint8_t *)&dmrId, 4);
+	return EEPROM_Write(CODEPLUG_ADDR_USER_DMRID, (uint8_t *)&dmrId, 4);
+}
+
+// Name and ID share an emulated EEPROM sector. Write them together when
+// both were edited, retaining any field the caller left unchanged.
+bool CODEPLUG_UPPER_TEXT codeplugSetIdentity(const char *name, const uint32_t *dmrId)
+{
+	uint8_t record[12];
+	if (((name == NULL) && (dmrId == NULL)) ||
+			((name != NULL) && (strlen(name) > 8U)) ||
+			((dmrId != NULL) && ((*dmrId < MIN_TG_OR_PC_VALUE) || (*dmrId > MAX_TG_OR_PC_VALUE))) ||
+			(EEPROM_Read(CODEPLUG_ADDR_USER_CALLSIGN, record, sizeof(record)) == false))
+	{
+		return false;
+	}
+	if (name != NULL)
+	{
+		memset(record, 0xFF, 8);
+		memcpy(record, name, strlen(name));
+	}
+	if (dmrId != NULL)
+	{
+		uint32_t encoded = byteSwap32(int2bcd(*dmrId));
+		memcpy(record + 8, &encoded, sizeof(encoded));
+	}
+	return EEPROM_Write(CODEPLUG_ADDR_USER_CALLSIGN, record, sizeof(record));
 }
 
 // Max length the user can enter is 8. Hence buf must be 16 chars to allow for the termination
@@ -1310,6 +1979,27 @@ void codeplugGetRadioName(char *buf)
 	memset(buf, 0, 9);
 	EEPROM_Read(CODEPLUG_ADDR_USER_CALLSIGN, (uint8_t *)buf, 8);
 	codeplugUtilConvertBufToString(buf, buf, 8);
+}
+
+bool CODEPLUG_UPPER_TEXT codeplugSetRadioName(const char *name)
+{
+	uint8_t nameBuf[8];
+	size_t nameLen;
+
+	if (name == NULL)
+	{
+		return false;
+	}
+
+	nameLen = strlen(name);
+	if (nameLen > sizeof(nameBuf))
+	{
+		return false;
+	}
+
+	memset(nameBuf, 0xFF, sizeof(nameBuf));
+	memcpy(nameBuf, name, nameLen);
+	return EEPROM_Write(CODEPLUG_ADDR_USER_CALLSIGN, nameBuf, sizeof(nameBuf));
 }
 
 // Max length the user can enter is 16. Hence buf must be 17 chars to allow for the termination
@@ -1646,7 +2336,7 @@ static void codeplugAPRSInitCache(void)
 		aprsIdx++;
 		codeplugAPRSCache.numOfConfigs++;
 
-	} while(aprsIdx <= 8);
+	} while(aprsIdx <= CODEPLUG_APRS_CONFIG_MAX_COUNT);
 
 	codeplugAPRSCache.numOfConfigs = (aprsIdx - 1);
 }
@@ -1799,11 +2489,9 @@ bool codeplugSaveLastUsedChannelInZone(void)
 #if ! defined(PLATFORM_RD5R)
 	if (lastUsedChannelInZoneHasChanged)
 	{
-		uint8_t header[4] = { 'L', 'U', 'C', 'Z' };
-
-		lastUsedChannelInZoneHasChanged = ! (EEPROM_Write(CODEPLUG_ADDR_LUCZ, (uint8_t *)&header, 4) &&
-				EEPROM_Write(CODEPLUG_ADDR_LUCZ + 4,
-						(uint8_t *)&lastUsedChannelInZoneData, sizeof(lastUsedChannelInZoneData)));
+		uint8_t record[4 + sizeof(lastUsedChannelInZoneData)] = { 'L', 'U', 'C', 'Z' };
+		memcpy(record + 4, lastUsedChannelInZoneData, sizeof(lastUsedChannelInZoneData));
+		lastUsedChannelInZoneHasChanged = !EEPROM_Write(CODEPLUG_ADDR_LUCZ, record, sizeof(record));
 
 		return !lastUsedChannelInZoneHasChanged;
 	}
@@ -1815,6 +2503,30 @@ bool codeplugSaveLastUsedChannelInZone(void)
 int codeplugAPRSConfigGetCount(void)
 {
 	return codeplugAPRSCache.numOfConfigs;
+}
+
+int CODEPLUG_UPPER_TEXT codeplugAPRSAddData(const CodeplugAPRSConfig_t *APRS_Buf)
+{
+	CodeplugAPRSConfig_t config;
+	int index = (codeplugAPRSCache.numOfConfigs + 1);
+
+	if ((APRS_Buf == NULL) || (APRS_Buf->name[0] == 0xFF) ||
+			(codeplugAPRSCache.numOfConfigs >= CODEPLUG_APRS_CONFIG_MAX_COUNT))
+	{
+		return 0;
+	}
+
+	memcpy(&config, APRS_Buf, sizeof(config));
+	config.magicVer = APRS_MAGIC_VERSION;
+
+	if (EEPROM_Write(CODEPLUG_ADDR_APRS_CONFIGS + ((index - 1) * CODEPLUG_APRS_CONFIG_DATA_STRUCT_SIZE),
+			(uint8_t *)&config, CODEPLUG_APRS_CONFIG_DATA_STRUCT_SIZE) == false)
+	{
+		return 0;
+	}
+
+	codeplugAPRSCache.numOfConfigs = index;
+	return index;
 }
 
 bool codeplugAPRSGetDataForIndex(int index, CodeplugAPRSConfig_t *APRS_Buf)

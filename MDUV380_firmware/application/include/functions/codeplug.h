@@ -54,6 +54,7 @@ extern const int CPS_CODEPLUG_SECTION_2_START;
 
 // APRS Config
 #define CODEPLUG_APRS_CONFIG_DATA_STRUCT_SIZE                      64U
+#define CODEPLUG_APRS_CONFIG_MAX_COUNT                               8U
 
 // Zone
 #define CODEPLUG_ZONE_DATA_ORIGINAL_STRUCT_SIZE                    48 // 16 channels per zone
@@ -395,6 +396,10 @@ void codeplugZoneSetSelected(int selectedZone,int selectedChannel);
 void codeplugZonesInitCache(void);
 int codeplugZonesGetCount(void);
 bool codeplugZoneGetDataForNumber(int indexNum, CodeplugZone_t *returnBuf);
+bool codeplugZoneCreate(const char *name, int *zoneNumber);
+bool codeplugZoneSetName(int zoneNumber, const char *name);
+bool codeplugZoneDelete(int zoneNumber);
+bool codeplugZoneRemoveChannelFromZoneAndSave(int channelIndex, CodeplugZone_t *zoneBuf);
 uint32_t codeplugChannelGetOptionalDMRID(CodeplugChannel_t *channelBuf);
 void codeplugChannelSetOptionalDMRID(CodeplugChannel_t *channelBuf, uint32_t dmrID);
 uint8_t codeplugChannelGetFlag(CodeplugChannel_t *channelBuf, ChannelFlag_t flag);
@@ -415,13 +420,17 @@ bool codeplugContactGetDataForIndex(int index, CodeplugContact_t *contact);
 bool codeplugDTMFContactGetDataForIndex(int index, CodeplugDTMFContact_t *contact);
 
 uint32_t codeplugGetUserDMRID(void);
-void codeplugSetUserDMRID(uint32_t dmrId);
+bool codeplugSetUserDMRID(uint32_t dmrId);
+bool codeplugSetIdentity(const char *name, const uint32_t *dmrId);
 void codeplugGetRadioName(char *buf);
+bool codeplugSetRadioName(const char *name);
 void codeplugGetBootScreenData(char *line1, char *line2, uint8_t *displayType);
 void codeplugGetVFO_ChannelData(CodeplugChannel_t *vfoBuf, Channel_t VFONumber);
 void codeplugSetVFO_ChannelData(CodeplugChannel_t *vfoBuf, Channel_t VFONumber);
 bool codeplugAllChannelsIndexIsInUse(int index);
 void codeplugAllChannelsIndexSetUsed(int index);
+bool codeplugChannelCreateInCurrentZone(const CodeplugChannel_t *channel);
+bool codeplugChannelDelete(int index);
 bool codeplugChannelSaveDataForIndex(int index, CodeplugChannel_t *channelBuf);
 CodeplugCSSTypes_t codeplugGetCSSType(uint16_t tone);
 void codeplugConvertChannelInternalToCodeplug(CodeplugChannel_t *codeplugChannel, CodeplugChannel_t *internalChannel);
@@ -472,6 +481,7 @@ bool codeplugSaveLastUsedChannelInZone(void);
 
 int codeplugAPRSConfigGetCount(void);
 bool codeplugAPRSGetDataForIndex(int index, CodeplugAPRSConfig_t *APRS_Buf);
+int codeplugAPRSAddData(const CodeplugAPRSConfig_t *APRS_Buf);
 bool codeplugAPRSSetDataForIndex(int index, const CodeplugAPRSConfig_t *APRS_Buf); // Fork
 int codeplugAPRSGetIndexOfName(char *configName);
 

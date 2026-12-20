@@ -39,7 +39,7 @@ typedef struct
 } paceSlot_t;
 
 bool fieldPaceGet(int slot, paceSlot_t *data);  // false: empty
-void fieldPaceSet(int slot, const paceSlot_t *data); // NULL clears the slot
+bool fieldPaceSet(int slot, const paceSlot_t *data); // NULL clears the slot
 bool paceActivateChannel(const paceSlot_t *data); // menuPACE.c: channel mode on that channel, false: deleted / empty
 
 // --- coverage survey -----------------------------------------------------------------------
@@ -104,7 +104,10 @@ typedef struct
 } fieldSked_t;
 
 bool fieldSkedGet(int slot, fieldSked_t *sked); // false: empty
-void fieldSkedSet(int slot, const fieldSked_t *sked); // NULL deletes
+bool fieldSkedSet(int slot, const fieldSked_t *sked); // NULL deletes
+bool fieldDataClearChannelReferences(int channelNumber);
+bool fieldDataAdjustZoneReferencesAfterDelete(int deletedZoneNumber, int newAllChannelsZoneNumber);
+bool fieldDataAdjustZoneReferencesForInsert(int insertedZoneNumber, int oldAllChannelsZoneNumber);
 
 // Scratch RAM (CCM) for the field tool screens: only one of them is open at a time
 #define FIELD_SCRATCH_SIZE         128U
