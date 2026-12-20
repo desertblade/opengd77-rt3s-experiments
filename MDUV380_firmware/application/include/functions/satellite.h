@@ -31,7 +31,7 @@
 #include "user_interface/uiGlobals.h"
 
 #define NUM_SATELLITES 25
-#define NUM_SATELLITE_PREDICTIONS 15
+#define NUM_SATELLITE_PREDICTIONS 10
 #define ADDITION_DATA_SIZE 24
 
 #define deg2rad(deg) M_PI / 180.0 * deg
@@ -47,24 +47,20 @@ typedef enum
 
 typedef struct
 {
-	time_t_custom				satelliteAOS;
-	time_t_custom				satelliteLOS;
-	int16_t						satelliteMaxElevation;
-	time_t_custom				satellitePassDuration;
-	predictionResult_t			valid;
+	time_t_custom satelliteAOS;
+	time_t_custom satelliteLOS;
+	int16_t satelliteMaxElevation;
+	uint8_t valid; // predictionResult_t
 } satellitePass_t;
-
-
 
 typedef struct
 {
-	uint32_t numPasses;
-	uint32_t numPassBeingPredicted;
-	uint32_t listDisplayPassSearchStartIndex;
 	satellitePass_t passes[NUM_SATELLITE_PREDICTIONS];
-	uint32_t selectedPassNumber;
-	bool 	isPredicting;
-	bool	isVisible;
+	uint8_t numPasses; // Also the next free slot while predicting.
+	uint8_t listDisplayPassSearchStartIndex;
+	uint8_t selectedPassNumber;
+	bool complete;
+	bool isVisible;
 } satellitePredictions_t;
 
 
