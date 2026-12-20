@@ -341,6 +341,7 @@ const stringsTable_t italianLanguage =
 .aprs_global			= "Global", // MaxLen: 16
 .global_squelch			= "SQL globale",
 .radio_setup			= "Config. radio",
+.radio_guide			= "Guida radio",
 };
 /********************************************************************
  *

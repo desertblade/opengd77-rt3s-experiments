@@ -341,6 +341,7 @@ const stringsTable_t czechLanguage =
 .aprs_global			= "Global", // MaxLen: 16
 .global_squelch			= "Globální SQL",
 .radio_setup			= "Nastav. radia",
+.radio_guide			= "Radio pruvodce",
 };
 /********************************************************************
  *

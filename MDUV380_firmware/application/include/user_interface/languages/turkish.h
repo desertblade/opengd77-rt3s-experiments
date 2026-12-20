@@ -341,6 +341,7 @@ const stringsTable_t turkishLanguage =
 .aprs_global			= "Global", // MaxLen: 16
 .global_squelch			= "Ortak SQL",
 .radio_setup			= "Telsiz ayarlari",
+.radio_guide			= "Radyo kilavuzu",
 };
 /********************************************************************
  *

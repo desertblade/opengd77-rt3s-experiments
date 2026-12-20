@@ -136,6 +136,9 @@ menuDataGlobal_t menuDataGlobal =
 #if !defined(PLATFORM_GD77S)
 					NULL,// Zone editor
 #endif
+#if defined(PLATFORM_MDUV380)
+					NULL,// Shortcut help
+#endif
 		}
 };
 
@@ -217,6 +220,9 @@ static menuFunctionData_t menuFunctions[] =
 #endif
 #if !defined(PLATFORM_GD77S)
 		{ menuZoneEditor,           NULL, NULL, 0 },
+#endif
+#if defined(PLATFORM_MDUV380)
+		{ menuShortcutHelp,         NULL, NULL, 0 },
 #endif
 };
 
@@ -768,6 +774,9 @@ static const menuItemNewData_t optionsMenuItems[] =
 #if defined(PLATFORM_GD77S)
 	{ 281, MENU_QUICKKEYS         },// stringOffset 281 = .quickkeys field
 #endif
+#if defined(PLATFORM_MDUV380)
+	{ MENU_STRING_RADIO_GUIDE, MENU_SHORTCUT_HELP },
+#endif
 };
 
 const menuItemsList_t menuDataOptions =
@@ -807,6 +816,10 @@ const char *menuItemName(const menuItemNewData_t *item)
 			return "Decoders";
 		case MENU_STRING_DMR_SMS:
 			return "DMR SMS";
+#if defined(PLATFORM_MDUV380)
+		case MENU_STRING_RADIO_GUIDE:
+			return currentLanguage->radio_guide;
+#endif
 		case MENU_STRING_CHANNEL_SETUP:
 			return "Channel Setup";
 		case MENU_STRING_IDENTITY:

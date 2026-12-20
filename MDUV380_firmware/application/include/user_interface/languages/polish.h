@@ -341,6 +341,7 @@ const stringsTable_t polishLanguage =
 .aprs_global			= "Globalny", // MaxLen: 16
 .global_squelch			= "Wspólny SQL",
 .radio_setup			= "Ustawienia radia",
+.radio_guide			= "Pomoc skrotow",
 };
 /********************************************************************
  *

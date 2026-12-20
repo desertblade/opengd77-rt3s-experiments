@@ -175,6 +175,7 @@ typedef struct
 #define MENU_STRING_NET_CONTROL   (-2)
 #define MENU_STRING_DECODERS      (-3)
 #define MENU_STRING_DMR_SMS       (-4)
+#define MENU_STRING_RADIO_GUIDE   (-5)
 #define MENU_STRING_IDENTITY      (-6)
 #define MENU_STRING_CHANNEL_SETUP (-8)
 #define MENU_STRING_ZONE_SETUP    (-9)
@@ -385,6 +386,9 @@ enum MENU_SCREENS
 #endif
 #if !defined(PLATFORM_GD77S)
 	MENU_ZONE_EDITOR,// on-radio zone membership and zone editor
+#endif
+#if defined(PLATFORM_MDUV380)
+	MENU_SHORTCUT_HELP,
 #endif
 	NUM_MENU_ENTRIES
 };

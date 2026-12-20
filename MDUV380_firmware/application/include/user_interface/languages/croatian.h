@@ -341,6 +341,7 @@ const stringsTable_t croatianLanguage =
 .aprs_global			= "Global", // MaxLen: 16
 .global_squelch			= "Zajedn. SQL",
 .radio_setup			= "Postavke radija",
+.radio_guide			= "Radio vodic",
 };
 /********************************************************************
  *

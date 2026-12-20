@@ -341,6 +341,7 @@ const stringsTable_t japaneseLanguage =
 .aprs_global			= "Global", // MaxLen: 16
 .global_squelch			= "·®³Â³ SQL",
 .radio_setup			= "Radio Setup",
+.radio_guide			= "×¼Þµ ¶Þ²ÄÞ",
 };
 /********************************************************************
  *

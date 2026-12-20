@@ -341,6 +341,7 @@ const stringsTable_t slovenianLanguage =
 .aprs_global			= "Global", // MaxLen: 16
 .global_squelch			= "Skupni SQL",
 .radio_setup			= "Nast. radia",
+.radio_guide			= "Radijski vodic",
 };
 /********************************************************************
  *

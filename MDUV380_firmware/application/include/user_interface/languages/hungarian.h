@@ -341,6 +341,7 @@ const stringsTable_t hungarianLanguage=
 .aprs_global			= "Global", // MaxLen: 16
 .global_squelch			= "Közös zajzár",
 .radio_setup			= "Radio beallitas",
+.radio_guide			= "Radio utmutato",
 };
 /********************************************************************
  *

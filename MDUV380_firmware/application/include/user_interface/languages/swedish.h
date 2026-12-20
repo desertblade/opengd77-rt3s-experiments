@@ -341,6 +341,7 @@ const stringsTable_t swedishLanguage =
 .aprs_global			= "Global", // MaxLen: 16
 .global_squelch			= "Gem. brussp.",
 .radio_setup			= "Radioinstall.",
+.radio_guide			= "Radioguide",
 };
 /********************************************************************
  *

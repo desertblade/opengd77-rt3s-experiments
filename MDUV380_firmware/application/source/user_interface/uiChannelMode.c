@@ -118,6 +118,9 @@ static void initSortedChannels(void);
 
 static char currentZoneName[SCREEN_LINE_BUFFER_SIZE];
 static int directChannelNumber = 0;
+#if defined(PLATFORM_MDUV380)
+static radioGuideGreenGesture_t channelScanGreenGesture;
+#endif
 
 static CodeplugChannel_t scanNextChannelData = { .rxFreq = 0 };
 static bool scanNextChannelReady = false;
@@ -1170,6 +1173,48 @@ static void handleEvent(uiEvent_t *ev)
 	return;
 #else
 
+#if defined(PLATFORM_MDUV380)
+	if ((ev->events & KEY_EVENT) && (ev->keys.key == KEY_GREEN) &&
+			(((directChannelNumber == 0) && uiDataGlobal.Scan.active) ||
+				channelScanGreenGesture.pending))
+	{
+		bool scanActive = uiDataGlobal.Scan.active;
+		radioGuideScanGreenAction_t action = radioGuideScanHandleGreen(&channelScanGreenGesture,
+				scanActive, RADIO_GUIDE_CONTEXT_CHANNEL_SCAN, ev->keys.event,
+				KEY_MOD_UP, KEY_MOD_LONG, KEY_MOD_DOWN, KEY_MOD_PRESS);
+
+		if (action == RADIO_GUIDE_SCAN_GREEN_DEFER)
+		{
+			return;
+		}
+
+		if ((action == RADIO_GUIDE_SCAN_GREEN_STOP) ||
+				(action == RADIO_GUIDE_SCAN_GREEN_STOP_AND_OPEN_GUIDE))
+		{
+			scanStop(true);
+		}
+
+		if ((action == RADIO_GUIDE_SCAN_GREEN_STOP_AND_OPEN_GUIDE) ||
+				(action == RADIO_GUIDE_SCAN_GREEN_OPEN_GUIDE))
+		{
+			menuShortcutHelpSetContext(channelScanGreenGesture.context);
+			menuSystemPushNewMenu(MENU_SHORTCUT_HELP);
+			return;
+		}
+
+		if (action == RADIO_GUIDE_SCAN_GREEN_STOP)
+		{
+			keyboardReset();
+			return;
+		}
+
+		if (action == RADIO_GUIDE_SCAN_GREEN_CONSUME)
+		{
+			return;
+		}
+	}
+#endif
+
 	if (uiDataGlobal.Scan.active && (ev->events & KEY_EVENT))
 	{
 		// Key pressed during scanning
@@ -1356,6 +1401,15 @@ static void handleEvent(uiEvent_t *ev)
 
 	if (ev->events & KEY_EVENT)
 	{
+#if defined(PLATFORM_MDUV380)
+		if ((directChannelNumber == 0) && KEYCHECK_LONGDOWN(ev->keys, KEY_GREEN)
+				&& (KEYCHECK_LONGDOWN_REPEAT(ev->keys, KEY_GREEN) == false))
+		{
+			menuShortcutHelpSetContext(RADIO_GUIDE_CONTEXT_CHANNEL);
+			menuSystemPushNewMenu(MENU_SHORTCUT_HELP);
+			return;
+		}
+#endif
 #if defined(PLATFORM_MD9600)
 		if (KEYCHECK_LONGDOWN(ev->keys, KEY_GREEN))
 		{

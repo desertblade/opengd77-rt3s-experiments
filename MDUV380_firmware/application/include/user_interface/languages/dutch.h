@@ -341,6 +341,7 @@ const stringsTable_t dutchLanguage =
 .aprs_global			= "Global", // MaxLen: 16
 .global_squelch			= "Globale SQL",
 .radio_setup			= "Radio instellen",
+.radio_guide			= "Radiohulp",
 };
 /********************************************************************
  *

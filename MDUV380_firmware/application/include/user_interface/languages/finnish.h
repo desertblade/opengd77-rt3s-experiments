@@ -341,6 +341,7 @@ const stringsTable_t finnishLanguage =
 .aprs_global			= "Global", // MaxLen: 16
 .global_squelch			= "Yht. K.Salpa",
 .radio_setup			= "Radion asetuk.",
+.radio_guide			= "Radio-opas",
 };
 /********************************************************************
  *
