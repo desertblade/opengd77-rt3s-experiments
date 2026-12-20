@@ -349,8 +349,11 @@ bool codeplugZoneGetDataForNumber(int zoneNum, CodeplugZone_t *returnBuf)
 			returnBuf->NOT_IN_CODEPLUGDATA_indexNumber = foundIndex;
 
 			// IMPORTANT. Write size is different from the size of the data, because it the zone struct contains properties not in the codeplug data
-			EEPROM_Read(CODEPLUG_ADDR_EX_ZONE_LIST + (foundIndex * (16 + (sizeof(uint16_t) * codeplugChannelsPerZone))),
-					(uint8_t *)returnBuf, ((codeplugChannelsPerZone == 16) ? CODEPLUG_ZONE_DATA_ORIGINAL_STRUCT_SIZE : CODEPLUG_ZONE_DATA_OPENGD77_STRUCT_SIZE));
+			if (EEPROM_Read(CODEPLUG_ADDR_EX_ZONE_LIST + (foundIndex * (16 + (sizeof(uint16_t) * codeplugChannelsPerZone))),
+					(uint8_t *)returnBuf, ((codeplugChannelsPerZone == 16) ? CODEPLUG_ZONE_DATA_ORIGINAL_STRUCT_SIZE : CODEPLUG_ZONE_DATA_OPENGD77_STRUCT_SIZE)) == false)
+			{
+				return false;
+			}
 
 
 			for(int i = 0; i < codeplugChannelsPerZone; i++)
@@ -823,6 +826,8 @@ void codeplugAllChannelsIndexSetUsed(int index)
 	}
 }
 
+static bool CODEPLUG_UPPER_TEXT codeplugAllChannelsSetIndexUsedState(int index, bool used);
+
 bool CODEPLUG_UPPER_TEXT codeplugChannelCreateInCurrentZone(const CodeplugChannel_t *channelBuf)
 {
 	int channelIndex = 0;
@@ -856,7 +861,12 @@ bool CODEPLUG_UPPER_TEXT codeplugChannelCreateInCurrentZone(const CodeplugChanne
 		return false;
 	}
 
-	codeplugAllChannelsIndexSetUsed(channelIndex);
+	if (codeplugAllChannelsSetIndexUsedState(channelIndex, true) == false)
+	{
+		codeplugAllChannelsInitCache();
+		return false;
+	}
+	codeplugAllChannelsInitCache();
 	if (CODEPLUG_ZONE_IS_ALLCHANNELS(currentZone))
 	{
 		settingsSet(nonVolatileSettings.currentZone, (int16_t)(codeplugZonesGetCount() - 1));
@@ -1065,22 +1075,20 @@ bool CODEPLUG_UPPER_TEXT codeplugChannelDelete(int index)
 		return false;
 	}
 
+#if defined(HAS_FIELD_TOOLS)
+	// Clear references before freeing the number. A restart between these writes
+	// must not allow a new channel to inherit the deleted channel's references.
+	if (fieldDataClearChannelReferences(index) == false)
+	{
+		return false;
+	}
+#endif
+
 	if (codeplugAllChannelsSetIndexUsedState(index, false) == false)
 	{
 		codeplugAllChannelsInitCache();
 		return false;
 	}
-
-#if defined(HAS_FIELD_TOOLS)
-	// Only clear saved references after the channel bitmap is committed.
-	// If reference cleanup fails, make the channel available again.
-	if (fieldDataClearChannelReferences(index) == false)
-	{
-		codeplugAllChannelsSetIndexUsedState(index, true);
-		codeplugAllChannelsInitCache();
-		return false;
-	}
-#endif
 
 	codeplugAllChannelsInitCache();
 	return (codeplugAllChannelsIndexIsInUse(index) == false);

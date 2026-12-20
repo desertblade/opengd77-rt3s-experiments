@@ -103,11 +103,14 @@ bool SPI_Flash_read(uint32_t addr, uint8_t *dataBuf, int size)
   uint8_t commandBuf[4]= { READ_DATA, addr >> 16, addr >> 8, addr };// command
 
   spi_flash_enable();
-  HAL_SPI_Transmit(&HANDLE_SPI, commandBuf, 4, HAL_MAX_DELAY);
-  HAL_SPI_Receive(&HANDLE_SPI, dataBuf, size, HAL_MAX_DELAY);
+  HAL_StatusTypeDef status = HAL_SPI_Transmit(&HANDLE_SPI, commandBuf, 4, HAL_MAX_DELAY);
+  if (status == HAL_OK)
+  {
+    status = HAL_SPI_Receive(&HANDLE_SPI, dataBuf, size, HAL_MAX_DELAY);
+  }
   spi_flash_disable();
 
-  return true;
+  return (status == HAL_OK);
 }
 
 bool SPI_Flash_write(uint32_t addr, uint8_t *dataBuf, int size)
@@ -132,7 +135,10 @@ bool SPI_Flash_write(uint32_t addr, uint8_t *dataBuf, int size)
 
 	if (bytesToWriteInCurrentSector != 4096)
 	{
-		SPI_Flash_read(flashSector * 4096, SPI_Flash_sectorbuffer, 4096);
+		if (SPI_Flash_read(flashSector * 4096, SPI_Flash_sectorbuffer, 4096) == false)
+		{
+			return false;
+		}
 	}
 	uint8_t *writePos = SPI_Flash_sectorbuffer + flashWritePos - (flashSector * 4096);
 	if (writePos != dataBuf)
@@ -160,7 +166,10 @@ bool SPI_Flash_write(uint32_t addr, uint8_t *dataBuf, int size)
 		uint8_t *bufPusOffset = (uint8_t *) dataBuf + bytesToWriteInCurrentSector;
 		bytesToWriteInCurrentSector = size - bytesToWriteInCurrentSector;
 
-		SPI_Flash_read(flashEndSector * 4096, SPI_Flash_sectorbuffer, 4096);
+		if (SPI_Flash_read(flashEndSector * 4096, SPI_Flash_sectorbuffer, 4096) == false)
+		{
+			return false;
+		}
 		memcpy(SPI_Flash_sectorbuffer, (uint8_t *) bufPusOffset, bytesToWriteInCurrentSector);
 
 		retVal = SPI_Flash_eraseSector(flashEndSector * 4096);
@@ -243,8 +252,11 @@ bool SPI_Flash_writePage(uint32_t addr_start,uint8_t *dataBuf)
 
 	spi_flash_enable();
 
-	HAL_SPI_Transmit(&HANDLE_SPI, commandBuf, 4, HAL_MAX_DELAY);
-	HAL_SPI_Transmit(&HANDLE_SPI, dataBuf, 0x100, HAL_MAX_DELAY);
+	HAL_StatusTypeDef status = HAL_SPI_Transmit(&HANDLE_SPI, commandBuf, 4, HAL_MAX_DELAY);
+	if (status == HAL_OK)
+	{
+		status = HAL_SPI_Transmit(&HANDLE_SPI, dataBuf, 0x100, HAL_MAX_DELAY);
+	}
 
 	spi_flash_disable();
 
@@ -254,7 +266,7 @@ bool SPI_Flash_writePage(uint32_t addr_start,uint8_t *dataBuf)
 		isBusy = spi_flash_busy();
 	} while ((waitCounter-- > 0) && isBusy);
 
-	return !isBusy;
+	return ((status == HAL_OK) && !isBusy);
 }
 
 // Returns true if erased and false if failed.
@@ -267,7 +279,7 @@ bool SPI_Flash_eraseSector(uint32_t addr_start)
 	spi_flash_setWriteEnable(true); // it calls spi_flash_{enable/disable}() by itself
 
 	spi_flash_enable();
-	HAL_SPI_Transmit(&HANDLE_SPI, commandBuf, 4, HAL_MAX_DELAY);
+	HAL_StatusTypeDef status = HAL_SPI_Transmit(&HANDLE_SPI, commandBuf, 4, HAL_MAX_DELAY);
 	spi_flash_disable();
 
 	do
@@ -276,7 +288,7 @@ bool SPI_Flash_eraseSector(uint32_t addr_start)
 		isBusy = spi_flash_busy();
 	} while ((waitCounter-- > 0) && isBusy);
 
-	return !isBusy;// If still busy after
+	return ((status == HAL_OK) && !isBusy);
 }
 
 static inline void spi_flash_enable(void)
