@@ -1121,7 +1121,8 @@ void menuUpdateCursor(int pos, bool moved, bool render)
 		blink = !blink;
 		lastBlink = m;
 
-		if (render)
+		// A partial transfer would overwrite any notification covering the cursor.
+		if (render && !uiNotificationIsVisible())
 		{
 			displayRenderRows(MENU_CURSOR_Y / 8, MENU_CURSOR_Y / 8 + 1);
 		}
