@@ -33,6 +33,7 @@
 #include "functions/sound.h"
 #include "functions/settings.h"
 #include "functions/voicePrompts.h"
+#include "user_interface/radioGuideNavigation.h"
 
 
 #if defined(PLATFORM_MD380) || defined(PLATFORM_MDUV380) || defined(PLATFORM_RT84_DM1701) || defined(PLATFORM_MD2017)
@@ -478,6 +479,7 @@ typedef enum
 } quickkeyAction_t;
 
 const char *quickkeyActionGetName(quickkeyAction_t action);
+void quickkeyGetSlotDescription(uint8_t slot, char *buffer, uint8_t bufferLength);
 bool quickkeyActionExecute(quickkeyAction_t action, bool isChannelMode);
 quickkeyAction_t quickkeyActionForMenu(int menuId); // menus with an ID >= 32, else QUICKKEY_ACTION_NONE
 
@@ -580,6 +582,10 @@ menuStatus_t menuContactDetails(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuLanguage(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuResetCustomData(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuQuickkeys(uiEvent_t *event, bool isFirstRun);
+#if defined(PLATFORM_MDUV380)
+menuStatus_t menuShortcutHelp(uiEvent_t *event, bool isFirstRun);
+void menuShortcutHelpSetContext(radioGuideContext_t context);
+#endif
 menuStatus_t menuPrivateCall(uiEvent_t *event, bool isFirstRun);
 menuStatus_t uiMessageBox(uiEvent_t *event, bool isFirstRun);
 menuStatus_t menuSatelliteScreen(uiEvent_t *ev, bool isFirstRun);
