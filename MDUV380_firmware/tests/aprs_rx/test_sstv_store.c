@@ -70,6 +70,40 @@ int main(void)
 	CHECK(header(2).magic != SSTV_STORE_MAGIC);
 	CHECK(sstvStoreCount() == 7U);
 
+	// viewer: list newest first, read back, satellite name, delete
+	{
+		uint8_t slots[SSTV_STORE_SLOTS];
+		static uint16_t back[SSTV_RX_ROWS * SSTV_RX_WIDTH];
+		char sat[SSTV_STORE_SATELLITE_LEN];
+		uint32_t n = sstvStoreList(slots);
+
+		CHECK(n == 7U);
+		CHECK(header(slots[0]).seq == 10U && header(slots[1]).seq == 9U && header(slots[n - 1U]).seq == 4U);
+		CHECK(sstvStoreReadSatellite(slots[0], sat) == false && sat[0] == 0); // no name kept (0xFF)
+
+		fill(123);
+		sstvStoreSetSatellite("ISS (ZARYA)");
+		CHECK(sstvStoreBegin(pic, 120, "PD 120", 43755000U, 2000U));
+		sstvStoreFinish();
+		n = sstvStoreList(slots);
+		CHECK(n == 8U && header(slots[0]).seq == 11U);
+		CHECK(sstvStoreReadSatellite(slots[0], sat) && strcmp(sat, "ISS (ZARYA)") == 0);
+		CHECK(sstvStoreReadPixels(slots[0], back) && memcmp(back, pic, sizeof pic) == 0);
+
+		// the name is for one picture only
+		save(9, 3000);
+		n = sstvStoreList(slots);
+		CHECK(sstvStoreReadSatellite(slots[0], sat) == false);
+
+		uint8_t gone = slots[1];
+		CHECK(sstvStoreDelete(gone));
+		CHECK(sstvStoreCount() == 7U);
+		n = sstvStoreList(slots);
+		for (uint32_t i = 0; i < n; i++) CHECK(slots[i] != gone);
+		save(10, 4000); // the next picture goes after the newest one (the ring order), here over the oldest
+		CHECK(sstvStoreCount() == 7U && header(slots[0]).seq < 14U);
+	}
+
 	// nothing outside the store was touched
 	CHECK(flash[SSTV_STORE_FLASH_ADDRESS - 1] == 0x5A && flash[FIELD_DATA_FLASH_ADDRESS] == 0x5A);
 	CHECK(SSTV_STORE_FLASH_ADDRESS == 0xFA0000U);

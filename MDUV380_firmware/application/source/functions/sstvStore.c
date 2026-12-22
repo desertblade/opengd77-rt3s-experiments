@@ -32,6 +32,8 @@ static uint32_t saveSlotAddress;
 static uint32_t saveSector;     // next sector to erase and fill
 static bool saving = false;
 static bool saveOk;          // every erase / program so far succeeded
+static char pendingSatellite[SSTV_STORE_SATELLITE_LEN];
+static char saveSatellite[SSTV_STORE_SATELLITE_LEN];
 
 static uint32_t slotAddress(uint32_t slot)
 {
@@ -57,6 +59,85 @@ uint32_t sstvStoreCount(void)
 		}
 	}
 	return n;
+}
+
+void sstvStoreSetSatellite(const char *name)
+{
+	memset(pendingSatellite, 0, sizeof(pendingSatellite));
+	if (name != NULL)
+	{
+		strncpy(pendingSatellite, name, (sizeof(pendingSatellite) - 1U));
+	}
+}
+
+bool sstvStoreReadSatellite(uint32_t slot, char *buf)
+{
+	if ((slot >= SSTV_STORE_SLOTS) || (SPI_Flash_read((slotAddress(slot) + SSTV_STORE_SATELLITE_OFFSET), (uint8_t *)buf, (int)SSTV_STORE_SATELLITE_LEN) == false))
+	{
+		buf[0] = 0;
+		return false;
+	}
+	buf[SSTV_STORE_SATELLITE_LEN - 1U] = 0;
+	if ((uint8_t)buf[0] == 0xFFU) // saved before the name was kept
+	{
+		buf[0] = 0;
+	}
+	return (buf[0] != 0);
+}
+
+uint32_t sstvStoreList(uint8_t *slots)
+{
+	sstvStoreHeader_t h;
+	uint32_t seqs[SSTV_STORE_SLOTS];
+	uint32_t n = 0U;
+
+	for (uint32_t s = 0U; s < SSTV_STORE_SLOTS; s++)
+	{
+		if (readHeader(s, &h))
+		{
+			// insertion sort, newest (highest seq) first
+			uint32_t i = n;
+
+			while ((i > 0U) && (seqs[i - 1U] < h.seq))
+			{
+				seqs[i] = seqs[i - 1U];
+				slots[i] = slots[i - 1U];
+				i--;
+			}
+			seqs[i] = h.seq;
+			slots[i] = (uint8_t)s;
+			n++;
+		}
+	}
+	return n;
+}
+
+bool sstvStoreReadHeader(uint32_t slot, sstvStoreHeader_t *h)
+{
+	return ((slot < SSTV_STORE_SLOTS) && readHeader(slot, h));
+}
+
+bool sstvStoreReadPixels(uint32_t slot, uint16_t *pixels)
+{
+	if ((slot >= SSTV_STORE_SLOTS) || saving)
+	{
+		return false;
+	}
+	return SPI_Flash_read((slotAddress(slot) + SSTV_STORE_PIXELS_OFFSET), (uint8_t *)pixels, (int)PIXEL_BYTES);
+}
+
+bool sstvStoreDelete(uint32_t slot)
+{
+	uint8_t page[PAGE_SIZE];
+
+	if ((slot >= SSTV_STORE_SLOTS) || saving)
+	{
+		return false;
+	}
+	// NOR flash: programming only clears bits, so zeros over the header make the slot invalid
+	// (magic and seq 0) without erasing it. The next save erases the slot as usual.
+	memset(page, 0x00, sizeof(page));
+	return SPI_Flash_writePage(slotAddress(slot), page);
 }
 
 bool sstvStoreBegin(const uint16_t *pixels, uint16_t rows, const char *mode, uint32_t rxFreq, uint32_t utc)
@@ -91,6 +172,9 @@ bool sstvStoreBegin(const uint16_t *pixels, uint16_t rows, const char *mode, uin
 	{
 		strncpy(saveHeader.mode, mode, (sizeof(saveHeader.mode) - 1U));
 	}
+
+	memcpy(saveSatellite, pendingSatellite, sizeof(saveSatellite));
+	memset(pendingSatellite, 0, sizeof(pendingSatellite));
 
 	saveSlotAddress = slotAddress((newestSlot + 1U) % SSTV_STORE_SLOTS);
 	savePixels = pixels;
@@ -135,6 +219,10 @@ bool sstvStoreTick(void)
 
 		memset(page, 0xFF, sizeof(page));
 		memcpy(page, &saveHeader, sizeof(saveHeader));
+		if (saveSatellite[0] != 0)
+		{
+			memcpy(&page[SSTV_STORE_SATELLITE_OFFSET], saveSatellite, sizeof(saveSatellite));
+		}
 		SPI_Flash_writePage(saveSlotAddress, page);
 	}
 

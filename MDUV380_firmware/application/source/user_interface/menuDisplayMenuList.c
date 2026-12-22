@@ -123,6 +123,7 @@ static uiIcon_t menuIcon(int menuNum)
 #endif
 #if defined(HAS_SSTV_MENU)
 		case MENU_SSTV:               return UI_ICON_SSTV;
+		case MENU_SSTV_PICTURES:      return UI_ICON_SSTV;
 		case MENU_APRS_RX:            return UI_ICON_APRS;
 		case MENU_EVENT_LOG:          return UI_ICON_LOG;
 		case MENU_PACE:               return UI_ICON_PACE;

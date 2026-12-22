@@ -605,10 +605,6 @@ bool satellitePredictNextPassFromDateTimeSecs(predictionStateMachineData_t *stat
     		{
     			nextPass->satelliteLOS = stateData->currentDateTimeSecs;
 
-				nextPass->satellitePassDuration = nextPass->satelliteLOS - nextPass->satelliteAOS;
-
-				//satelliteGetMaximumElevation(satelliteData , nextPass);// Use lazy calculation now
-
 				stateData->state = PREDICTION_STATE_COMPLETE;
     		}
     		break;

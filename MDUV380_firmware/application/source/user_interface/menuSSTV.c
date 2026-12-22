@@ -70,6 +70,7 @@ static uint32_t customFreq = 0U;           // typed frequency (10 Hz units), 0: 
 static bool entering = false;              // typing a frequency
 static char entry[SSTV_ENTRY_DIGITS + 1U];
 static uint8_t entryLen = 0U;
+static bool sk1Used = false;              // SK1 held for the squelch: its release does not say the state
 
 static uint32_t presetFreq(uint8_t p)
 {
@@ -157,6 +158,16 @@ static void freqText(char *buf, size_t size)
 	}
 }
 
+// "123\xb0 45\xb0": direction of the satellite (Doppler from the satellite screen only)
+static void azElText(char *buf, size_t size)
+{
+	int az;
+	int el;
+
+	menuSatelliteGetAzEl(&az, &el);
+	snprintf(buf, size, "%d%c %d%c", az, 176, el, 176);
+}
+
 // Back to the channel / VFO the screen was opened on (as the satellite screen does)
 static void restoreChannel(void)
 {
@@ -210,7 +221,11 @@ static const char *keyBarText(void)
 	{
 		return "GREEN OK LEFT DEL RED BACK";
 	}
+#if defined(HAS_SSTV_STORE)
+	return (doppler ? "DOPPLER  0 CLR  * PICTURES" : "UP/DN 1-9 QRG 0 CLR * PICS");
+#else
 	return (doppler ? "DOPPLER  0 CLEAR  RED EXIT" : "UP/DN 1-9 QRG 0 CLR RED EX");
+#endif
 }
 
 #if defined(HAS_EMCOM_UI)
@@ -241,6 +256,19 @@ static void drawIdle(const sstvRxStatus_t *st, const aprsRxStatus_t *rx)
 	displayFillRect(0, sy, DISPLAY_SIZE_X, 11, false);
 	int16_t x = (int16_t)(2 + chip(2, (sy + 1), 9, state, colour, THEME_ITEM_BG_HEADER_TEXT) + 4);
 
+	snprintf(line, sizeof(line), "%ddBm", trxGetRSSIdBm(RADIO_DEVICE_PRIMARY));
+	int16_t right = (int16_t)(DISPLAY_SIZE_X - 3 - (int16_t)(strlen(line) * 6));
+	displayThemeApply(THEME_ITEM_FG_DECORATION, THEME_ITEM_BG_HEADER_TEXT);
+	displayPrintCore(right, (sy + 2), line, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+
+	if (doppler)
+	{
+		// satellite direction first, the tone / VIS after it when there is room
+		azElText(line, sizeof(line));
+		displayThemeApply(THEME_ITEM_FG_RX_FREQ, THEME_ITEM_BG_HEADER_TEXT);
+		displayPrintCore(x, (sy + 2), line, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+		x = (int16_t)(x + (strlen(line) * 6) + 6);
+	}
 	if (st->lastVis)
 	{
 		snprintf(line, sizeof(line), "VIS %u ?", (unsigned)st->lastVis); // not a known mode
@@ -253,11 +281,11 @@ static void drawIdle(const sstvRxStatus_t *st, const aprsRxStatus_t *rx)
 	{
 		line[0] = 0;
 	}
-	displayThemeApply(THEME_ITEM_FG_HEADER_TEXT, THEME_ITEM_BG_HEADER_TEXT);
-	displayPrintCore(x, (sy + 2), line, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
-	snprintf(line, sizeof(line), "%ddBm", trxGetRSSIdBm(RADIO_DEVICE_PRIMARY));
-	displayThemeApply(THEME_ITEM_FG_DECORATION, THEME_ITEM_BG_HEADER_TEXT);
-	displayPrintCore((DISPLAY_SIZE_X - 3 - (int16_t)(strlen(line) * 6)), (sy + 2), line, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+	if ((x + (int16_t)(strlen(line) * 6) + 4) <= right)
+	{
+		displayThemeApply(THEME_ITEM_FG_HEADER_TEXT, THEME_ITEM_BG_HEADER_TEXT);
+		displayPrintCore(x, (sy + 2), line, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+	}
 
 	if ((trxGetMode() != RADIO_MODE_ANALOG) && (entering == false))
 	{
@@ -315,8 +343,12 @@ static void drawPictureBar(const sstvRxStatus_t *st, const aprsRxStatus_t *rx)
 	displayFillRect(0, 0, DISPLAY_SIZE_X, SSTV_STATUS_H, false);
 	int16_t x = (int16_t)(chip(0, 0, SSTV_STATUS_H, state, colour, THEME_ITEM_BG_HEADER_TEXT) + 4);
 
-	displayThemeApply(THEME_ITEM_FG_HEADER_TEXT, THEME_ITEM_BG_HEADER_TEXT);
-	displayPrintCore(x, ((SSTV_STATUS_H - FONT_SIZE_1_HEIGHT) / 2), st->modeName, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+	char azEl[SSTV_CHARS + 1];
+	azEl[0] = 0;
+	if (doppler)
+	{
+		azElText(azEl, sizeof(azEl));
+	}
 
 	if (st->state == SSTV_RX_RECEIVING)
 	{
@@ -336,8 +368,26 @@ static void drawPictureBar(const sstvRxStatus_t *st, const aprsRxStatus_t *rx)
 	{
 		snprintf(line, sizeof(line), "0 NEW");
 	}
+	int16_t ty = ((SSTV_STATUS_H - FONT_SIZE_1_HEIGHT) / 2);
+	int16_t right = (int16_t)(DISPLAY_SIZE_X - 2 - (int16_t)(strlen(line) * 6));
 	displayThemeApply(THEME_ITEM_FG_DECORATION, THEME_ITEM_BG_HEADER_TEXT);
-	displayPrintCore((DISPLAY_SIZE_X - 2 - (int16_t)(strlen(line) * 6)), ((SSTV_STATUS_H - FONT_SIZE_1_HEIGHT) / 2), line, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+	displayPrintCore(right, ty, line, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+
+	// mode and satellite direction; when both do not fit, the direction wins (the mode is said on SK1)
+	int16_t modeW = (int16_t)(strlen(st->modeName) * 6);
+	int16_t azElW = (int16_t)(strlen(azEl) * 6);
+	bool showMode = ((azEl[0] == 0) || ((x + modeW + 6 + azElW + 4) <= right));
+	if (showMode)
+	{
+		displayThemeApply(THEME_ITEM_FG_HEADER_TEXT, THEME_ITEM_BG_HEADER_TEXT);
+		displayPrintCore(x, ty, st->modeName, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+		x = (int16_t)(x + modeW + 6);
+	}
+	if ((azEl[0] != 0) && ((x + azElW + 4) <= right))
+	{
+		displayThemeApply(THEME_ITEM_FG_RX_FREQ, THEME_ITEM_BG_HEADER_TEXT);
+		displayPrintCore(x, ty, azEl, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+	}
 	displayThemeResetToDefault();
 }
 
@@ -363,7 +413,8 @@ static void drawIdleEmcom(const sstvRxStatus_t *st, const aprsRxStatus_t *rx)
 	int16_t x = (int16_t)(2 + emcomUiChip(2, (EMCOM_UI_STRIP_Y + 2), state, colour, EMCOM_CHIP_SOLID, false) + 3);
 	if (doppler)
 	{
-		x = (int16_t)(x + emcomUiChip(x, (EMCOM_UI_STRIP_Y + 2), "DOPPLER", THEME_ITEM_FG_RX_FREQ, EMCOM_CHIP_OUTLINE, false) + 3);
+		azElText(line, sizeof(line)); // the satellite direction in place of "DOPPLER" (the frequency line says DOP)
+		x = (int16_t)(x + emcomUiChip(x, (EMCOM_UI_STRIP_Y + 2), line, THEME_ITEM_FG_RX_FREQ, EMCOM_CHIP_OUTLINE, false) + 3);
 	}
 	if (st->lastVis)
 	{
@@ -377,9 +428,13 @@ static void drawIdleEmcom(const sstvRxStatus_t *st, const aprsRxStatus_t *rx)
 	{
 		line[0] = 0;
 	}
-	emcomUiText(x, (EMCOM_UI_STRIP_Y + 2), line, FONT_SIZE_1, THEME_ITEM_FG_HEADER_TEXT, false);
-	snprintf(line, sizeof(line), "%ddBm", trxGetRSSIdBm(RADIO_DEVICE_PRIMARY));
-	emcomUiText((DISPLAY_SIZE_X - 3), (EMCOM_UI_STRIP_Y + 2), line, FONT_SIZE_1, THEME_ITEM_FG_DECORATION, true);
+	char level[12];
+	snprintf(level, sizeof(level), "%ddBm", trxGetRSSIdBm(RADIO_DEVICE_PRIMARY));
+	if ((x + (int16_t)(strlen(line) * 6) + 4) <= (DISPLAY_SIZE_X - 3 - (int16_t)(strlen(level) * 6)))
+	{
+		emcomUiText(x, (EMCOM_UI_STRIP_Y + 2), line, FONT_SIZE_1, THEME_ITEM_FG_HEADER_TEXT, false);
+	}
+	emcomUiText((DISPLAY_SIZE_X - 3), (EMCOM_UI_STRIP_Y + 2), level, FONT_SIZE_1, THEME_ITEM_FG_DECORATION, true);
 
 	if ((trxGetMode() != RADIO_MODE_ANALOG) && (entering == false))
 	{
@@ -432,7 +487,7 @@ static void drawPictureBarEmcom(const sstvRxStatus_t *st, const aprsRxStatus_t *
 
 	if (doppler)
 	{
-		snprintf(middle, sizeof(middle), "DOPPLER");
+		azElText(middle, sizeof(middle)); // the satellite direction
 		middleColour = THEME_ITEM_FG_RX_FREQ;
 	}
 	else
@@ -466,9 +521,14 @@ static void drawPictureBarEmcom(const sstvRxStatus_t *st, const aprsRxStatus_t *
 	displayThemeApply(THEME_ITEM_BG_HEADER_TEXT, THEME_ITEM_BG);
 	displayFillRect(0, 0, DISPLAY_SIZE_X, SSTV_STATUS_H, false);
 	int16_t x = (int16_t)(chip(0, 0, SSTV_STATUS_H, state, colour, THEME_ITEM_BG_HEADER_TEXT) + 4);
-	x = (int16_t)(x + emcomUiText(x, ty, st->modeName, FONT_SIZE_1, THEME_ITEM_FG_HEADER_TEXT, false) + 6);
-
 	int16_t rw = (int16_t)(strlen(right) * 6);
+
+	// with the Doppler the satellite direction wins over the mode when both do not fit (the mode is said on SK1)
+	if ((doppler == false) || (savedPicture) ||
+			((x + (int16_t)(strlen(st->modeName) * 6) + 6 + (int16_t)(strlen(middle) * 6) + 6) <= (DISPLAY_SIZE_X - 4 - rw)))
+	{
+		x = (int16_t)(x + emcomUiText(x, ty, st->modeName, FONT_SIZE_1, THEME_ITEM_FG_HEADER_TEXT, false) + 6);
+	}
 	if (st->state == SSTV_RX_RECEIVING)
 	{
 		// progress: a block filling up behind "row/120" (no line near the other text or over the picture),
@@ -542,6 +602,326 @@ static void announce(bool header)
 	voicePromptsAppendString(line);
 }
 
+static void updateScreen(void);
+
+#if defined(HAS_SSTV_STORE)
+// --- Fork: viewer of the pictures saved in the flash ('*'). The decoder is stopped meanwhile
+// (it draws into the screen buffer), the Doppler retune keeps running.
+static bool gallery = false;
+static uint8_t gallerySlots[SSTV_STORE_SLOTS];
+static uint32_t galleryCount = 0U;
+static uint32_t galleryIndex = 0U;       // 0: newest
+static bool galleryInfo = false;         // details box over the picture
+static bool galleryConfirmDelete = false;
+static bool galleryStandalone = false;   // opened from the main menu (SSTV pictures), not over the receiver
+
+static bool galleryHeader(sstvStoreHeader_t *h, char *mode, size_t modeSize)
+{
+	if ((galleryIndex >= galleryCount) || (sstvStoreReadHeader(gallerySlots[galleryIndex], h) == false))
+	{
+		return false;
+	}
+	size_t n = ((sizeof(h->mode) < (modeSize - 1U)) ? sizeof(h->mode) : (modeSize - 1U));
+	memcpy(mode, h->mode, n);
+	mode[n] = 0;
+	return true;
+}
+
+// "12-18 20:31Z" (short) or "2026-12-18 20:31:05Z", "NO CLOCK" without a clock
+static void galleryTimeText(uint32_t utc, bool full, char *buf, size_t size)
+{
+	struct tm tmv;
+	time_t_custom secs = utc;
+
+	if (utc == 0U)
+	{
+		snprintf(buf, size, "NO CLOCK");
+		return;
+	}
+	gmtime_r_Custom(&secs, &tmv);
+	if (full)
+	{
+		snprintf(buf, size, "%04d-%02d-%02d %02d:%02d:%02dZ", (tmv.tm_year + 1900), (tmv.tm_mon + 1), tmv.tm_mday, tmv.tm_hour, tmv.tm_min, tmv.tm_sec);
+	}
+	else
+	{
+		snprintf(buf, size, "%02d-%02d %02d:%02dZ", (tmv.tm_mon + 1), tmv.tm_mday, tmv.tm_hour, tmv.tm_min);
+	}
+}
+
+static void galleryFreqText(uint32_t f, bool full, char *buf, size_t size)
+{
+	if (f == 0U)
+	{
+		snprintf(buf, size, "---");
+	}
+	else if (full)
+	{
+		snprintf(buf, size, "%u.%04u MHz", (unsigned)(f / 100000U), (unsigned)((f % 100000U) / 10U));
+	}
+	else
+	{
+		snprintf(buf, size, "%u.%03u", (unsigned)(f / 100000U), (unsigned)((f % 100000U) / 100U));
+	}
+}
+
+static void galleryDraw(void)
+{
+	char line[SSTV_CHARS + 1];
+	char mode[sizeof(((sstvStoreHeader_t *)0)->mode) + 1U];
+	sstvStoreHeader_t h;
+	int16_t ty = ((SSTV_STATUS_H - FONT_SIZE_1_HEIGHT) / 2);
+
+	if ((galleryCount == 0U) || (galleryHeader(&h, mode, sizeof(mode)) == false))
+	{
+		displayClearBuf();
+		menuDisplayTitle("SSTV");
+		displayThemeApply(THEME_ITEM_FG_DEFAULT, THEME_ITEM_BG);
+		displayPrintCentered(50, "No pictures", FONT_SIZE_3);
+		displayThemeApply(THEME_ITEM_BG_HEADER_TEXT, THEME_ITEM_BG);
+		displayFillRect(0, (DISPLAY_SIZE_Y - 11), DISPLAY_SIZE_X, 11, false);
+		displayThemeApply(THEME_ITEM_FG_HEADER_TEXT, THEME_ITEM_BG_HEADER_TEXT);
+		displayPrintCore(3, (DISPLAY_SIZE_Y - 9), "RED / * BACK", FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+		displayThemeResetToDefault();
+		displayRender();
+		return;
+	}
+
+	// the picture straight from the flash into the screen buffer (same layout as when it was received)
+	if (sstvStoreReadPixels(gallerySlots[galleryIndex], &displayGetPrimaryScreenBuffer()[SSTV_Y0 * DISPLAY_SIZE_X]) == false)
+	{
+		displayThemeApply(THEME_ITEM_FG_DEFAULT, THEME_ITEM_BG);
+		displayFillRect(0, SSTV_Y0, DISPLAY_SIZE_X, SSTV_RX_ROWS, true);
+	}
+
+	// bar: "3/8", time, frequency (or the delete question)
+	displayThemeApply(THEME_ITEM_BG_HEADER_TEXT, THEME_ITEM_BG);
+	displayFillRect(0, 0, DISPLAY_SIZE_X, SSTV_STATUS_H, false);
+	if (galleryConfirmDelete)
+	{
+		int16_t x = (int16_t)(chip(0, 0, SSTV_STATUS_H, "DELETE?", THEME_ITEM_FG_TX_COUNTER, THEME_ITEM_BG_HEADER_TEXT) + 4);
+		displayThemeApply(THEME_ITEM_FG_HEADER_TEXT, THEME_ITEM_BG_HEADER_TEXT);
+		displayPrintCore(x, ty, "GREEN YES  RED NO", FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+	}
+	else
+	{
+		snprintf(line, sizeof(line), "%u/%u", (unsigned)(galleryIndex + 1U), (unsigned)galleryCount);
+		int16_t x = (int16_t)(chip(0, 0, SSTV_STATUS_H, line, THEME_ITEM_FG_RX_FREQ, THEME_ITEM_BG_HEADER_TEXT) + 4);
+		galleryTimeText(h.utc, false, line, sizeof(line));
+		displayThemeApply(THEME_ITEM_FG_HEADER_TEXT, THEME_ITEM_BG_HEADER_TEXT);
+		displayPrintCore(x, ty, line, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+		x = (int16_t)(x + (strlen(line) * 6) + 6);
+		// the satellite (picture received from the satellite screen), else the frequency
+		char sat[SSTV_STORE_SATELLITE_LEN];
+		if (sstvStoreReadSatellite(gallerySlots[galleryIndex], sat))
+		{
+			size_t room = (size_t)(((DISPLAY_SIZE_X - 2) - x) / 6);
+			snprintf(line, sizeof(line), "%.*s", (int)((room < sizeof(line)) ? room : (sizeof(line) - 1U)), sat);
+		}
+		else
+		{
+			galleryFreqText(h.rxFreq, false, line, sizeof(line));
+		}
+		int16_t rx = (int16_t)(DISPLAY_SIZE_X - 2 - (int16_t)(strlen(line) * 6));
+		if (rx >= x)
+		{
+			displayThemeApply(THEME_ITEM_FG_DECORATION, THEME_ITEM_BG_HEADER_TEXT);
+			displayPrintCore(rx, ty, line, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+		}
+	}
+
+	if (galleryInfo)
+	{
+		const int16_t bx = 6;
+		const int16_t by = (SSTV_STATUS_H + 10);
+		const int16_t bw = (DISPLAY_SIZE_X - 12);
+		const int16_t bh = 86;
+		char sat[SSTV_STORE_SATELLITE_LEN];
+		bool hasSat = sstvStoreReadSatellite(gallerySlots[galleryIndex], sat);
+		int16_t y = (by + 4);
+
+		displayThemeApply(THEME_ITEM_FG_DECORATION, THEME_ITEM_BG);
+		displayFillRect(bx, by, bw, bh, true);
+		displayDrawRect(bx, by, bw, bh, true);
+		displayThemeApply(THEME_ITEM_FG_DEFAULT, THEME_ITEM_BG);
+		snprintf(line, sizeof(line), "Picture #%u", (unsigned)h.seq);
+		displayPrintCore((bx + 4), y, line, FONT_SIZE_1_BOLD, TEXT_ALIGN_LEFT, false);
+		y += 10;
+		galleryTimeText(h.utc, true, line, sizeof(line));
+		displayPrintCore((bx + 4), y, line, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+		y += 10;
+		galleryFreqText(h.rxFreq, true, line, sizeof(line));
+		displayPrintCore((bx + 4), y, line, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+		y += 10;
+		snprintf(line, sizeof(line), "%s", (hasSat ? sat : "No satellite"));
+		displayPrintCore((bx + 4), y, line, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+		y += 10;
+		snprintf(line, sizeof(line), "%s  %u lines", mode, (unsigned)h.rows);
+		displayPrintCore((bx + 4), y, line, FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+		y += 14;
+		displayThemeApply(THEME_ITEM_FG_DECORATION, THEME_ITEM_BG);
+		displayPrintCore((bx + 4), y, "UP/DN NEXT  0 DELETE", FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+		y += 10;
+		displayPrintCore((bx + 4), y, "GREEN CLOSE  RED BACK", FONT_SIZE_1, TEXT_ALIGN_LEFT, false);
+	}
+	displayThemeResetToDefault();
+	displayRender();
+}
+
+static void galleryAnnounce(void)
+{
+	char line[32];
+	char mode[sizeof(((sstvStoreHeader_t *)0)->mode) + 1U];
+	sstvStoreHeader_t h;
+
+	voicePromptsInit();
+	if ((galleryCount == 0U) || (galleryHeader(&h, mode, sizeof(mode)) == false))
+	{
+		voicePromptsAppendLanguageString(currentLanguage->list_empty);
+		return;
+	}
+	if (galleryConfirmDelete)
+	{
+		voicePromptsAppendString("DELETE?");
+		return;
+	}
+	snprintf(line, sizeof(line), "%u/%u", (unsigned)(galleryIndex + 1U), (unsigned)galleryCount);
+	voicePromptsAppendString(line);
+	voicePromptsAppendPrompt(PROMPT_SILENCE);
+	voicePromptsAppendString(mode);
+	voicePromptsAppendPrompt(PROMPT_SILENCE);
+	galleryTimeText(h.utc, false, line, sizeof(line));
+	voicePromptsAppendString(line);
+	voicePromptsAppendPrompt(PROMPT_SILENCE);
+	char sat[SSTV_STORE_SATELLITE_LEN];
+	if (sstvStoreReadSatellite(gallerySlots[galleryIndex], sat))
+	{
+		voicePromptsAppendString(sat);
+	}
+	else
+	{
+		galleryFreqText(h.rxFreq, false, line, sizeof(line));
+		voicePromptsAppendString(line);
+	}
+}
+
+static void galleryRefresh(void)
+{
+	galleryCount = sstvStoreList(gallerySlots);
+	if ((galleryCount > 0U) && (galleryIndex >= galleryCount))
+	{
+		galleryIndex = (galleryCount - 1U);
+	}
+	else if (galleryCount == 0U)
+	{
+		galleryIndex = 0U;
+	}
+}
+
+static void galleryOpen(void)
+{
+	sstvStoreFinish();           // a picture being saved is completed first
+	if (galleryStandalone == false)
+	{
+		aprsRxSetSstv(false, NULL);  // the decoder draws into the screen buffer: stopped while viewing
+		aprsRxSetMonitor(false);
+	}
+	gallery = true;
+	galleryInfo = false;
+	galleryConfirmDelete = false;
+	galleryIndex = 0U;
+	galleryRefresh();
+	galleryDraw();
+	galleryAnnounce();
+	voicePromptsPlay();
+}
+
+static void galleryClose(void)
+{
+	gallery = false;
+	galleryInfo = false;
+	galleryConfirmDelete = false;
+	if (galleryStandalone)
+	{
+		menuSystemPopPreviousMenu();
+		return;
+	}
+	hasPicture = false;
+	savedPicture = false;
+	lastState = SSTV_RX_IDLE;
+	aprsRxSetMonitor(true);
+	aprsRxSetSstv(true, sstvPixel);
+	updateScreen();
+	announce(false);
+	voicePromptsPlay();
+}
+
+// Returns true when the key was used
+static bool galleryKey(uiEvent_t *ev)
+{
+	bool redraw = false;
+
+	if (galleryConfirmDelete)
+	{
+		if (KEYCHECK_SHORTUP(ev->keys, KEY_GREEN))
+		{
+			bool ok = sstvStoreDelete(gallerySlots[galleryIndex]);
+
+			soundSetMelody(ok ? MELODY_ACK_BEEP : MELODY_ERROR_BEEP);
+			galleryRefresh();
+			galleryConfirmDelete = false;
+			galleryInfo = false;
+			redraw = true;
+		}
+		else if (KEYCHECK_SHORTUP(ev->keys, KEY_RED))
+		{
+			galleryConfirmDelete = false;
+			redraw = true;
+		}
+		else
+		{
+			return (ev->keys.key != 0);
+		}
+	}
+	else if (KEYCHECK_SHORTUP(ev->keys, KEY_STAR) || (KEYCHECK_SHORTUP(ev->keys, KEY_RED) && (galleryInfo == false)))
+	{
+		galleryClose();
+		return true;
+	}
+	else if (KEYCHECK_SHORTUP(ev->keys, KEY_RED) || KEYCHECK_SHORTUP(ev->keys, KEY_GREEN))
+	{
+		galleryInfo = ((galleryInfo == false) && (galleryCount > 0U));
+		redraw = true;
+	}
+	else if ((galleryCount > 1U) &&
+			(KEYCHECK_PRESS(ev->keys, KEY_UP) || KEYCHECK_PRESS(ev->keys, KEY_LEFT) ||
+					KEYCHECK_PRESS(ev->keys, KEY_DOWN) || KEYCHECK_PRESS(ev->keys, KEY_RIGHT)))
+	{
+		bool newer = (KEYCHECK_PRESS(ev->keys, KEY_UP) || KEYCHECK_PRESS(ev->keys, KEY_LEFT));
+
+		galleryIndex = (newer ? ((galleryIndex + galleryCount - 1U) % galleryCount) : ((galleryIndex + 1U) % galleryCount));
+		redraw = true;
+	}
+	else if (KEYCHECK_SHORTUP(ev->keys, KEY_0) && (galleryCount > 0U))
+	{
+		galleryConfirmDelete = true;
+		redraw = true;
+	}
+	else
+	{
+		return (ev->keys.key != 0); // nothing else does anything here
+	}
+
+	if (redraw)
+	{
+		galleryDraw();
+		galleryAnnounce();
+		voicePromptsPlay();
+	}
+	return true;
+}
+#endif
+
 static void updateScreen(void)
 {
 	sstvRxStatus_t st;
@@ -568,6 +948,7 @@ static void updateScreen(void)
 #if defined(HAS_SSTV_STORE)
 		// Saved right away, from the screen buffer: a key, a new picture or a screen pushed on
 		// top would draw over it if the save were spread over the next ticks
+		sstvStoreSetSatellite(doppler ? menuSatelliteActiveName() : NULL); // shown by the viewer
 		if (((uint32_t)(st.row + 1U) >= SSTV_STORE_MIN_ROWS) &&
 				sstvStoreBegin(&displayGetPrimaryScreenBuffer()[SSTV_Y0 * DISPLAY_SIZE_X], (uint16_t)(st.row + 1U), st.modeName,
 						currentChannelData->rxFreq, uiDataGlobal.dateTimeSecs))
@@ -608,9 +989,11 @@ static void exitCallback(void *data)
 	UNUSED_PARAMETER(data);
 #if defined(HAS_SSTV_STORE)
 	sstvStoreFinish(); // the picture is still in the screen buffer
+	gallery = false;
 #endif
 	aprsRxSetSstv(false, NULL);
 	aprsRxSetMonitor(false);
+	sk1Used = false;
 	if ((doppler == false) && (preset != 0U))
 	{
 		restoreChannel();
@@ -628,6 +1011,11 @@ static void sstvScreenStart(uint32_t now)
 	lastState = SSTV_RX_IDLE;
 	lastDraw = 0;
 	entering = false;
+#if defined(HAS_SSTV_STORE)
+	gallery = false; // back from a screen pushed on top of the viewer: receiving again
+	galleryInfo = false;
+	galleryConfirmDelete = false;
+#endif
 	if ((presetChannel == NULL) || (currentChannelData != presetChannel))
 	{
 		preset = 0U; // else back from a screen pushed on top (PTT message ...): still on the preset
@@ -730,6 +1118,28 @@ menuStatus_t menuSSTV(uiEvent_t *ev, bool isFirstRun)
 
 	if (ev->hasEvent)
 	{
+		if ((ev->events & BUTTON_EVENT) && (BUTTONCHECK_DOWN(ev, BUTTON_SK1) == 0) && sk1Used)
+		{
+			sk1Used = false; // SK1 released after setting the squelch
+			if (BUTTONCHECK_SHORTUP(ev, BUTTON_SK1))
+			{
+				return MENU_STATUS_SUCCESS;
+			}
+		}
+
+		// Fork: SK1 + LEFT / RIGHT (the rotary on the RT3S) sets the FM squelch, as on the satellite screen
+		if ((ev->events & KEY_EVENT) && (ev->keys.event & KEY_MOD_PRESS) &&
+				BUTTONCHECK_DOWN(ev, BUTTON_SK1) && (BUTTONCHECK_DOWN(ev, BUTTON_SK2) == 0) &&
+				((ev->keys.key == KEY_LEFT) || (ev->keys.key == KEY_RIGHT) ||
+						(ev->keys.key == KEY_ROTARY_DECREMENT) || (ev->keys.key == KEY_ROTARY_INCREMENT)))
+		{
+			sk1Used = true;
+			trxStepAnalogSquelch((((ev->keys.key == KEY_RIGHT) || (ev->keys.key == KEY_ROTARY_INCREMENT)) ? +1 : -1));
+			announceItem(PROMPT_SQUENCE_SQUELCH, PROMPT_THRESHOLD_3);
+			uiNotificationShow(NOTIFICATION_TYPE_SQUELCH, NOTIFICATION_ID_SQUELCH, 1000, NULL, true);
+			return MENU_STATUS_SUCCESS;
+		}
+
 		if ((ev->events & BUTTON_EVENT) && BUTTONCHECK_SHORTUP(ev, BUTTON_SK1) && (BUTTONCHECK_DOWN(ev, BUTTON_SK2) == 0) &&
 				(ev->keys.key == 0) && (nonVolatileSettings.audioPromptMode >= AUDIO_PROMPT_MODE_VOICE_THRESHOLD))
 		{
@@ -739,12 +1149,35 @@ menuStatus_t menuSSTV(uiEvent_t *ev, bool isFirstRun)
 			}
 			else
 			{
-				announce(false);
+#if defined(HAS_SSTV_STORE)
+				if (gallery)
+				{
+					galleryAnnounce();
+				}
+				else
+#endif
+				{
+					announce(false);
+				}
 				voicePromptsPlay();
 			}
 			return MENU_STATUS_SUCCESS;
 		}
 
+#if defined(HAS_SSTV_STORE)
+		if (gallery)
+		{
+			if ((ev->events & FUNCTION_EVENT) && (ev->function == FUNC_REDRAW))
+			{
+				galleryDraw();
+			}
+			else if ((ev->events & KEY_EVENT) && galleryKey(ev))
+			{
+				return MENU_STATUS_SUCCESS;
+			}
+		}
+		else
+#endif
 		if ((ev->events & FUNCTION_EVENT) && (ev->function == FUNC_REDRAW))
 		{
 			updateScreen();
@@ -782,6 +1215,14 @@ menuStatus_t menuSSTV(uiEvent_t *ev, bool isFirstRun)
 				hasPicture = false; // a finished picture is already in the flash
 				updateScreen();
 			}
+#if defined(HAS_SSTV_STORE)
+			else if (KEYCHECK_SHORTUP(ev->keys, KEY_STAR) && (BUTTONCHECK_DOWN(ev, BUTTON_SK2) == 0))
+			{
+				galleryStandalone = false;
+				galleryOpen();
+				return MENU_STATUS_SUCCESS;
+			}
+#endif
 			else if (KEYCHECK_SHORTUP(ev->keys, KEY_0))
 			{
 				sstvRxRestart();
@@ -802,7 +1243,11 @@ menuStatus_t menuSSTV(uiEvent_t *ev, bool isFirstRun)
 		currentChannelData->txFreq = 0U; // RX only here too (the satellite screen sets the uplink again on return)
 	}
 
-	if ((ev->time - lastDraw) >= SSTV_REDRAW_MS)
+	if (((ev->time - lastDraw) >= SSTV_REDRAW_MS)
+#if defined(HAS_SSTV_STORE)
+			&& (gallery == false) // the viewer draws on a key only
+#endif
+	)
 	{
 		lastDraw = ev->time;
 		updateScreen();
@@ -811,8 +1256,72 @@ menuStatus_t menuSSTV(uiEvent_t *ev, bool isFirstRun)
 	return MENU_STATUS_SUCCESS;
 }
 
+#if defined(HAS_SSTV_STORE)
+// Fork: main menu > SSTV pictures: the viewer alone, the decoder is not started
+static void picturesExitCallback(void *data)
+{
+	UNUSED_PARAMETER(data);
+	gallery = false;
+	galleryStandalone = false;
+}
+
+menuStatus_t menuSSTVPictures(uiEvent_t *ev, bool isFirstRun)
+{
+	if (isFirstRun)
+	{
+		menuDataGlobal.numItems = 0;
+		menuSystemRegisterExitCallback(picturesExitCallback, NULL);
+		galleryStandalone = true;
+		galleryOpen();
+		return MENU_STATUS_SUCCESS;
+	}
+
+	if (ev->hasEvent)
+	{
+		if ((ev->events & BUTTON_EVENT) && BUTTONCHECK_SHORTUP(ev, BUTTON_SK1) && (BUTTONCHECK_DOWN(ev, BUTTON_SK2) == 0) &&
+				(ev->keys.key == 0) && (nonVolatileSettings.audioPromptMode >= AUDIO_PROMPT_MODE_VOICE_THRESHOLD))
+		{
+			if (voicePromptsIsPlaying())
+			{
+				voicePromptsTerminate();
+			}
+			else
+			{
+				galleryAnnounce();
+				voicePromptsPlay();
+			}
+		}
+		else if ((ev->events & FUNCTION_EVENT) && (ev->function == FUNC_REDRAW))
+		{
+			galleryDraw();
+		}
+		else if (ev->events & KEY_EVENT)
+		{
+			(void)galleryKey(ev);
+		}
+	}
+	return MENU_STATUS_SUCCESS;
+}
+#else
+menuStatus_t menuSSTVPictures(uiEvent_t *ev, bool isFirstRun)
+{
+	UNUSED_PARAMETER(ev);
+	UNUSED_PARAMETER(isFirstRun);
+	menuSystemPopPreviousMenu();
+	return MENU_STATUS_SUCCESS;
+}
+#endif
+
 #else
 menuStatus_t menuSSTV(uiEvent_t *ev, bool isFirstRun)
+{
+	UNUSED_PARAMETER(ev);
+	UNUSED_PARAMETER(isFirstRun);
+	menuSystemPopPreviousMenu();
+	return MENU_STATUS_SUCCESS;
+}
+
+menuStatus_t menuSSTVPictures(uiEvent_t *ev, bool isFirstRun)
 {
 	UNUSED_PARAMETER(ev);
 	UNUSED_PARAMETER(isFirstRun);

@@ -14,12 +14,14 @@ static double tAcc;      // fractional samples carried
 
 static double noise(void) { double s = 0; for (int i = 0; i < 12; i++) { rngState = rngState * 1103515245u + 12345u; s += ((rngState >> 8) & 0xFFFF) / 65536.0; } return s - 6.0; }
 static double noiseAmp;
+static double dcOffset, humAmp, humPhase; // real radio audio: DC offset of the codec, 50 Hz mains hum
 static void tone(double f, double ms) {
 	tAcc += ms * rate / 1000.0;
 	int n = (int)tAcc; tAcc -= n;
 	for (int i = 0; i < n; i++) {
 		if (nbuf >= cap) { cap = cap ? cap * 2 : 1 << 20; buf = realloc(buf, cap * sizeof(int16_t)); }
-		phase += 2 * M_PI * f / rate; buf[nbuf++] = (int16_t)(8000 * sin(phase) + noise() * noiseAmp);
+		phase += 2 * M_PI * f / rate; humPhase += 2 * M_PI * 50.0 / rate;
+		buf[nbuf++] = (int16_t)(8000 * sin(phase) + noise() * noiseAmp + dcOffset + humAmp * sin(humPhase));
 	} }
 static double v2f(double v) { return 1500 + v * 800.0 / 255.0; }
 
@@ -79,5 +81,10 @@ int main(void) {
 	for (unsigned i = 0; i < 5; i++) run(m[i], 0, 0, 12);
 	for (unsigned i = 0; i < 5; i++) run(m[i], 0.002, 300, 20);
 	run("Robot 36", -0.003, 600, 25);
+	// Noisier audio (the VIS was never found on radio audio with the old 11 tap filter), DC offset, hum
+	run("Robot 36", 0.001, 1500, 30);
+	run("Martin M1", -0.001, 1500, 30);
+	dcOffset = 4000; run("Robot 36", 0, 300, 25); dcOffset = 0;
+	humAmp = 4000; run("Robot 36", 0, 300, 25); humAmp = 0;
 	printf(fails ? "FAILED: %d\n" : "ALL PASSED\n", fails);
 	return fails; }

@@ -908,6 +908,13 @@ void gpsTick(void)
 			{
 				char statusLetter[20];
 				int currentMenu = menuSystemGetCurrentMenuNumber();
+				// Fork: the SSTV screen opened from the satellite screen ('9') keeps that satellite's Doppler
+				// retune running, so the satellite screen is still in use there (no position update below).
+				bool satelliteInUse = ((currentMenu == MENU_SATELLITE)
+#if defined(HAS_SSTV_MENU)
+						|| ((currentMenu == MENU_SSTV) && (menuSystemGetPreviousMenuNumber() == MENU_SATELLITE))
+#endif
+						);
 
 #if defined(LOG_GPS_DATA)
 				if ((gpsData.Time % 60) != 0)
@@ -1012,7 +1019,7 @@ void gpsTick(void)
 					gpsData.LongitudeHiRes = -gpsData.LongitudeHiRes;
 				}
 
-				if ((currentMenu != UI_TX_SCREEN) && (currentMenu != MENU_SATELLITE))
+				if ((currentMenu != UI_TX_SCREEN) && (satelliteInUse == false))
 				{
 					if ((nonVolatileSettings.location.lat != gpsData.Latitude) || (nonVolatileSettings.location.lon != gpsData.Longitude))
 					{

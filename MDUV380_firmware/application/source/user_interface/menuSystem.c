@@ -192,6 +192,7 @@ static menuFunctionData_t menuFunctions[] =
 		{ menuSked,                 NULL, NULL, 0 },
 		{ menuDecoders,             NULL, NULL, 0 },
 		{ menuDmrSms,               NULL, NULL, 0 },
+		{ menuSSTVPictures,         NULL, NULL, 0 },
 #endif
 #if !defined(PLATFORM_GD77S)
 		{ menuChannelEditor,        NULL, NULL, 0 },
@@ -724,6 +725,7 @@ const menuItemNewData_t mainMenuItems[] =
 #endif
 #if defined(HAS_SSTV_MENU)
 	{ 282, MENU_SSTV            },// stringOffset 282 = .sstv field (fork, end of stringsTable_t)
+	{ MENU_STRING_SSTV_PICTURES, MENU_SSTV_PICTURES },// fork: fixed English name, see menuItemName()
 	{ 284, MENU_EVENT_LOG       },// stringOffset 284 = .event_log field (fork)
 #endif
 	{ 150, MENU_RADIO_INFOS     },
@@ -813,6 +815,8 @@ const char *menuItemName(const menuItemNewData_t *item)
 			return "Identity";
 		case MENU_STRING_ZONE_SETUP:
 			return "Zone Setup";
+		case MENU_STRING_SSTV_PICTURES:
+			return "SSTV pictures";
 		default:
 			return NULL;
 	}

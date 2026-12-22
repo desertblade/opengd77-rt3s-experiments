@@ -46,6 +46,10 @@ typedef struct __attribute__((__packed__))
 	uint8_t  height;    // SSTV_RX_ROWS
 	char     mode[12];  // "Robot 36", "Martin 1" ... NUL padded
 } sstvStoreHeader_t;    // 32 bytes
+// Fork: satellite name (NUL terminated, empty: not from the satellite screen), right after the
+// header in the same page. Older pictures have 0xFF there (no name).
+#define SSTV_STORE_SATELLITE_OFFSET  32U
+#define SSTV_STORE_SATELLITE_LEN     17U
 
 // Starts saving the picture held by 'pixels' (SSTV_RX_ROWS * SSTV_RX_WIDTH RGB565, must stay
 // unchanged until the save is done). False when a save is still running.
@@ -55,6 +59,18 @@ bool sstvStoreTick(void);
 bool sstvStoreBusy(void);
 void sstvStoreFinish(void); // completes a running save at once
 uint32_t sstvStoreCount(void); // pictures kept
+// Fork: picture viewer. Fills 'slots' (SSTV_STORE_SLOTS long) with the slots holding a picture,
+// newest first, and returns how many there are.
+uint32_t sstvStoreList(uint8_t *slots);
+// Name of the satellite for the next sstvStoreBegin() (NULL / "" for none)
+void sstvStoreSetSatellite(const char *name);
+// Satellite name of a picture into 'buf' (SSTV_STORE_SATELLITE_LEN), false when there is none
+bool sstvStoreReadSatellite(uint32_t slot, char *buf);
+bool sstvStoreReadHeader(uint32_t slot, sstvStoreHeader_t *h);
+// Reads the whole picture (SSTV_RX_ROWS * SSTV_RX_WIDTH RGB565) of a slot into 'pixels'
+bool sstvStoreReadPixels(uint32_t slot, uint16_t *pixels);
+// Deletes the picture of a slot (its header is cleared, no erase needed)
+bool sstvStoreDelete(uint32_t slot);
 
 #endif
 #endif

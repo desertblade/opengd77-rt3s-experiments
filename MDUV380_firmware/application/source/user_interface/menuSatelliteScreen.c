@@ -475,7 +475,7 @@ static void emPrediction(satellitePass_t *pass)
 		snprintf(buf, sizeof(buf), "%u%c", (unsigned)satelliteGetMaximumElevation(sat, sat->predictions.selectedPassNumber), 176);
 		emText(28, y, buf, FONT_SIZE_3, THEME_ITEM_FG_RSSI_BAR, THEME_ITEM_BG);
 
-		emDuration(buf, sizeof(buf), pass->satellitePassDuration);
+		emDuration(buf, sizeof(buf), pass->satelliteLOS - pass->satelliteAOS);
 		emTextRight((DISPLAY_SIZE_X - 4), y, buf, FONT_SIZE_3, THEME_ITEM_FG_DEFAULT, THEME_ITEM_BG);
 		emText(84, (y + 5), "DUR", FONT_SIZE_1, THEME_ITEM_FG_DECORATION, THEME_ITEM_BG);
 	}
@@ -496,7 +496,10 @@ menuStatus_t menuSatelliteScreen(uiEvent_t *ev, bool isFirstRun)
 		struct tm buildDateTime;
 
 		predictionsListSelectedSatellite = 0;
-		currentlyPredictingSatellite = 0;
+		if (numTotalSatellitesPredicted == numSatellitesLoaded)
+		{
+			currentlyPredictingSatellite = 0;
+		}
 
 		currentPrediction.state = PREDICTION_STATE_NONE;
 		currentlyDisplayedListPosition = 0;
@@ -577,7 +580,7 @@ menuStatus_t menuSatelliteScreen(uiEvent_t *ev, bool isFirstRun)
 	}
 	else
 	{
-		if (hasSatelliteKeps)
+		if (hasSatelliteKeps && (numSatellitesLoaded > 0))
 		{
 			if (numTotalSatellitesPredicted == 0)
 			{
@@ -593,9 +596,9 @@ menuStatus_t menuSatelliteScreen(uiEvent_t *ev, bool isFirstRun)
 
 			if (numTotalSatellitesPredicted < numSatellitesLoaded)
 			{
-				if (predictingSat->predictions.passes[predictingSat->predictions.numPassBeingPredicted].valid == PREDICTION_RESULT_LIMIT)
+				if (predictingSat->predictions.complete)
 				{
-					currentlyPredictingSatellite++;
+					currentlyPredictingSatellite = (currentlyPredictingSatellite + 1) % numSatellitesLoaded;
 					numTotalSatellitesPredicted++;
 
 					updateScreen(ev, false, true);
@@ -1215,6 +1218,7 @@ static void updateScreen(uiEvent_t *ev, bool firstRun, bool announceVP)
 
 				if (displayedPredictionPass->valid == PREDICTION_RESULT_OK)
 				{
+					const unsigned duration = displayedPredictionPass->satelliteLOS - displayedPredictionPass->satelliteAOS;
 					time_t_custom AOS =  displayedPredictionPass->satelliteAOS + ((nonVolatileSettings.timezone & 0x80) ? ((nonVolatileSettings.timezone & 0x7F) - 64) * (15 * 60) : 0);
 
 					struct tm passDateTime;
@@ -1234,7 +1238,7 @@ static void updateScreen(uiEvent_t *ev, bool firstRun, bool announceVP)
 					}
 
 					snprintf(buffer, SCREEN_LINE_BUFFER_SIZE, "%s:%2d%c %3u:%02us", currentLanguage->elevation, satelliteGetMaximumElevation(currentActiveSatellite, currentActiveSatellite->predictions.selectedPassNumber), 176,
-							( displayedPredictionPass->satellitePassDuration / 60), (displayedPredictionPass->satellitePassDuration % 60)) ;
+							(duration / 60), (duration % 60)) ;
 					if (classicDraw)
 					{
 						displayPrintCenteredDoubleHeight(((DISPLAY_SIZE_Y * 3) / 4), buffer, FONT_SIZE_2, dblHeight);
@@ -1248,11 +1252,11 @@ static void updateScreen(uiEvent_t *ev, bool firstRun, bool announceVP)
 						voicePromptsAppendString(buffer);
 
 						voicePromptsAppendPrompt(PROMPT_DURATION);
-						snprintf(buffer, SCREEN_LINE_BUFFER_SIZE, "%u", ( displayedPredictionPass->satellitePassDuration / 60)) ;
+						snprintf(buffer, SCREEN_LINE_BUFFER_SIZE, "%u", (duration / 60)) ;
 						voicePromptsAppendString(buffer);
 						voicePromptsAppendLanguageString(currentLanguage->minutes);
 
-						snprintf(buffer, SCREEN_LINE_BUFFER_SIZE, "%u", (displayedPredictionPass->satellitePassDuration % 60)) ;
+						snprintf(buffer, SCREEN_LINE_BUFFER_SIZE, "%u", (duration % 60)) ;
 						voicePromptsAppendString(buffer);
 						voicePromptsAppendLanguageString(currentLanguage->seconds);
 
@@ -1332,7 +1336,8 @@ static void updateScreen(uiEvent_t *ev, bool firstRun, bool announceVP)
 
 							pass = seatchingSat->predictions.listDisplayPassSearchStartIndex;
 
-							if(seatchingSat->predictions.passes[pass].valid == PREDICTION_RESULT_OK)
+							if ((pass < seatchingSat->predictions.numPasses) &&
+									(seatchingSat->predictions.passes[pass].valid == PREDICTION_RESULT_OK))
 							{
 								AOS = seatchingSat->predictions.passes[pass].satelliteAOS;
 								if (AOS < passTime)
@@ -1523,6 +1528,18 @@ static void handleEvent(uiEvent_t *ev)
 
 	if (ev->keys.event & KEY_MOD_PRESS)
 	{
+		// Fork: SK1 + LEFT / RIGHT (the rotary on the RT3S) sets the FM squelch in every view,
+		// also where LEFT / RIGHT alone step the passes. The same keys work on the SSTV screen.
+		if (BUTTONCHECK_DOWN(ev, BUTTON_SK1) && (BUTTONCHECK_DOWN(ev, BUTTON_SK2) == 0) &&
+				((ev->keys.key == KEY_LEFT) || (ev->keys.key == KEY_RIGHT) ||
+						(ev->keys.key == KEY_ROTARY_DECREMENT) || (ev->keys.key == KEY_ROTARY_INCREMENT)))
+		{
+			trxStepAnalogSquelch((((ev->keys.key == KEY_RIGHT) || (ev->keys.key == KEY_ROTARY_INCREMENT)) ? +1 : -1));
+			announceItem(PROMPT_SQUENCE_SQUELCH, PROMPT_THRESHOLD_3);
+			uiNotificationShow(NOTIFICATION_TYPE_SQUELCH, NOTIFICATION_ID_SQUELCH, 1000, NULL, true);
+			return;
+		}
+
 		switch(ev->keys.key)
 		{
 			case KEY_GREEN:
@@ -1809,8 +1826,6 @@ static void handleEvent(uiEvent_t *ev)
 	}
 }
 
-static bool findSelectedPass = false;
-static uint32_t selectedPassAOS = 0;
 static bool calculatePredictionsForSatelliteIndex(int satelliteIndex)
 {
 	satelliteResults_t results;
@@ -1833,135 +1848,81 @@ static bool calculatePredictionsForSatelliteIndex(int satelliteIndex)
 		satellite->predictions.isVisible = false;
 	}
 
-	// Force rebuilding of the prediction if the the time is after the LOS of the first predicted pass
-	if ((satellite->predictions.numPasses > 0) && (uiDataGlobal.dateTimeSecs > satellite->predictions.passes[0].satelliteLOS) && !satellite->predictions.isPredicting)
+	satellitePredictions_t *predictions = &satellite->predictions;
+	if (predictions->complete)
 	{
-		findSelectedPass = false;
-		if (satellite->predictions.selectedPassNumber != 0)
+		// Keep the selected pass when expired entries slide out of the list.
+		int expired = 0;
+		while ((expired < predictions->numPasses) &&
+				(uiDataGlobal.dateTimeSecs > predictions->passes[expired].satelliteLOS))
 		{
-			selectedPassAOS = satellite->predictions.passes[satellite->predictions.selectedPassNumber].satelliteAOS;
-			if (selectedPassAOS >= uiDataGlobal.dateTimeSecs)
-			{
-				findSelectedPass = true;
-			}
+			expired++;
+		}
+		if (expired == 0)
+		{
+			return true;
 		}
 
-		// find passes which are in the past
-		int passNum;
-		for(passNum=0; passNum<satellite->predictions.numPasses; passNum++)
-		{
-			if (!(uiDataGlobal.dateTimeSecs > satellite->predictions.passes[passNum].satelliteLOS))
-			{
-				break;
-			}
-		}
-		int numPassesToMove = satellite->predictions.numPasses - passNum;
-		memcpy(&satellite->predictions.passes[0], &satellite->predictions.passes[passNum],  numPassesToMove * sizeof(satellitePass_t));
-
-		int numPassesToClear = NUM_SATELLITE_PREDICTIONS - numPassesToMove;
-		memset(&satellite->predictions.passes[numPassesToMove], 0x00, (numPassesToClear) * sizeof(satellitePass_t));// clear all predictions for this satellite
-
-		satellite->predictions.numPasses = numPassesToMove;
-		satellite->predictions.numPassBeingPredicted = numPassesToMove;
-		satellite->predictions.listDisplayPassSearchStartIndex = 0;
-		satellite->predictions.selectedPassNumber = 0;
-		satellite->predictions.isPredicting = true;
-		satellite->predictions.isVisible = false;
-
-
-		//memset(&satellite->predictions, 0x00, sizeof(satellitePredictions_t));// clear all predictions for this satellite
-		//satellite->predictions.numPassBeingPredicted = 0;
-		satellite->predictions.isPredicting = true;
+		predictions->numPasses -= expired;
+		memmove(predictions->passes, predictions->passes + expired, predictions->numPasses * sizeof(satellitePass_t));
+		memset(predictions->passes + predictions->numPasses, 0, (NUM_SATELLITE_PREDICTIONS - predictions->numPasses) * sizeof(satellitePass_t));
+		predictions->selectedPassNumber = (predictions->selectedPassNumber >= expired) ?
+				(predictions->selectedPassNumber - expired) : 0;
+		predictions->listDisplayPassSearchStartIndex = 0;
+		predictions->complete = false;
+		predictions->isVisible = false;
 		numTotalSatellitesPredicted--;
-		currentlyDisplayedListPosition = 0;// Reset the list position, as there may be less satellites after the passes for this satellite are re-calculated
+		currentlyDisplayedListPosition = 0;
 	}
 
-	if (satellite->predictions.passes[satellite->predictions.numPassBeingPredicted].valid == PREDICTION_RESULT_NONE)
+	// Completion is tracked separately so every slot can hold a real pass.
+	satellitePass_t *next = &predictions->passes[predictions->numPasses];
+	time_t_custom predictionStartTime = uiDataGlobal.dateTimeSecs;
+	if (currentPrediction.state == PREDICTION_STATE_NONE)
 	{
-		time_t_custom predictionStartTime;
-
-		if ((satellite->predictions.numPassBeingPredicted == 0) && (currentPrediction.state == PREDICTION_STATE_NONE))
+		if (predictions->numPasses == 0)
 		{
-			satelliteCalculateForDateTimeSecs(satellite, uiDataGlobal.dateTimeSecs, &results, SATELLITE_PREDICTION_LEVEL_TIME_AND_ELEVATION_ONLY);
-
-			if (results.elevation < 0)
+			satelliteCalculateForDateTimeSecs(satellite, predictionStartTime, &results, SATELLITE_PREDICTION_LEVEL_TIME_AND_ELEVATION_ONLY);
+			if (results.elevation >= 0)
 			{
-				predictionStartTime = uiDataGlobal.dateTimeSecs;
-			}
-			else
-			{
-				predictionStartTime = uiDataGlobal.dateTimeSecs - (30 * 60);// If satellite is currently visible. Change prediction start back  30 mins
+				predictionStartTime -= 30 * 60; // Include a pass already in progress.
 			}
 		}
 		else
 		{
-			predictionStartTime = satellite->predictions.passes[satellite->predictions.numPassBeingPredicted - 1].satelliteAOS +
-				satellite->predictions.passes[satellite->predictions.numPassBeingPredicted - 1].satellitePassDuration + 30 * 60;// 30 minutes after the last pass
+			predictionStartTime = predictions->passes[predictions->numPasses - 1].satelliteLOS + 30 * 60;
 		}
-
-		if ((currentPrediction.state == PREDICTION_STATE_NONE))
-		{
-			currentPrediction.state = PREDICTION_STATE_INIT_AOS;// Start the prediction
-		}
-
-		if (!satellitePredictNextPassFromDateTimeSecs(&currentPrediction, satellite, predictionStartTime, (uiDataGlobal.dateTimeSecs + (24 * 60 * 60)), 500,  &satellite->predictions.passes[satellite->predictions.numPassBeingPredicted]))
-		{
-			satellite->predictions.passes[satellite->predictions.numPassBeingPredicted].valid = PREDICTION_RESULT_NONE;
-		}
-
-		switch(currentPrediction.state)
-		{
-			case PREDICTION_STATE_COMPLETE:
-				if (satellite->predictions.passes[satellite->predictions.numPassBeingPredicted].satelliteAOS != 0)
-				{
-
-					satellite->predictions.passes[satellite->predictions.numPassBeingPredicted].valid = PREDICTION_RESULT_OK;
-					satellite->predictions.numPasses++;
-					if (satellite->predictions.numPasses < (NUM_SATELLITE_PREDICTIONS - 1))
-					{
-						if (findSelectedPass && (selectedPassAOS == satellite->predictions.passes[satellite->predictions.numPassBeingPredicted].satelliteAOS))
-						{
-							satellite->predictions.selectedPassNumber = satellite->predictions.numPassBeingPredicted;
-							findSelectedPass = false;
-						}
-						satellite->predictions.numPassBeingPredicted++;
-					}
-					else
-					{
-						satellite->predictions.numPasses--;// hack
-						satellite->predictions.passes[satellite->predictions.numPassBeingPredicted].valid = PREDICTION_RESULT_LIMIT;
-						currentPrediction.state = PREDICTION_STATE_NONE;// Start the prediction
-						satellite->predictions.isPredicting = false;
-					}
-				}
-				currentPrediction.state = PREDICTION_STATE_NONE;// Start the prediction
-				break;
-
-			case PREDICTION_STATE_ITERATION_LIMIT:
-				// Do something. There has been a problem while computing the predictions
-			case PREDICTION_STATE_LIMIT:
-				satellite->predictions.passes[satellite->predictions.numPassBeingPredicted].valid = PREDICTION_RESULT_LIMIT;
-				currentPrediction.state = PREDICTION_STATE_NONE;// Start the prediction
-				satellite->predictions.isPredicting = false;
-				//clockManagerSetRunMode(kAPP_PowerModeRun, CLOCK_MANAGER_SPEED_RUN);
-				findSelectedPass = false;
-				return true;
-				break;
-			case PREDICTION_STATE_NONE:
-			case PREDICTION_STATE_INIT_AOS:
-			case PREDICTION_STATE_FIND_AOS:
-			case PREDICTION_STATE_INIT_LOS:
-			case PREDICTION_STATE_FIND_LOS:
-				satellite->predictions.passes[satellite->predictions.numPassBeingPredicted].valid = PREDICTION_RESULT_NONE;// move on to next pass
-				return false;
-				break;
-		}
+		currentPrediction.state = PREDICTION_STATE_INIT_AOS;
 	}
+
+	satellitePredictNextPassFromDateTimeSecs(&currentPrediction, satellite, predictionStartTime,
+			uiDataGlobal.dateTimeSecs + (24 * 60 * 60), 500, next);
+	switch (currentPrediction.state)
+	{
+		case PREDICTION_STATE_COMPLETE:
+			next->valid = PREDICTION_RESULT_OK;
+			predictions->numPasses++;
+			predictions->complete = (predictions->numPasses == NUM_SATELLITE_PREDICTIONS);
+			break;
+
+		case PREDICTION_STATE_ITERATION_LIMIT:
+		case PREDICTION_STATE_LIMIT:
+			next->valid = PREDICTION_RESULT_LIMIT;
+			predictions->complete = true;
+			break;
+
+		default:
+			return false; // Resume the same pass on the next iteration.
+	}
+	currentPrediction.state = PREDICTION_STATE_NONE;
 	return true;
 }
 
 static void loadKeps(void)
 {
+	currentlyPredictingSatellite = 0;
+	numTotalSatellitesPredicted = 0;
+	currentPrediction.state = PREDICTION_STATE_NONE;
 	codeplugSatelliteCuctsomDataUnion_t codeplugKepsData;
 
 	//volatile int s = sizeof(codeplugSatelliteData_t);
@@ -2007,6 +1968,8 @@ static void loadKeps(void)
 void menuSatelliteScreenClearPredictions(bool reloadKeps)
 {
 	numTotalSatellitesPredicted = 0;
+	currentlyPredictingSatellite = 0;
+	currentPrediction.state = PREDICTION_STATE_NONE;
 	currentlyDisplayedListPosition = 0; //reset the list display position if the predictions have been cleared.
 
 	for(int s = 0; s < NUM_SATELLITES; s++)
@@ -2019,7 +1982,8 @@ void menuSatelliteScreenClearPredictions(bool reloadKeps)
 		loadKeps();
 	}
 
-	currentActiveSatellite = &satelliteDataNative[0];
+	// Fork: keep the selected satellite (the SSTV screen opened from this one keeps retuning it)
+	currentActiveSatellite = &satelliteDataNative[((uiDataGlobal.SatelliteAndAlarmData.currentSatellite < numSatellitesLoaded) ? uiDataGlobal.SatelliteAndAlarmData.currentSatellite : 0)];
 
 	uiDataGlobal.SatelliteAndAlarmData.alarmType = ALARM_TYPE_NONE;
 }
@@ -2141,6 +2105,12 @@ CodeplugChannel_t *menuSatelliteBorrowChannelData(void)
 {
 	hasSelectedSatellite = false;
 	return &satelliteChannelData;
+}
+
+void menuSatelliteGetAzEl(int *azimuth, int *elevation)
+{
+	*azimuth = currentSatelliteResults.azimuthAsInteger;
+	*elevation = currentSatelliteResults.elevationAsInteger;
 }
 
 const char *menuSatelliteActiveName(void)

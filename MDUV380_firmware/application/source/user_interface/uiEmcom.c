@@ -2690,6 +2690,7 @@ static bool sosScreenAllowsTx(int menu)
 		case MENU_SKED:
 		case MENU_DECODERS:
 		case MENU_DMR_SMS:
+		case MENU_SSTV_PICTURES: // the viewer alone (the decoder is not running)
 		case MENU_EVENT_LOG:
 #endif
 			return true;

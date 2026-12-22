@@ -14,7 +14,7 @@
 #define F_SYNC_THRESH   1350.0f  // sync 1200 Hz, black 1500 Hz
 #define F_BLACK         1500.0f
 #define F_WHITE         2300.0f
-#define FIR_TAPS        11U
+#define FIR_TAPS        31U
 #define MAX_SEGMENTS    12U
 #define SYNC_TOLERANCE  0.04f    // fraction of a scan unit
 #define MAX_LOST_SYNCS  10U
@@ -87,11 +87,23 @@ static const sstvMode_t modes[] =
 };
 #define NUM_MODES (sizeof(modes) / sizeof(modes[0]))
 
-// Low-pass, cut-off ~ 900 Hz at 8 kHz (windowed sinc, Hamming), DC gain 1
+// Low-pass on the 1900 Hz mixed down signal: -6 dB at 1000 Hz, flat to ~600 Hz (1300 - 2500 Hz),
+// below -45 dB from 1425 Hz (under 475 Hz and over 3325 Hz: DC offset, mains hum, the far noise).
+// Windowed sinc, Hamming, 31 taps, DC gain 1. The 11 tap filter before let DC, hum and much of the
+// noise through: the VIS was then never found on real radio audio.
 static const float fir[FIR_TAPS] =
 {
-	-0.00349f, 0.00939f, 0.05486f, 0.12828f, 0.19651f, 0.22890f, 0.19651f, 0.12828f, 0.05486f, 0.00939f, -0.00349f
+	-0.001204f, -0.002053f, -0.002080f, 0.000000f, 0.004765f, 0.009896f, 0.009978f, -0.000000f, -0.018964f, -0.036293f,
+	-0.034762f, 0.000000f, 0.068632f, 0.153266f, 0.223458f, 0.250720f, 0.223458f, 0.153266f, 0.068632f, 0.000000f,
+	-0.034762f, -0.036293f, -0.018964f, -0.000000f, 0.009978f, 0.009896f, 0.004765f, 0.000000f, -0.002080f, -0.002053f,
+	-0.001204f
 };
+
+#define F_MIN           900.0f   // instantaneous frequency clamped to this range (noise spikes)
+#define F_MAX           2900.0f
+#define F_SMOOTH_K      0.25f    // ~0.5 ms smoothing for the VIS and the sync detection
+#define VIS_TOL_HZ      150.0f
+#define VIS_GLITCH      MS(4.0f) // off-tone samples in a row tolerated inside a VIS tone
 
 typedef enum
 {
@@ -112,12 +124,15 @@ static struct
 	uint32_t histIdx;
 	float    prevRe, prevIm;
 	float    freqSmooth;
+	float    freqFast;        // F_SMOOTH_K smoothed, for the VIS and the sync
 	float    level;
 	uint32_t renorm;
 
 	// VIS
 	visState_t visState;
 	uint32_t visRun;          // samples of the current tone run
+	uint32_t visMiss;         // off-tone samples in a row inside the run
+	uint32_t visAlt;          // VIS_START: leader samples in a row
 	uint32_t visPos;          // samples since the start bit began
 	float    visAcc;
 	uint32_t visAccN;
@@ -163,6 +178,7 @@ void sstvRxRestart(void)
 	sstv.state = SSTV_RX_IDLE;
 	sstv.visState = VIS_LEADER;
 	sstv.visRun = 0;
+	sstv.visMiss = 0;
 	sstv.mode = NULL;
 	sstv.lastRow = -1;
 	sstv.lastVis = 0;
@@ -182,6 +198,7 @@ void sstvRxInit(uint8_t *scratch, sstvRxPixelCallback_t pixelCallback)
 	sstv.oscStepRe = cosf((-2.0f * (float)M_PI * F_CENTRE) / FS);
 	sstv.oscStepIm = sinf((-2.0f * (float)M_PI * F_CENTRE) / FS);
 	sstv.prevRe = 1.0f;
+	sstv.freqFast = F_CENTRE;
 	sstvRxRestart();
 }
 
@@ -343,12 +360,12 @@ static void flushPixel(void)
 	sstv.pixN = 0;
 }
 
-static void pictureSample(float f)
+static void pictureSample(float f, float fSync)
 {
 	const sstvMode_t *m = sstv.mode;
 
 	// Sync tracking: a low run of about the sync length re-times the unit clock
-	if (f < F_SYNC_THRESH)
+	if (fSync < F_SYNC_THRESH)
 	{
 		sstv.lowRun++;
 	}
@@ -445,23 +462,28 @@ static void visSample(float f)
 	switch (sstv.visState)
 	{
 		case VIS_LEADER:
-			if (fabsf(f - 1900.0f) < 120.0f)
+			if (fabsf(f - 1900.0f) < VIS_TOL_HZ)
 			{
+				sstv.visMiss = 0;
 				if (++sstv.visRun >= (uint32_t)MS(200.0f))
 				{
 					sstv.visState = VIS_START;
 					sstv.visRun = 0;
+					sstv.visMiss = 0;
+					sstv.visAlt = 0;
 				}
 			}
-			else
+			else if (++sstv.visMiss > (uint32_t)VIS_GLITCH)
 			{
-				sstv.visRun = 0;
+				sstv.visRun = 0; // a real break, not a noise glitch
 			}
 			break;
 
 		case VIS_START:
-			if (fabsf(f - 1200.0f) < 120.0f)
+			if (fabsf(f - 1200.0f) < VIS_TOL_HZ)
 			{
+				sstv.visMiss = 0;
+				sstv.visAlt = 0;
 				// the 10 ms break between the leaders is too short to be the start bit
 				if (++sstv.visRun >= (uint32_t)MS(18.0f))
 				{
@@ -473,16 +495,21 @@ static void visSample(float f)
 					sstv.visAccN = 0;
 				}
 			}
-			else if (fabsf(f - 1900.0f) < 120.0f)
+			else if (fabsf(f - 1900.0f) < VIS_TOL_HZ)
 			{
-				sstv.visRun = 0; // still in a leader
+				sstv.visMiss = 0;
+				if (++sstv.visAlt > (uint32_t)VIS_GLITCH)
+				{
+					sstv.visRun = 0; // still in a leader
+				}
 			}
 			else
 			{
-				if (++sstv.visRun > (uint32_t)MS(5.0f))
+				if (++sstv.visMiss > (uint32_t)MS(8.0f))
 				{
 					sstv.visState = VIS_LEADER; // something else
 					sstv.visRun = 0;
+					sstv.visMiss = 0;
 				}
 			}
 			break;
@@ -588,18 +615,20 @@ void sstvRxProcess(const int16_t *samples, uint32_t count, uint32_t stride)
 		sstv.prevRe = fi;
 		sstv.prevIm = fq;
 		float f = F_CENTRE + ((atan2f(dIm, dRe) * FS) / (2.0f * (float)M_PI));
+		f = ((f < F_MIN) ? F_MIN : ((f > F_MAX) ? F_MAX : f)); // noise spikes would swamp the averages
 
 		float mag = fabsf(fi) + fabsf(fq);
 		sstv.level += (0.001f * (mag - sstv.level));
 		sstv.freqSmooth += (0.01f * (f - sstv.freqSmooth));
+		sstv.freqFast += (F_SMOOTH_K * (f - sstv.freqFast));
 
 		if (sstv.state == SSTV_RX_RECEIVING)
 		{
-			pictureSample(f);
+			pictureSample(f, sstv.freqFast);
 		}
 		else
 		{
-			visSample(f);
+			visSample(sstv.freqFast);
 		}
 	}
 }
