@@ -655,7 +655,8 @@ Setup**, and **Quickkeys**. **Channel Setup** has **Add Channel**, **Edit
 Channel**, and **Delete Channel**. Add opens Channel Details with a draft based on the current
 VFO, so adding and editing use the same layout and controls. Choose FM or DMR
 in the **Mode** row. The knob adjusts RX/TX frequency and mode; LEFT/RIGHT on a
-frequency row selects a shift from TX while keeping TX fixed. Verify shift
+frequency row sets TX to RX plus the selected offset. Changing RX maintains
+the selected shift. Editing TX directly clears it. Verify shift
 direction against the local band plan. Press **GREEN** to create the new
 channel. In Channel Details, **GREEN** applies changes and exits; hold
 **SK2 + GREEN** to write edits to an existing channel in the codeplug. Edit

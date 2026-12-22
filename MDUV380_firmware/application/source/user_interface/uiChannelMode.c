@@ -3208,7 +3208,8 @@ bool uiChannelModeIsScanning(void)
 
 void uiChannelModeColdStart(void)
 {
-	currentChannelData->rxFreq = 0U;	// Force to re-read codeplug data (needed due to "All Channels" translation)
+	// In VFO mode currentChannelData points at the VFO, not the channel cache.
+	channelScreenChannelData.rxFreq = 0U;
 }
 
 // This can also be called from the VFO, on VFO -> New Channel, as currentZone could be uninitialized.

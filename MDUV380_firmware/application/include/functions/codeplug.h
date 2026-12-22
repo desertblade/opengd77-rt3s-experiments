@@ -423,7 +423,6 @@ uint32_t codeplugGetUserDMRID(void);
 bool codeplugSetUserDMRID(uint32_t dmrId);
 bool codeplugSetIdentity(const char *name, const uint32_t *dmrId);
 void codeplugGetRadioName(char *buf);
-bool codeplugSetRadioName(const char *name);
 void codeplugGetBootScreenData(char *line1, char *line2, uint8_t *displayType);
 void codeplugGetVFO_ChannelData(CodeplugChannel_t *vfoBuf, Channel_t VFONumber);
 void codeplugSetVFO_ChannelData(CodeplugChannel_t *vfoBuf, Channel_t VFONumber);
@@ -481,7 +480,6 @@ bool codeplugSaveLastUsedChannelInZone(void);
 
 int codeplugAPRSConfigGetCount(void);
 bool codeplugAPRSGetDataForIndex(int index, CodeplugAPRSConfig_t *APRS_Buf);
-int codeplugAPRSAddData(const CodeplugAPRSConfig_t *APRS_Buf);
 bool codeplugAPRSSetDataForIndex(int index, const CodeplugAPRSConfig_t *APRS_Buf); // Fork
 int codeplugAPRSGetIndexOfName(char *configName);
 

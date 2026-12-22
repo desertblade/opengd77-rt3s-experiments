@@ -1989,27 +1989,6 @@ void codeplugGetRadioName(char *buf)
 	codeplugUtilConvertBufToString(buf, buf, 8);
 }
 
-bool CODEPLUG_UPPER_TEXT codeplugSetRadioName(const char *name)
-{
-	uint8_t nameBuf[8];
-	size_t nameLen;
-
-	if (name == NULL)
-	{
-		return false;
-	}
-
-	nameLen = strlen(name);
-	if (nameLen > sizeof(nameBuf))
-	{
-		return false;
-	}
-
-	memset(nameBuf, 0xFF, sizeof(nameBuf));
-	memcpy(nameBuf, name, nameLen);
-	return EEPROM_Write(CODEPLUG_ADDR_USER_CALLSIGN, nameBuf, sizeof(nameBuf));
-}
-
 // Max length the user can enter is 16. Hence buf must be 17 chars to allow for the termination
 void codeplugGetBootScreenData(char *line1, char *line2, uint8_t *displayType)
 {
@@ -2511,30 +2490,6 @@ bool codeplugSaveLastUsedChannelInZone(void)
 int codeplugAPRSConfigGetCount(void)
 {
 	return codeplugAPRSCache.numOfConfigs;
-}
-
-int CODEPLUG_UPPER_TEXT codeplugAPRSAddData(const CodeplugAPRSConfig_t *APRS_Buf)
-{
-	CodeplugAPRSConfig_t config;
-	int index = (codeplugAPRSCache.numOfConfigs + 1);
-
-	if ((APRS_Buf == NULL) || (APRS_Buf->name[0] == 0xFF) ||
-			(codeplugAPRSCache.numOfConfigs >= CODEPLUG_APRS_CONFIG_MAX_COUNT))
-	{
-		return 0;
-	}
-
-	memcpy(&config, APRS_Buf, sizeof(config));
-	config.magicVer = APRS_MAGIC_VERSION;
-
-	if (EEPROM_Write(CODEPLUG_ADDR_APRS_CONFIGS + ((index - 1) * CODEPLUG_APRS_CONFIG_DATA_STRUCT_SIZE),
-			(uint8_t *)&config, CODEPLUG_APRS_CONFIG_DATA_STRUCT_SIZE) == false)
-	{
-		return 0;
-	}
-
-	codeplugAPRSCache.numOfConfigs = index;
-	return index;
 }
 
 bool codeplugAPRSGetDataForIndex(int index, CodeplugAPRSConfig_t *APRS_Buf)

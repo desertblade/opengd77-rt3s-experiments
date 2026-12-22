@@ -47,7 +47,6 @@ static void cssDecrementFromEvent(uiEvent_t *ev, uint16_t *tone, uint8_t *index,
 static void cssIncrementFromEvent(uiEvent_t *ev, uint16_t *tone, uint8_t *index, CodeplugCSSTypes_t *type);
 static bool saveChanges(uiEvent_t *ev);
 static const char *saveNewChannelDraft(void);
-static bool calculateShiftedRxFrequency(uint32_t txFrequency, uint32_t *rxFrequency);
 static bool stepChannelDetailsFrequency(int direction);
 static void stepChannelDetailsMode(int direction);
 static void resetChannelData(void);
@@ -946,57 +945,56 @@ static void drawKeyBar(const char *text)
 	displayThemeResetToDefault();
 }
 
-static bool updateFrequency(int frequency)
+static bool setShiftedTxFrequency(uint32_t rxFrequency)
 {
-	switch (menuDataGlobal.currentItemIndex)
-	{
-		case CH_DETAILS_RXFREQ:
-			tmpChannel.rxFreq = frequency;
-			shiftOffsetIndex = 0;
-			break;
-		case CH_DETAILS_TXFREQ:
-		{
-			uint32_t oldTxFrequency = tmpChannel.txFreq;
-			uint32_t oldRxFrequency = tmpChannel.rxFreq;
-			tmpChannel.txFreq = frequency;
-			if ((shiftOffsetIndex != 0) &&
-					(calculateShiftedRxFrequency(tmpChannel.txFreq, &tmpChannel.rxFreq) == false))
-			{
-				tmpChannel.txFreq = oldTxFrequency;
-				tmpChannel.rxFreq = oldRxFrequency;
-				soundSetMelody(MELODY_ERROR_BEEP);
-				freqEnterReset();
-				return false;
-			}
-			break;
-		}
-	}
+	int offset = shiftOffsets[abs(shiftOffsetIndex)] * ((shiftOffsetIndex < 0) ? -1 : 1);
+	int64_t txFrequency = (int64_t)rxFrequency + offset * 10000;
 
-	freqEnterReset();
-	return true;
-}
-
-static bool calculateShiftedRxFrequency(uint32_t txFrequency, uint32_t *rxFrequency)
-{
-	int8_t offset = (int8_t)(shiftOffsets[abs(shiftOffsetIndex)] * ((shiftOffsetIndex < 0) ? -1 : 1));
-	int64_t adjusted = ((int64_t)txFrequency - ((int64_t)offset * 10000));
-
-	if ((adjusted < 0) || (adjusted > UINT32_MAX) ||
-			(trxGetBandFromFrequency((uint32_t)adjusted) == FREQUENCY_OUT_OF_BAND))
+	if ((txFrequency < 0) || (txFrequency > UINT32_MAX) ||
+			(trxGetBandFromFrequency((uint32_t)txFrequency) == FREQUENCY_OUT_OF_BAND))
 	{
 		return false;
 	}
 
-	*rxFrequency = (uint32_t)adjusted;
+	tmpChannel.txFreq = (uint32_t)txFrequency;
 	return true;
+}
+
+static bool setChannelDetailsFrequency(uint32_t frequency)
+{
+	if (menuDataGlobal.currentItemIndex == CH_DETAILS_RXFREQ)
+	{
+		if ((shiftOffsetIndex != 0) && !setShiftedTxFrequency(frequency))
+		{
+			return false;
+		}
+		tmpChannel.rxFreq = frequency;
+	}
+	else if (menuDataGlobal.currentItemIndex == CH_DETAILS_TXFREQ)
+	{
+		tmpChannel.txFreq = frequency;
+		shiftOffsetIndex = 0;
+	}
+	return true;
+}
+
+static bool updateFrequency(int frequency)
+{
+	bool success = setChannelDetailsFrequency(frequency);
+	if (!success)
+	{
+		soundSetMelody(MELODY_ERROR_BEEP);
+	}
+	freqEnterReset();
+	return success;
 }
 
 static bool stepChannelDetailsFrequency(int direction)
 {
-	uint32_t *frequency = ((menuDataGlobal.currentItemIndex == CH_DETAILS_RXFREQ) ?
-			&tmpChannel.rxFreq : &tmpChannel.txFreq);
+	uint32_t frequency = ((menuDataGlobal.currentItemIndex == CH_DETAILS_RXFREQ) ?
+			tmpChannel.rxFreq : tmpChannel.txFreq);
 	uint32_t step = (uint32_t)VFO_FREQ_STEP_TABLE[VFO_FREQ_STEP_INDEX(tmpChannel.VFOflag5)];
-	int64_t adjusted = ((int64_t)*frequency + ((int64_t)step * direction));
+	int64_t adjusted = ((int64_t)frequency + ((int64_t)step * direction));
 
 	if ((adjusted < 0) || (adjusted > UINT32_MAX) ||
 			(trxGetBandFromFrequency((uint32_t)adjusted) == FREQUENCY_OUT_OF_BAND))
@@ -1004,23 +1002,7 @@ static bool stepChannelDetailsFrequency(int direction)
 		return false;
 	}
 
-	uint32_t oldRxFrequency = tmpChannel.rxFreq;
-	uint32_t oldTxFrequency = tmpChannel.txFreq;
-	*frequency = (uint32_t)adjusted;
-
-	if (menuDataGlobal.currentItemIndex == CH_DETAILS_RXFREQ)
-	{
-		shiftOffsetIndex = 0;
-	}
-	else if ((shiftOffsetIndex != 0) &&
-			(calculateShiftedRxFrequency(tmpChannel.txFreq, &tmpChannel.rxFreq) == false))
-	{
-		tmpChannel.rxFreq = oldRxFrequency;
-		tmpChannel.txFreq = oldTxFrequency;
-		return false;
-	}
-
-	return true;
+	return setChannelDetailsFrequency((uint32_t)adjusted);
 }
 
 static void stepChannelDetailsMode(int direction)
@@ -2159,16 +2141,9 @@ static void applyShiftOffset(bool increase)
 
 		shiftOffsetIndex += (increase ? 1 : -1);
 
-		int8_t shiftOffsetValue = (shiftOffsets[abs(shiftOffsetIndex)] * ((shiftOffsetIndex < 0) ? -1 : 1));
-		int64_t rxFrequency = ((int64_t)tmpChannel.txFreq - ((int64_t)shiftOffsetValue * 10000));
-
-		// Check Frequency validity
-		if ((rxFrequency >= 0) && (rxFrequency <= UINT32_MAX) &&
-				(trxGetBandFromFrequency((uint32_t)rxFrequency) != FREQUENCY_OUT_OF_BAND))
+		if (setShiftedTxFrequency(tmpChannel.rxFreq))
 		{
 			char buf[SCREEN_LINE_BUFFER_SIZE];
-
-			tmpChannel.rxFreq = (uint32_t)rxFrequency;
 
 			snprintf(buf, SCREEN_LINE_BUFFER_SIZE, "%s%d.%d MHz", ((shiftOffsetIndex < 0) ? "-" : ""),
 					(shiftOffsets[abs(shiftOffsetIndex)] / 10),	(shiftOffsets[abs(shiftOffsetIndex)] - ((shiftOffsets[abs(shiftOffsetIndex)] / 10) * 10)));
